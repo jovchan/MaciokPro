@@ -1,0 +1,309 @@
+import { useState, useEffect, useRef, useCallback } from 'react';
+import { io, Socket } from 'socket.io-client';
+import {
+  GameMode,
+  ClaimActionType,
+  Tile,
+  PublicTableState,
+  ClaimOptions,
+  RoundResult,
+} from '@mahcok/shared';
+
+export interface SocketGameOptions {
+  url?: string;
+  autoConnect?: boolean;
+}
+
+export interface DeclareKongOptions {
+  tileSample?: Tile;
+  tileId?: string;
+  roomId?: string;
+}
+
+export interface UseSocketGameReturn {
+  socket: Socket | null;
+  connected: boolean;
+  gameState: PublicTableState | null;
+  error: string | null;
+  createRoom: (
+    mode?: GameMode,
+    nickname?: string
+  ) => Promise<{ ok: boolean; roomId?: string; error?: string }>;
+  joinRoom: (
+    roomId: string,
+    nickname?: string
+  ) => Promise<{ ok: boolean; roomId?: string; error?: string }>;
+  fillWithBots: (roomId?: string) => Promise<{ ok: boolean; error?: string }>;
+  startGame: (roomId?: string) => Promise<{ ok: boolean; error?: string }>;
+  discardTile: (tileId: string, roomId?: string) => Promise<{ ok: boolean; error?: string }>;
+  claimAction: (
+    action: ClaimActionType,
+    tiles?: Tile[],
+    roomId?: string
+  ) => Promise<{ ok: boolean; error?: string }>;
+  declareKong: (
+    type: 'concealed' | 'promoted',
+    options?: DeclareKongOptions
+  ) => Promise<{ ok: boolean; error?: string }>;
+  nextRound: (roomId?: string) => Promise<{ ok: boolean; error?: string }>;
+  clearError: () => void;
+}
+
+export function useSocketGame(options: SocketGameOptions = {}): UseSocketGameReturn {
+  const { url, autoConnect = true } = options;
+  const socketRef = useRef<Socket | null>(null);
+
+  const [connected, setConnected] = useState<boolean>(false);
+  const [gameState, setGameState] = useState<PublicTableState | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  // Keep ref to gameState to read current roomId without stale closure
+  const gameStateRef = useRef<PublicTableState | null>(null);
+  gameStateRef.current = gameState;
+
+  useEffect(() => {
+    const socket = url ? io(url, { autoConnect }) : io({ autoConnect });
+    socketRef.current = socket;
+
+    socket.on('connect', () => {
+      setConnected(true);
+      setError(null);
+    });
+
+    socket.on('disconnect', () => {
+      setConnected(false);
+    });
+
+    socket.on('connect_error', (err: any) => {
+      setError(err?.message || 'Connection error');
+    });
+
+    socket.on('ROOM_STATE', (state: PublicTableState) => {
+      setGameState(state);
+    });
+
+    socket.on('CLAIM_PROMPT', (data: { claimOptions?: ClaimOptions } & any) => {
+      setGameState((prev) => {
+        if (!prev) return prev;
+        return {
+          ...prev,
+          status: 'CLAIM_PHASE',
+          claimOptions: data?.claimOptions ?? (data as ClaimOptions),
+        };
+      });
+    });
+
+    socket.on('ROUND_OVER', (data: { roundResult?: RoundResult } & any) => {
+      setGameState((prev) => {
+        if (!prev) return prev;
+        return {
+          ...prev,
+          status: 'ROUND_OVER',
+          roundResult: data?.roundResult ?? (data as RoundResult),
+        };
+      });
+    });
+
+    socket.on('ERROR', (data: { message?: string }) => {
+      setError(data?.message || 'Unknown server error');
+    });
+
+    if (autoConnect && !socket.connected) {
+      socket.connect();
+    }
+
+    return () => {
+      socket.off('connect');
+      socket.off('disconnect');
+      socket.off('connect_error');
+      socket.off('ROOM_STATE');
+      socket.off('CLAIM_PROMPT');
+      socket.off('ROUND_OVER');
+      socket.off('ERROR');
+      socket.disconnect();
+    };
+  }, [url, autoConnect]);
+
+  const clearError = useCallback(() => {
+    setError(null);
+  }, []);
+
+  const createRoom = useCallback(
+    (mode: GameMode = '4P', nickname: string = 'Host'): Promise<{ ok: boolean; roomId?: string; error?: string }> => {
+      return new Promise((resolve) => {
+        const socket = socketRef.current;
+        if (!socket) {
+          resolve({ ok: false, error: 'Socket not connected' });
+          return;
+        }
+
+        socket.emit('CREATE_ROOM', { mode, nickname }, (res: { ok: boolean; roomId?: string; error?: string }) => {
+          if (!res?.ok && res?.error) {
+            setError(res.error);
+          }
+          resolve(res || { ok: false });
+        });
+      });
+    },
+    []
+  );
+
+  const joinRoom = useCallback(
+    (roomId: string, nickname: string = 'Player'): Promise<{ ok: boolean; roomId?: string; error?: string }> => {
+      return new Promise((resolve) => {
+        const socket = socketRef.current;
+        if (!socket) {
+          resolve({ ok: false, error: 'Socket not connected' });
+          return;
+        }
+
+        socket.emit('JOIN_ROOM', { roomId: roomId.trim().toUpperCase(), nickname }, (res: { ok: boolean; roomId?: string; error?: string }) => {
+          if (!res?.ok && res?.error) {
+            setError(res.error);
+          }
+          resolve(res || { ok: false });
+        });
+      });
+    },
+    []
+  );
+
+  const fillWithBots = useCallback((targetRoomId?: string): Promise<{ ok: boolean; error?: string }> => {
+    return new Promise((resolve) => {
+      const socket = socketRef.current;
+      const roomId = targetRoomId || gameStateRef.current?.roomId;
+      if (!socket || !roomId) {
+        resolve({ ok: false, error: 'Missing socket or roomId' });
+        return;
+      }
+
+      socket.emit('FILL_BOTS', { roomId }, (res: { ok: boolean; error?: string }) => {
+        if (!res?.ok && res?.error) {
+          setError(res.error);
+        }
+        resolve(res || { ok: false });
+      });
+    });
+  }, []);
+
+  const startGame = useCallback((targetRoomId?: string): Promise<{ ok: boolean; error?: string }> => {
+    return new Promise((resolve) => {
+      const socket = socketRef.current;
+      const roomId = targetRoomId || gameStateRef.current?.roomId;
+      if (!socket || !roomId) {
+        resolve({ ok: false, error: 'Missing socket or roomId' });
+        return;
+      }
+
+      socket.emit('START_GAME', { roomId }, (res: { ok: boolean; error?: string }) => {
+        if (!res?.ok && res?.error) {
+          setError(res.error);
+        }
+        resolve(res || { ok: false });
+      });
+    });
+  }, []);
+
+  const discardTile = useCallback((tileId: string, targetRoomId?: string): Promise<{ ok: boolean; error?: string }> => {
+    return new Promise((resolve) => {
+      const socket = socketRef.current;
+      const roomId = targetRoomId || gameStateRef.current?.roomId;
+      if (!socket || !roomId) {
+        resolve({ ok: false, error: 'Missing socket or roomId' });
+        return;
+      }
+
+      socket.emit('DISCARD_TILE', { roomId, tileId }, (res: { ok: boolean; error?: string }) => {
+        if (!res?.ok && res?.error) {
+          setError(res.error);
+        }
+        resolve(res || { ok: false });
+      });
+    });
+  }, []);
+
+  const claimAction = useCallback(
+    (action: ClaimActionType, tiles?: Tile[], targetRoomId?: string): Promise<{ ok: boolean; error?: string }> => {
+      return new Promise((resolve) => {
+        const socket = socketRef.current;
+        const roomId = targetRoomId || gameStateRef.current?.roomId;
+        if (!socket || !roomId) {
+          resolve({ ok: false, error: 'Missing socket or roomId' });
+          return;
+        }
+
+        socket.emit('CLAIM_ACTION', { roomId, action, tiles }, (res: { ok: boolean; error?: string }) => {
+          if (!res?.ok && res?.error) {
+            setError(res.error);
+          }
+          resolve(res || { ok: false });
+        });
+      });
+    },
+    []
+  );
+
+  const declareKong = useCallback(
+    (type: 'concealed' | 'promoted', options?: DeclareKongOptions): Promise<{ ok: boolean; error?: string }> => {
+      return new Promise((resolve) => {
+        const socket = socketRef.current;
+        const roomId = options?.roomId || gameStateRef.current?.roomId;
+        if (!socket || !roomId) {
+          resolve({ ok: false, error: 'Missing socket or roomId' });
+          return;
+        }
+
+        socket.emit(
+          'DECLARE_KONG',
+          {
+            roomId,
+            type,
+            tileSample: options?.tileSample,
+            tileId: options?.tileId,
+          },
+          (res: { ok: boolean; error?: string }) => {
+            if (!res?.ok && res?.error) {
+              setError(res.error);
+            }
+            resolve(res || { ok: false });
+          }
+        );
+      });
+    },
+    []
+  );
+
+  const nextRound = useCallback((targetRoomId?: string): Promise<{ ok: boolean; error?: string }> => {
+    return new Promise((resolve) => {
+      const socket = socketRef.current;
+      const roomId = targetRoomId || gameStateRef.current?.roomId;
+      if (!socket || !roomId) {
+        resolve({ ok: false, error: 'Missing socket or roomId' });
+        return;
+      }
+
+      socket.emit('NEXT_ROUND', { roomId }, (res: { ok: boolean; error?: string }) => {
+        if (!res?.ok && res?.error) {
+          setError(res.error);
+        }
+        resolve(res || { ok: false });
+      });
+    });
+  }, []);
+
+  return {
+    socket: socketRef.current,
+    connected,
+    gameState,
+    error,
+    createRoom,
+    joinRoom,
+    fillWithBots,
+    startGame,
+    discardTile,
+    claimAction,
+    declareKong,
+    nextRound,
+    clearError,
+  };
+}
