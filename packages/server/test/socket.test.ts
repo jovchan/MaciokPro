@@ -66,6 +66,7 @@ describe('Socket Handler Suite', () => {
     const room = rooms.get(createdRoomId)!;
     expect(room.playerCount).toBe(1);
     expect(room.players[0]?.nickname).toBe('HostPlayer');
+    room.botDelayMs = 5000;
 
     // 2. JOIN_ROOM
     const client2 = new MockSocket('client-2');

@@ -54,6 +54,7 @@ export interface UseSocketGameReturn {
     options?: DeclareKongOptions
   ) => Promise<{ ok: boolean; error?: string }>;
   nextRound: (roomId?: string) => Promise<{ ok: boolean; error?: string }>;
+  leaveRoom: () => void;
   clearError: () => void;
 }
 
@@ -299,6 +300,16 @@ export function useSocketGame(options: SocketGameOptions = {}): UseSocketGameRet
     });
   }, []);
 
+  const leaveRoom = useCallback(() => {
+    const socket = socketRef.current;
+    const roomId = gameStateRef.current?.roomId;
+    if (socket && roomId) {
+      socket.emit('LEAVE_ROOM', { roomId }, () => {});
+    }
+    setGameState(null);
+    setError(null);
+  }, []);
+
   const isPlayerTurn = Boolean(
     gameState &&
       gameState.mySeat !== undefined &&
@@ -338,6 +349,7 @@ export function useSocketGame(options: SocketGameOptions = {}): UseSocketGameRet
     claimAction,
     declareKong,
     nextRound,
+    leaveRoom,
     clearError,
   };
 }

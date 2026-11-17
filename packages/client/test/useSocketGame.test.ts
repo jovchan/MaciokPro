@@ -197,7 +197,9 @@ describe('useSocketGame Hook', () => {
     });
 
     mockSocket.emit.mockImplementation((_event, _data, callback) => {
-      callback({ ok: true });
+      if (typeof callback === 'function') {
+        callback({ ok: true });
+      }
     });
 
     await act(async () => {
@@ -227,5 +229,20 @@ describe('useSocketGame Hook', () => {
       expect.any(Function)
     );
     expect(mockSocket.emit).toHaveBeenCalledWith('NEXT_ROUND', { roomId: 'ROOM1' }, expect.any(Function));
+  });
+
+  it('resets gameState and emits LEAVE_ROOM on leaveRoom()', () => {
+    const { result } = renderHook(() => useSocketGame({ autoConnect: true }));
+    const roomStateHandler = mockSocket.on.mock.calls.find((c) => c[0] === 'ROOM_STATE')?.[1];
+    act(() => {
+      roomStateHandler({ roomId: 'ROOM123', status: 'WAITING_LOBBY' });
+    });
+    expect(result.current.gameState?.roomId).toBe('ROOM123');
+
+    act(() => {
+      result.current.leaveRoom();
+    });
+    expect(result.current.gameState).toBeNull();
+    expect(mockSocket.emit).toHaveBeenCalledWith('LEAVE_ROOM', { roomId: 'ROOM123' }, expect.any(Function));
   });
 });

@@ -189,10 +189,12 @@ export const App: React.FC = () => {
   const handleLeaveGame = useCallback(() => {
     if (isSingleplayer) {
       localGame.resetGame();
+    } else if (isMultiplayer) {
+      socketGame.leaveRoom();
     }
     setActiveView('lobby');
     setSelectedTileId(null);
-  }, [isSingleplayer, localGame]);
+  }, [isSingleplayer, isMultiplayer, localGame, socketGame]);
 
   // Singleplayer Start
   const handleStartSingleplayer = useCallback(
@@ -477,7 +479,7 @@ export const App: React.FC = () => {
             waitingRoomState={waitingRoomState}
             onAddBot={() => socketGame.fillWithBots()}
             onStartGame={() => socketGame.startGame()}
-            onLeaveRoom={() => socketGame.nextRound()}
+            onLeaveRoom={() => socketGame.leaveRoom()}
             errorMessage={socketGame.error}
           />
         )}
@@ -686,6 +688,13 @@ export const App: React.FC = () => {
                 onSelectTile={handleSelectTile}
                 onDiscardTile={(t) => handleDiscard(t.id)}
                 isPlayerTurn={isPlayerTurn}
+                drawnTileId={
+                  isPlayerTurn &&
+                  currentGameState.myHand &&
+                  currentGameState.myHand.length % 3 === 2
+                    ? currentGameState.myHand[currentGameState.myHand.length - 1]?.id
+                    : null
+                }
               />
             </div>
 
