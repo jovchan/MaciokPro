@@ -1,0 +1,89 @@
+// @vitest-environment jsdom
+import { describe, it, expect, vi } from 'vitest';
+import { render, screen, fireEvent } from '@testing-library/react';
+import React from 'react';
+import { LobbyView } from '../src/components/LobbyView';
+
+describe('LobbyView Component', () => {
+  it('renders nickname and action buttons in main lobby state', () => {
+    const onChangeNickname = vi.fn();
+    const onStartSingleplayer = vi.fn();
+
+    render(
+      <LobbyView
+        nickname="Jovia"
+        onChangeNickname={onChangeNickname}
+        onStartSingleplayer={onStartSingleplayer}
+        onCreateRoom={() => {}}
+        onJoinRoom={() => {}}
+      />
+    );
+
+    expect(screen.getByText('Jovia')).toBeDefined();
+    expect(screen.getByRole('button', { name: /ganti nama/i })).toBeDefined();
+
+    // Trigger Main Sendiri modal / options
+    const singleplayerBtn = screen.getByRole('button', { name: /main sendiri/i });
+    fireEvent.click(singleplayerBtn);
+
+    // Should offer 3P and 4P mode
+    const mode4pBtn = screen.getByRole('button', { name: /4 pemain|4p/i });
+    fireEvent.click(mode4pBtn);
+    expect(onStartSingleplayer).toHaveBeenCalledWith('4P');
+  });
+
+  it('allows joining room with entered room code', () => {
+    const onJoinRoom = vi.fn();
+    render(
+      <LobbyView
+        nickname="Jovia"
+        onChangeNickname={() => {}}
+        onStartSingleplayer={() => {}}
+        onCreateRoom={() => {}}
+        onJoinRoom={onJoinRoom}
+      />
+    );
+
+    const input = screen.getByPlaceholderText(/kode room/i) as HTMLInputElement;
+    fireEvent.change(input, { target: { value: 'ABCD12' } });
+
+    const joinBtn = screen.getByRole('button', { name: /gabung room/i });
+    fireEvent.click(joinBtn);
+
+    expect(onJoinRoom).toHaveBeenCalledWith('ABCD12');
+  });
+
+  it('renders waiting room with seat list and bot fill button for host', () => {
+    const onAddBot = vi.fn();
+    const onStartGame = vi.fn();
+
+    render(
+      <LobbyView
+        nickname="Jovia"
+        onChangeNickname={() => {}}
+        onStartSingleplayer={() => {}}
+        onCreateRoom={() => {}}
+        onJoinRoom={() => {}}
+        waitingRoomState={{
+          roomId: 'ROOM99',
+          mode: '4P',
+          players: [
+            { seat: 0, nickname: 'Jovia', isBot: false, isHost: true },
+            { seat: 1, nickname: 'Kawan1', isBot: false },
+          ],
+          isHost: true,
+          canStart: false,
+        }}
+        onAddBot={onAddBot}
+        onStartGame={onStartGame}
+      />
+    );
+
+    expect(screen.getByText(/ROOM99/)).toBeDefined();
+    expect(screen.getByText('Kawan1')).toBeDefined();
+
+    const addBotBtn = screen.getByRole('button', { name: /tambah bot|bot ai/i });
+    fireEvent.click(addBotBtn);
+    expect(onAddBot).toHaveBeenCalled();
+  });
+});

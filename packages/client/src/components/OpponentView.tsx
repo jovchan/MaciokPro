@@ -1,0 +1,229 @@
+import React from 'react';
+import { PublicPlayerState, Wind } from '@mahcok/shared';
+import { TileView } from './TileView.js';
+
+export interface OpponentViewProps {
+  opponent: PublicPlayerState;
+  position: 'left' | 'top' | 'right';
+  isCurrentTurn?: boolean;
+  isDealer?: boolean;
+  seatWind?: Wind;
+  className?: string;
+}
+
+export const OpponentView: React.FC<OpponentViewProps> = ({
+  opponent,
+  position,
+  isCurrentTurn = false,
+  isDealer = false,
+  seatWind,
+  className = '',
+}) => {
+  const { nickname, isBot, tileCount, melds = [], winCount = 0, isConnected = true } = opponent;
+
+  // Render a visual stack/row of face-down tiles
+  // Show up to 14 mini face-down tiles
+  const faceDownTiles = Array.from({ length: Math.min(tileCount, 14) });
+
+  const isVertical = position === 'left' || position === 'right';
+
+  return (
+    <div
+      role="region"
+      aria-label={`Lawan ${nickname}`}
+      className={`opponent-view opponent-${position} ${className}`}
+      style={{
+        display: 'flex',
+        flexDirection: isVertical ? 'column' : 'row',
+        alignItems: 'center',
+        gap: '10px',
+        padding: '8px 12px',
+        backgroundColor: isCurrentTurn ? 'rgba(16, 185, 129, 0.18)' : 'rgba(15, 23, 42, 0.65)',
+        border: isCurrentTurn ? '2px solid #10b981' : '1px solid rgba(255, 255, 255, 0.1)',
+        borderRadius: '12px',
+        boxShadow: isCurrentTurn
+          ? '0 0 16px rgba(16, 185, 129, 0.4)'
+          : '0 4px 6px -1px rgba(0, 0, 0, 0.2)',
+        transition: 'all 0.2s ease-in-out',
+        maxWidth: isVertical ? '160px' : '420px',
+      }}
+    >
+      {/* Player Header Info: Avatar, Nickname, Win Count */}
+      <div
+        style={{
+          display: 'flex',
+          flexDirection: isVertical ? 'row' : 'column',
+          alignItems: 'center',
+          gap: '6px',
+        }}
+      >
+        {/* Avatar */}
+        <div
+          style={{
+            position: 'relative',
+            width: 36,
+            height: 36,
+            borderRadius: '50%',
+            backgroundColor: isBot ? '#1e293b' : '#312e81',
+            border: '2px solid rgba(255, 255, 255, 0.2)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            fontSize: '18px',
+          }}
+        >
+          {isBot ? '🤖' : '👤'}
+          {isDealer && (
+            <span
+              style={{
+                position: 'absolute',
+                bottom: -2,
+                right: -4,
+                backgroundColor: '#b45309',
+                color: '#fff',
+                fontSize: '9px',
+                fontWeight: 900,
+                padding: '1px 3px',
+                borderRadius: '4px',
+                lineHeight: 1,
+              }}
+            >
+              D
+            </span>
+          )}
+        </div>
+
+        {/* Name and Badges */}
+        <div style={{ textAlign: isVertical ? 'left' : 'center', minWidth: 60 }}>
+          <div
+            style={{
+              fontSize: '12px',
+              fontWeight: 700,
+              color: '#f8fafc',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap',
+              maxWidth: '90px',
+            }}
+            title={nickname}
+          >
+            {nickname}
+          </div>
+
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '4px',
+              justifyContent: isVertical ? 'flex-start' : 'center',
+            }}
+          >
+            <span style={{ fontSize: '10px', color: '#fbbf24', fontWeight: 600 }}>
+              🏆 {winCount} Menang
+            </span>
+          </div>
+
+          {isCurrentTurn && (
+            <span
+              style={{
+                fontSize: '9px',
+                fontWeight: 800,
+                color: '#34d399',
+                textTransform: 'uppercase',
+                display: 'block',
+                letterSpacing: '0.05em',
+              }}
+            >
+              • Giliran
+            </span>
+          )}
+
+          {!isConnected && (
+            <span style={{ fontSize: '9px', color: '#ef4444', fontWeight: 600, display: 'block' }}>
+              Terputus
+            </span>
+          )}
+        </div>
+      </div>
+
+      {/* Opponent Concealed Hand Representation */}
+      <div
+        style={{
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: isVertical ? 'center' : 'flex-start',
+          gap: '4px',
+        }}
+      >
+        <span style={{ fontSize: '10px', color: '#94a3b8', fontWeight: 600 }}>
+          {tileCount} Batu
+        </span>
+        <div
+          style={{
+            display: 'flex',
+            flexDirection: isVertical ? 'column' : 'row',
+            alignItems: 'center',
+            gap: '1px',
+            maxHeight: isVertical ? '140px' : 'none',
+            overflow: 'hidden',
+          }}
+        >
+          {faceDownTiles.map((_, i) => (
+            <div
+              key={i}
+              className="mahjong-tile tile-facedown"
+              style={{
+                width: isVertical ? 22 : 14,
+                height: isVertical ? 14 : 22,
+                borderRadius: '2px',
+                boxShadow: '0 1px 2px rgba(0,0,0,0.3)',
+              }}
+            />
+          ))}
+        </div>
+      </div>
+
+      {/* Exposed Melds */}
+      {melds.length > 0 && (
+        <div
+          style={{
+            display: 'flex',
+            flexDirection: isVertical ? 'column' : 'row',
+            gap: '6px',
+            alignItems: 'center',
+          }}
+        >
+          {melds.map((meld, meldIdx) => (
+            <div
+              key={meldIdx}
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                backgroundColor: 'rgba(0,0,0,0.25)',
+                padding: '2px',
+                borderRadius: '4px',
+              }}
+            >
+              <span
+                style={{
+                  fontSize: '8px',
+                  fontWeight: 800,
+                  color: '#94a3b8',
+                  textTransform: 'uppercase',
+                }}
+              >
+                {meld.type}
+              </span>
+              <div style={{ display: 'flex', gap: '1px' }}>
+                {meld.tiles.map((t) => (
+                  <TileView key={t.id} tile={t} size="sm" asDiv={true} />
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+};

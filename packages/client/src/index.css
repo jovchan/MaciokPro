@@ -1,0 +1,103 @@
+/* Mahcok - Indonesian Mahjong Theme & Styles */
+
+:root {
+  --table-felt: #1a4731;
+  --table-felt-dark: #123322;
+  --table-felt-light: #235c40;
+  --table-border: #3b2219;
+  --tile-bone: #fdfbf7;
+  --tile-bone-shadow: #e2dbce;
+  --tile-back-green: #0d5f38;
+  --accent-gold: #f59e0b;
+}
+
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+  background-color: #0b1d14;
+  color: #f3f4f6;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  user-select: none;
+  -webkit-user-select: none;
+  overflow-x: hidden;
+}
+
+/* Mahjong Table Felt Background */
+.mahjong-table {
+  background: radial-gradient(circle at center, var(--table-felt-light) 0%, var(--table-felt) 60%, var(--table-felt-dark) 100%);
+  box-shadow: inset 0 0 80px rgba(0, 0, 0, 0.6);
+  border: 12px solid var(--table-border);
+}
+
+/* 3D Bone Bevel Tile Styling */
+.mahjong-tile {
+  position: relative;
+  border-radius: 6px;
+  background: linear-gradient(145deg, #ffffff, #f2ece1);
+  box-shadow: 
+    0 1px 2px rgba(0,0,0,0.15),
+    0 4px 6px rgba(0,0,0,0.2),
+    inset 0 1px 1px rgba(255,255,255,0.9),
+    inset 0 -2px 3px rgba(0,0,0,0.12),
+    0 0 0 1px rgba(0,0,0,0.25);
+  transition: transform 0.15s ease-out, box-shadow 0.15s ease-out;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.mahjong-tile.tile-selected {
+  transform: translateY(-10px);
+  box-shadow: 
+    0 8px 16px rgba(0, 0, 0, 0.35),
+    0 0 0 2px #f59e0b,
+    0 0 15px rgba(245, 158, 11, 0.6);
+}
+
+.mahjong-tile.tile-facedown {
+  background: linear-gradient(135deg, #15803d, #0d5f38);
+  box-shadow: 
+    0 2px 4px rgba(0,0,0,0.3),
+    inset 0 1px 1px rgba(255,255,255,0.3),
+    inset 0 -2px 3px rgba(0,0,0,0.3),
+    0 0 0 1px rgba(0,0,0,0.4);
+}
+
+.mahjong-tile.tile-last-discard {
+  animation: pulse-border 1.5s infinite alternate;
+}
+
+@keyframes pulse-border {
+  0% {
+    box-shadow: 0 0 0 2px #eab308, 0 0 8px #eab308;
+  }
+  100% {
+    box-shadow: 0 0 0 3px #f59e0b, 0 0 16px #f59e0b;
+  }
+}
+
+/* Floating Action Overlay */
+.claim-overlay-ring {
+  transform: rotate(-90deg);
+  transform-origin: 50% 50%;
+}
+
+/* Discard pool scrollbar / display */
+.discard-pool {
+  background: rgba(0, 0, 0, 0.18);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 8px;
+}
+
+/* Utility Animations */
+@keyframes fadeIn {
+  from { opacity: 0; transform: scale(0.96); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+.animate-fade-in {
+  animation: fadeIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}

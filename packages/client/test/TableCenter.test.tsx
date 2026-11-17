@@ -1,0 +1,50 @@
+// @vitest-environment jsdom
+import { describe, it, expect } from 'vitest';
+import { render, screen } from '@testing-library/react';
+import React from 'react';
+import { TableCenter } from '../src/components/TableCenter';
+import { createTile } from '@mahcok/shared';
+
+describe('TableCenter Component', () => {
+  const t = (suit: any, val: any, idx = 0) => createTile(suit, val, idx);
+
+  it('renders table wind, wall count, and turn indicator', () => {
+    render(
+      <TableCenter
+        tableWind="east"
+        wallCount={64}
+        currentTurnSeat={0}
+        mySeat={0}
+        turnSecondsLeft={12}
+      />
+    );
+
+    expect(screen.getByText('Timur')).toBeDefined();
+    expect(screen.getByText('東')).toBeDefined();
+    expect(screen.getByText(/64/)).toBeDefined();
+    expect(screen.getByText(/Giliran Anda|Anda/i)).toBeDefined();
+    expect(screen.getByText(/12/)).toBeDefined();
+  });
+
+  it('renders discard pool and highlights the last discard tile', () => {
+    const discard1 = t('tong', 1, 0);
+    const lastDiscard = t('wan', 9, 0);
+
+    render(
+      <TableCenter
+        tableWind="east"
+        wallCount={40}
+        currentTurnSeat={1}
+        mySeat={0}
+        discards={[discard1, lastDiscard]}
+        lastDiscard={lastDiscard}
+        lastDiscardSeat={1}
+      />
+    );
+
+    expect(screen.getByRole('button', { name: /tong 1/i })).toBeDefined();
+    const lastDiscardBtn = screen.getByRole('button', { name: /wan 9/i });
+    expect(lastDiscardBtn).toBeDefined();
+    expect(lastDiscardBtn.className).toContain('tile-last-discard');
+  });
+});
