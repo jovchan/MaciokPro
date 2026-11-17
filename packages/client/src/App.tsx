@@ -1,0 +1,719 @@
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import {
+  GameMode,
+  ClaimActionType,
+  Tile,
+  Meld,
+  PublicTableState,
+  PublicPlayerState,
+} from '@mahcok/shared';
+import { usePlayerProfile } from './hooks/usePlayerProfile.js';
+import { useLocalGame } from './hooks/useLocalGame.js';
+import { useSocketGame } from './hooks/useSocketGame.js';
+import { NicknameModal } from './components/NicknameModal.js';
+import { LobbyView, WaitingRoomState } from './components/LobbyView.js';
+import { TableCenter } from './components/TableCenter.js';
+import { OpponentView } from './components/OpponentView.js';
+import { HandView } from './components/HandView.js';
+import { ClaimOverlay } from './components/ClaimOverlay.js';
+import { VictoryModal } from './components/VictoryModal.js';
+import {
+  playTileClick,
+  playTileDiscard,
+  playDiceRoll,
+  playHuVictory,
+  playClaimChime,
+  isMuted,
+  toggleMute,
+} from './utils/audio.js';
+
+export type AppView = 'lobby' | 'singleplayer' | 'multiplayer';
+
+export const App: React.FC = () => {
+  const profile = usePlayerProfile();
+  const [activeView, setActiveView] = useState<AppView>('lobby');
+  const [selectedTileId, setSelectedTileId] = useState<string | null>(null);
+  const [audioMuted, setAudioMuted] = useState<boolean>(() => isMuted());
+
+  // Game hooks
+  const localGame = useLocalGame({ nickname: profile.nickname });
+  const socketGame = useSocketGame();
+
+  // Watch for socket multiplayer game transitions
+  useEffect(() => {
+    if (socketGame.gameState) {
+      if (
+        socketGame.gameState.status === 'PLAYING' ||
+        socketGame.gameState.status === 'CLAIM_PHASE' ||
+        socketGame.gameState.status === 'ROUND_OVER'
+      ) {
+        if (activeView !== 'multiplayer') {
+          setActiveView('multiplayer');
+          playDiceRoll();
+        }
+      }
+    }
+  }, [socketGame.gameState, activeView]);
+
+  // Determine current active game state and controls
+  const isSingleplayer = activeView === 'singleplayer';
+  const isMultiplayer = activeView === 'multiplayer';
+  const isInGame = isSingleplayer || isMultiplayer;
+
+  const currentGameState: PublicTableState | null = isSingleplayer
+    ? localGame.gameState
+    : isMultiplayer
+    ? socketGame.gameState
+    : null;
+
+  const isPlayerTurn = isSingleplayer ? localGame.isPlayerTurn : socketGame.isPlayerTurn;
+  const canAutoHu = isSingleplayer ? localGame.canAutoHu : socketGame.canAutoHu;
+  const concealedKongs = isSingleplayer ? localGame.concealedKongs : socketGame.concealedKongs;
+  const promotedKongs = isSingleplayer ? localGame.promotedKongs : socketGame.promotedKongs;
+
+  // Track claim chimes
+  const prevHadClaims = useRef(false);
+  useEffect(() => {
+    const opts = currentGameState?.claimOptions;
+    const hasClaims = Boolean(
+      opts && (opts.canPong || opts.canKong || opts.canChow || opts.canHu)
+    );
+    if (hasClaims && !prevHadClaims.current) {
+      playClaimChime();
+    }
+    prevHadClaims.current = hasClaims;
+  }, [currentGameState?.claimOptions]);
+
+  // Track round over victory chimes
+  const prevRoundOver = useRef(false);
+  useEffect(() => {
+    const isOver = Boolean(
+      currentGameState?.status === 'ROUND_OVER' || currentGameState?.roundResult
+    );
+    if (isOver && !prevRoundOver.current) {
+      playHuVictory();
+    }
+    prevRoundOver.current = isOver;
+  }, [currentGameState?.status, currentGameState?.roundResult]);
+
+  // Audio Toggle
+  const handleToggleAudio = () => {
+    const nextMuted = toggleMute();
+    setAudioMuted(nextMuted);
+  };
+
+  // Tile Selection & Discard
+  const handleSelectTile = useCallback((tile: Tile) => {
+    setSelectedTileId(tile.id);
+    playTileClick();
+  }, []);
+
+  const handleDiscard = useCallback(
+    (tileId: string) => {
+      setSelectedTileId(null);
+      playTileDiscard();
+      if (isSingleplayer) {
+        localGame.discardTile(tileId);
+      } else if (isMultiplayer) {
+        socketGame.discardTile(tileId);
+      }
+    },
+    [isSingleplayer, isMultiplayer, localGame, socketGame]
+  );
+
+  const handleDiscardSelected = useCallback(() => {
+    if (selectedTileId && isPlayerTurn) {
+      handleDiscard(selectedTileId);
+    }
+  }, [selectedTileId, isPlayerTurn, handleDiscard]);
+
+  // Claim Actions
+  const handleClaimAction = useCallback(
+    (action: ClaimActionType, tiles?: Tile[]) => {
+      if (action === 'hu') {
+        playHuVictory();
+      }
+      if (isSingleplayer) {
+        localGame.claimAction(action, tiles);
+      } else if (isMultiplayer) {
+        socketGame.claimAction(action, tiles);
+      }
+    },
+    [isSingleplayer, isMultiplayer, localGame, socketGame]
+  );
+
+  // Auto-Hu Trigger
+  const handleTriggerHu = useCallback(() => {
+    playHuVictory();
+    if (isSingleplayer) {
+      localGame.triggerAutoHu();
+    } else if (isMultiplayer) {
+      socketGame.claimAction('hu');
+    }
+  }, [isSingleplayer, isMultiplayer, localGame, socketGame]);
+
+  // Kong Actions
+  const handleDeclareConcealedKong = useCallback(
+    (sample: Tile) => {
+      if (isSingleplayer) {
+        localGame.declareKong('concealed', sample);
+      } else if (isMultiplayer) {
+        socketGame.declareKong('concealed', { tileSample: sample });
+      }
+    },
+    [isSingleplayer, isMultiplayer, localGame, socketGame]
+  );
+
+  const handleDeclarePromotedKong = useCallback(
+    (tile: Tile) => {
+      if (isSingleplayer) {
+        localGame.declareKong('promoted', undefined, tile.id);
+      } else if (isMultiplayer) {
+        socketGame.declareKong('promoted', { tileId: tile.id });
+      }
+    },
+    [isSingleplayer, isMultiplayer, localGame, socketGame]
+  );
+
+  // Next Round
+  const handleNextRound = useCallback(() => {
+    playDiceRoll();
+    if (isSingleplayer) {
+      localGame.nextRound();
+    } else if (isMultiplayer) {
+      socketGame.nextRound();
+    }
+  }, [isSingleplayer, isMultiplayer, localGame, socketGame]);
+
+  // Leave Game / Meja
+  const handleLeaveGame = useCallback(() => {
+    if (isSingleplayer) {
+      localGame.resetGame();
+    }
+    setActiveView('lobby');
+    setSelectedTileId(null);
+  }, [isSingleplayer, localGame]);
+
+  // Singleplayer Start
+  const handleStartSingleplayer = useCallback(
+    (mode: GameMode) => {
+      localGame.startGame(mode);
+      setActiveView('singleplayer');
+      setSelectedTileId(null);
+      playDiceRoll();
+    },
+    [localGame]
+  );
+
+  // Multiplayer Actions
+  const handleCreateRoom = useCallback(
+    async (mode: GameMode) => {
+      const res = await socketGame.createRoom(mode, profile.nickname);
+      if (res.ok) {
+        setActiveView('lobby');
+      }
+    },
+    [socketGame, profile.nickname]
+  );
+
+  const handleJoinRoom = useCallback(
+    async (roomId: string) => {
+      const res = await socketGame.joinRoom(roomId, profile.nickname);
+      if (res.ok) {
+        setActiveView('lobby');
+      }
+    },
+    [socketGame, profile.nickname]
+  );
+
+  // Build WaitingRoomState for LobbyView if socket is in WAITING_LOBBY
+  const waitingRoomState: WaitingRoomState | null = useMemo(() => {
+    if (!socketGame.gameState || socketGame.gameState.status !== 'WAITING_LOBBY') {
+      return null;
+    }
+    const mySeat = socketGame.gameState.mySeat ?? 0;
+    const requiredSeats = socketGame.gameState.mode === '3P' ? 3 : 4;
+    const allPlayers = [
+      ...(socketGame.gameState.mySeat !== undefined
+        ? [
+            {
+              seat: mySeat,
+              nickname: profile.nickname || 'Anda',
+              isBot: false,
+              isHost: socketGame.gameState.dealerSeat === mySeat,
+            },
+          ]
+        : []),
+      ...socketGame.gameState.opponents.map((opp) => ({
+        seat: opp.seat,
+        nickname: opp.nickname,
+        isBot: opp.isBot,
+        isHost: opp.seat === socketGame.gameState?.dealerSeat,
+      })),
+    ].sort((a, b) => a.seat - b.seat);
+
+    return {
+      roomId: socketGame.gameState.roomId,
+      mode: socketGame.gameState.mode,
+      players: allPlayers,
+      isHost: socketGame.gameState.dealerSeat === mySeat,
+      canStart: allPlayers.length >= requiredSeats,
+    };
+  }, [socketGame.gameState, profile.nickname]);
+
+  // Compute map of player names and opponent positions for game table
+  const playerNames = useMemo(() => {
+    const names: Record<number, string> = {};
+    if (!currentGameState) return names;
+
+    const mySeat = currentGameState.mySeat ?? 0;
+    names[mySeat] = profile.nickname || 'Anda';
+
+    currentGameState.opponents.forEach((opp) => {
+      names[opp.seat] = opp.nickname;
+    });
+
+    return names;
+  }, [currentGameState, profile.nickname]);
+
+  // Position opponents: left, top, right
+  const positionedOpponents = useMemo(() => {
+    if (!currentGameState) return [];
+    const mySeat = currentGameState.mySeat ?? 0;
+    const capacity = currentGameState.mode === '3P' ? 3 : 4;
+
+    return currentGameState.opponents.map((opp) => {
+      let position: 'left' | 'top' | 'right' = 'top';
+
+      if (capacity === 4) {
+        const offset = (opp.seat - mySeat + 4) % 4;
+        if (offset === 1) position = 'right';
+        else if (offset === 2) position = 'top';
+        else if (offset === 3) position = 'left';
+      } else {
+        // 3P mode
+        const offset = (opp.seat - mySeat + 3) % 3;
+        if (offset === 1) position = 'right';
+        else if (offset === 2) position = 'left';
+      }
+
+      return {
+        opponent: opp,
+        position,
+        isCurrentTurn: currentGameState.currentTurnSeat === opp.seat,
+        isDealer: currentGameState.dealerSeat === opp.seat,
+      };
+    });
+  }, [currentGameState]);
+
+  // Discard list mapping for table center
+  const allDiscards = useMemo(() => {
+    if (!currentGameState) return [];
+    const discardsMap: Record<number, Tile[]> = {};
+    const mySeat = currentGameState.mySeat ?? 0;
+
+    if (currentGameState.myDiscards) {
+      discardsMap[mySeat] = currentGameState.myDiscards;
+    }
+    currentGameState.opponents.forEach((opp) => {
+      discardsMap[opp.seat] = opp.discards;
+    });
+
+    return discardsMap;
+  }, [currentGameState]);
+
+  const selectedTile = useMemo(() => {
+    if (!currentGameState?.myHand || !selectedTileId) return null;
+    return currentGameState.myHand.find((t) => t.id === selectedTileId) || null;
+  }, [currentGameState?.myHand, selectedTileId]);
+
+  return (
+    <div
+      className="app-container min-h-screen bg-[#0b1d14] text-white flex flex-col font-sans select-none"
+      style={{
+        minHeight: '100vh',
+        backgroundColor: '#0b1d14',
+        color: '#f8fafc',
+        display: 'flex',
+        flexDirection: 'column',
+      }}
+    >
+      {/* Top Header Bar */}
+      <header
+        role="banner"
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          padding: '8px 16px',
+          backgroundColor: '#07150e',
+          borderBottom: '1px solid rgba(255, 255, 255, 0.1)',
+          boxShadow: '0 2px 8px rgba(0,0,0,0.4)',
+          zIndex: 40,
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+          <span style={{ fontSize: '24px' }}>🀄</span>
+          <div>
+            <h1
+              style={{
+                fontSize: '17px',
+                fontWeight: 900,
+                letterSpacing: '0.05em',
+                color: '#facc15',
+                margin: 0,
+                lineHeight: 1.2,
+              }}
+            >
+              Mahcok - Mahjong Indonesia
+            </h1>
+            <span style={{ fontSize: '11px', color: '#94a3b8' }}>
+              {isInGame
+                ? isSingleplayer
+                  ? 'Main Sendiri (Offline)'
+                  : `Online Room ${currentGameState?.roomId}`
+                : 'Lobby Utama'}
+            </span>
+          </div>
+        </div>
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          {/* Audio Mute/Unmute Toggle */}
+          <button
+            type="button"
+            onClick={handleToggleAudio}
+            aria-label={audioMuted ? 'Mute Suara: Nonaktif' : 'Suara Audio: Aktif'}
+            style={{
+              padding: '6px 10px',
+              borderRadius: '6px',
+              backgroundColor: audioMuted ? 'rgba(239, 68, 68, 0.2)' : 'rgba(34, 197, 94, 0.2)',
+              border: audioMuted ? '1px solid #ef4444' : '1px solid #22c55e',
+              color: audioMuted ? '#fca5a5' : '#86efac',
+              fontSize: '12px',
+              fontWeight: 700,
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '4px',
+            }}
+          >
+            <span>{audioMuted ? '🔇' : '🔊'}</span>
+            <span>{audioMuted ? 'Mute' : 'Audio'}</span>
+          </button>
+
+          {/* Nickname / Change Name Button */}
+          {profile.hasProfile && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <span style={{ fontSize: '13px', fontWeight: 700, color: '#e2e8f0' }}>
+                👤 {profile.nickname}
+              </span>
+              <button
+                type="button"
+                onClick={() => profile.setIsEditing(true)}
+                style={{
+                  padding: '4px 8px',
+                  borderRadius: '4px',
+                  backgroundColor: '#1e293b',
+                  color: '#94a3b8',
+                  fontSize: '11px',
+                  border: '1px solid #475569',
+                  cursor: 'pointer',
+                }}
+              >
+                Ganti Nama
+              </button>
+            </div>
+          )}
+
+          {/* Keluar Meja / Leave Game Button */}
+          {isInGame && (
+            <button
+              type="button"
+              onClick={handleLeaveGame}
+              style={{
+                padding: '6px 12px',
+                borderRadius: '6px',
+                backgroundColor: '#dc2626',
+                color: '#ffffff',
+                fontSize: '12px',
+                fontWeight: 700,
+                border: 'none',
+                cursor: 'pointer',
+                boxShadow: '0 2px 6px rgba(220, 38, 38, 0.4)',
+              }}
+            >
+              🚪 Keluar Meja
+            </button>
+          )}
+        </div>
+      </header>
+
+      {/* Main Content Area */}
+      <main style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
+        {/* Onboarding / Change Nickname Modal */}
+        <NicknameModal
+          isOpen={profile.isEditing || !profile.hasProfile}
+          initialNickname={profile.nickname}
+          isInitial={!profile.hasProfile}
+          onSave={(name) => {
+            profile.setNickname(name);
+            profile.setIsEditing(false);
+          }}
+          onClose={() => {
+            if (profile.hasProfile) {
+              profile.setIsEditing(false);
+            }
+          }}
+        />
+
+        {/* View 1: Lobby */}
+        {!isInGame && (
+          <LobbyView
+            nickname={profile.nickname || 'Pemain'}
+            onChangeNickname={() => profile.setIsEditing(true)}
+            onStartSingleplayer={handleStartSingleplayer}
+            onCreateRoom={handleCreateRoom}
+            onJoinRoom={handleJoinRoom}
+            waitingRoomState={waitingRoomState}
+            onAddBot={() => socketGame.fillWithBots()}
+            onStartGame={() => socketGame.startGame()}
+            onLeaveRoom={() => socketGame.nextRound()}
+            errorMessage={socketGame.error}
+          />
+        )}
+
+        {/* View 2 & 3: Game Table (Singleplayer / Multiplayer) */}
+        {isInGame && currentGameState && (
+          <div
+            role="region"
+            aria-label="Meja Permainan Mahjong"
+            className="mahjong-table"
+            style={{
+              flex: 1,
+              display: 'flex',
+              flexDirection: 'column',
+              justifyContent: 'space-between',
+              padding: '12px',
+              position: 'relative',
+              overflow: 'hidden',
+              minHeight: 'calc(100vh - 54px)',
+            }}
+          >
+            {/* Top Area: Top Opponent */}
+            <div style={{ display: 'flex', justifyContent: 'center', width: '100%', minHeight: '60px' }}>
+              {positionedOpponents
+                .filter((o) => o.position === 'top')
+                .map((o) => (
+                  <OpponentView
+                    key={o.opponent.seat}
+                    opponent={o.opponent}
+                    position="top"
+                    isCurrentTurn={o.isCurrentTurn}
+                    isDealer={o.isDealer}
+                  />
+                ))}
+            </div>
+
+            {/* Middle Row: Left Opponent, Table Center, Right Opponent */}
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                width: '100%',
+                flex: 1,
+                gap: '8px',
+              }}
+            >
+              {/* Left Opponent */}
+              <div style={{ width: '130px', display: 'flex', justifyContent: 'flex-start' }}>
+                {positionedOpponents
+                  .filter((o) => o.position === 'left')
+                  .map((o) => (
+                    <OpponentView
+                      key={o.opponent.seat}
+                      opponent={o.opponent}
+                      position="left"
+                      isCurrentTurn={o.isCurrentTurn}
+                      isDealer={o.isDealer}
+                    />
+                  ))}
+              </div>
+
+              {/* Table Center */}
+              <div style={{ flex: 1, display: 'flex', justifyContent: 'center' }}>
+                <TableCenter
+                  tableWind={currentGameState.tableWind}
+                  wallCount={currentGameState.wallCount}
+                  currentTurnSeat={currentGameState.currentTurnSeat}
+                  mySeat={currentGameState.mySeat ?? 0}
+                  turnSecondsLeft={currentGameState.turnSecondsLeft}
+                  lastDiscard={currentGameState.lastDiscard}
+                  lastDiscardSeat={currentGameState.lastDiscardSeat}
+                  discards={allDiscards}
+                  playerNames={playerNames}
+                />
+              </div>
+
+              {/* Right Opponent */}
+              <div style={{ width: '130px', display: 'flex', justifyContent: 'flex-end' }}>
+                {positionedOpponents
+                  .filter((o) => o.position === 'right')
+                  .map((o) => (
+                    <OpponentView
+                      key={o.opponent.seat}
+                      opponent={o.opponent}
+                      position="right"
+                      isCurrentTurn={o.isCurrentTurn}
+                      isDealer={o.isDealer}
+                    />
+                  ))}
+              </div>
+            </div>
+
+            {/* Bottom Area: Action Bar + Hand View */}
+            <div
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                gap: '8px',
+                width: '100%',
+              }}
+            >
+              {/* Action Bar: Discard Button, Kongs, Auto-Hu */}
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '8px',
+                  flexWrap: 'wrap',
+                  justifyContent: 'center',
+                  minHeight: '36px',
+                }}
+              >
+                {/* Discard Selected Tile Button */}
+                {selectedTile && isPlayerTurn && (
+                  <button
+                    type="button"
+                    onClick={handleDiscardSelected}
+                    style={{
+                      padding: '8px 18px',
+                      borderRadius: '8px',
+                      backgroundColor: '#dc2626',
+                      color: '#ffffff',
+                      fontSize: '14px',
+                      fontWeight: 800,
+                      border: 'none',
+                      boxShadow: '0 4px 10px rgba(220, 38, 38, 0.5)',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    🗑️ Buang: {selectedTile.suit} {selectedTile.value}
+                  </button>
+                )}
+
+                {/* Concealed Kong Buttons */}
+                {concealedKongs.map((kongTiles, idx) => (
+                  <button
+                    key={`ck-${idx}`}
+                    type="button"
+                    onClick={() => handleDeclareConcealedKong(kongTiles[0])}
+                    style={{
+                      padding: '8px 14px',
+                      borderRadius: '8px',
+                      backgroundColor: '#7c3aed',
+                      color: '#ffffff',
+                      fontSize: '13px',
+                      fontWeight: 700,
+                      border: 'none',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    📦 Kong Tertutup ({kongTiles[0].suit} {kongTiles[0].value})
+                  </button>
+                ))}
+
+                {/* Promoted Kong Buttons */}
+                {promotedKongs.map(({ tile }, idx) => (
+                  <button
+                    key={`pk-${idx}`}
+                    type="button"
+                    onClick={() => handleDeclarePromotedKong(tile)}
+                    style={{
+                      padding: '8px 14px',
+                      borderRadius: '8px',
+                      backgroundColor: '#9333ea',
+                      color: '#ffffff',
+                      fontSize: '13px',
+                      fontWeight: 700,
+                      border: 'none',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    ➕ Kong Terbuka ({tile.suit} {tile.value})
+                  </button>
+                ))}
+
+                {/* Auto-Hu Button */}
+                {canAutoHu && (
+                  <button
+                    type="button"
+                    onClick={handleTriggerHu}
+                    style={{
+                      padding: '10px 24px',
+                      borderRadius: '10px',
+                      backgroundColor: '#f59e0b',
+                      color: '#78350f',
+                      fontSize: '16px',
+                      fontWeight: 900,
+                      border: '2px solid #fbbf24',
+                      boxShadow: '0 0 20px rgba(245, 158, 11, 0.8)',
+                      cursor: 'pointer',
+                      animation: 'pulse-border 1.2s infinite alternate',
+                    }}
+                  >
+                    🀄 HU! (MENANG)
+                  </button>
+                )}
+              </div>
+
+              {/* Hand View */}
+              <HandView
+                tiles={currentGameState.myHand || []}
+                melds={currentGameState.myMelds || []}
+                selectedTileId={selectedTileId}
+                onSelectTile={handleSelectTile}
+                onDiscardTile={(t) => handleDiscard(t.id)}
+                isPlayerTurn={isPlayerTurn}
+              />
+            </div>
+
+            {/* Floating Claim Overlay */}
+            {currentGameState.claimOptions && (
+              <ClaimOverlay
+                options={currentGameState.claimOptions}
+                secondsLeft={currentGameState.claimSecondsLeft}
+                onAction={handleClaimAction}
+              />
+            )}
+
+            {/* Round Over Victory Modal */}
+            <VictoryModal
+              isOpen={Boolean(
+                currentGameState.status === 'ROUND_OVER' || currentGameState.roundResult
+              )}
+              roundResult={currentGameState.roundResult || null}
+              onNextRound={handleNextRound}
+              playerNames={playerNames}
+              winStats={isSingleplayer ? localGame.winStats : {}}
+              winningHand={currentGameState.myHand}
+            />
+          </div>
+        )}
+      </main>
+    </div>
+  );
+};
+
+export default App;

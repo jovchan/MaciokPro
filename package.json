@@ -7,10 +7,12 @@
     "packages/*"
   ],
   "scripts": {
-    "test": "vitest run",
-    "build": "npm run build --workspaces --if-present"
+    "dev": "concurrently \"npm run dev -w packages/server\" \"npm run dev -w packages/client\"",
+    "build": "npm run build -w packages/shared && npm run build -w packages/server && npm run build -w packages/client",
+    "test": "vitest run"
   },
   "devDependencies": {
+    "concurrently": "^10.0.7",
     "typescript": "^5.7.2",
     "vitest": "^2.1.8"
   }

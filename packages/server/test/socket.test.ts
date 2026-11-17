@@ -94,6 +94,7 @@ describe('Socket Handler Suite', () => {
     });
 
     // 5. Host successfully starts game
+    room.dealerSeat = 0;
     client1.emit('START_GAME', { roomId: createdRoomId }, (res: any) => {
       expect(res.ok).toBe(true);
     });

@@ -185,7 +185,7 @@ export const TableCenter: React.FC<TableCenterProps> = ({
         <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
           <span style={{ fontSize: '16px' }}>🧱</span>
           <div style={{ display: 'flex', flexDirection: 'column' }}>
-            <span style={{ fontSize: '10px', color: '#94a3b8', lineHeight: 1 }}>Sisa Batu</span>
+            <span style={{ fontSize: '10px', color: '#94a3b8', lineHeight: 1 }}>Dinding: Sisa Batu</span>
             <span style={{ fontSize: '14px', fontWeight: 800, color: '#f3f4f6' }}>{wallCount}</span>
           </div>
         </div>

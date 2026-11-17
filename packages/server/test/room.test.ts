@@ -74,6 +74,7 @@ describe('Authoritative GameRoom Lifecycle', () => {
     room.addPlayer('s1', 'P1');
     room.addPlayer('s2', 'P2');
     room.fillWithBots();
+    room.dealerSeat = 0;
     room.startGame();
 
     // Give Seat 1 a hand waiting on Tong 9 for Hu
@@ -108,6 +109,7 @@ describe('Authoritative GameRoom Lifecycle', () => {
     room.addPlayer('s2', 'P2');
     room.addPlayer('s3', 'P3');
     room.fillWithBots();
+    room.dealerSeat = 0;
     room.startGame();
 
     const t = (suit: any, val: any, idx = 0) => createTile(suit, val, idx);
@@ -145,6 +147,7 @@ describe('Authoritative GameRoom Lifecycle', () => {
     room.addPlayer('s1', 'P1');
     room.addPlayer('s2', 'P2');
     room.fillWithBots();
+    room.dealerSeat = 0;
     room.startGame();
 
     const t = (suit: any, val: any, idx = 0) => createTile(suit, val, idx);

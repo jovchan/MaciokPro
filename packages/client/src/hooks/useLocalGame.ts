@@ -425,6 +425,8 @@ export class LocalGameEngine {
       lastDiscardSeat: this.lastDiscardSeat,
       mySeat: 0,
       myHand: this.hands[0] ? [...this.hands[0]] : [],
+      myMelds: this.melds[0] ? [...this.melds[0]] : [],
+      myDiscards: this.discards[0] ? [...this.discards[0]] : [],
       opponents,
       claimOptions: humanClaimOptions,
       roundResult: this.roundResult,

@@ -9,3 +9,5 @@ export * from './components/ClaimOverlay.js';
 export * from './components/VictoryModal.js';
 export * from './components/NicknameModal.js';
 export * from './components/LobbyView.js';
+export * from './utils/audio.js';
+export * from './App.js';

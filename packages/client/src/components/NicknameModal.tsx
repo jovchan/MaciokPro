@@ -77,7 +77,7 @@ export const NicknameModal: React.FC<NicknameModalProps> = ({
         <div style={{ textAlign: 'center', marginBottom: '16px' }}>
           <span style={{ fontSize: '32px' }}>🀄</span>
           <h2 style={{ fontSize: '20px', fontWeight: 800, margin: '6px 0 2px 0' }}>
-            {isInitial ? 'Selamat Datang di Mahcok!' : 'Ubah Nama Panggilan'}
+            {isInitial ? 'Masukkan Nama Panggilan' : 'Ubah Nama Panggilan'}
           </h2>
           <p style={{ fontSize: '13px', color: '#94a3b8', margin: 0 }}>
             {isInitial
@@ -102,7 +102,7 @@ export const NicknameModal: React.FC<NicknameModalProps> = ({
                 setNickname(e.target.value);
                 if (error) setError(null);
               }}
-              placeholder="Masukkan nama panggilan..."
+              placeholder="Nama kamu (nama panggilan)..."
               maxLength={16}
               autoFocus
               style={{
@@ -157,7 +157,7 @@ export const NicknameModal: React.FC<NicknameModalProps> = ({
                 cursor: 'pointer',
               }}
             >
-              {isInitial ? 'Mulai Bermain 🚀' : 'Simpan'}
+              {isInitial ? 'Simpan & Mulai' : 'Simpan'}
             </button>
           </div>
         </form>

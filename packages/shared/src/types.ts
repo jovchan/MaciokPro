@@ -101,6 +101,8 @@ export interface PublicTableState {
   lastDiscardSeat: PlayerSeat | null;
   mySeat?: PlayerSeat;
   myHand?: Tile[];
+  myMelds?: Meld[];
+  myDiscards?: Tile[];
   opponents: PublicPlayerState[];
   claimSecondsLeft?: number;
   turnSecondsLeft?: number;

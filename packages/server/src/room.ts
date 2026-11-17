@@ -794,6 +794,8 @@ export class GameRoom {
     const me = this.players.find((p) => p !== null && p.id === socketId);
     const mySeat = me ? me.seat : undefined;
     const myHand = me ? [...me.hand] : undefined;
+    const myMelds = me ? [...me.melds] : undefined;
+    const myDiscards = me ? [...me.discards] : undefined;
 
     const opponents: PublicPlayerState[] = [];
     for (const p of this.players) {
@@ -823,6 +825,8 @@ export class GameRoom {
       lastDiscardSeat: this.lastDiscardSeat,
       mySeat,
       myHand,
+      myMelds,
+      myDiscards,
       opponents,
       claimSecondsLeft: this.status === 'CLAIM_PHASE' ? this.claimSecondsLeft : undefined,
       turnSecondsLeft: this.status === 'PLAYING' ? this.turnSecondsLeft : undefined,
