@@ -284,16 +284,30 @@ export class GameRoom {
 
   public onClaimAction(seat: number, action: ClaimActionType, tiles?: Tile[]): void {
     if (this.status !== 'CLAIM_PHASE') return;
-    if (!this.eligibleClaimants.has(seat)) return;
+    const options = this.eligibleClaimants.get(seat);
+    if (!options) return;
 
-    this.pendingClaims.set(seat, { action, tiles });
+    // Reject or ignore actions if the seat is not eligible for them
+    if (action === 'pong' && !options.canPong) return;
+    if (action === 'kong' && !options.canKong) return;
+    if (action === 'chow' && !options.canChow) return;
 
+    // Discard Hu is evaluated automatically in onTurnDiscard;
+    // if received here, strictly guard against illegal claims
     if (action === 'hu') {
+      const player = this.players[seat];
+      if (
+        !player ||
+        !this.lastDiscard ||
+        !checkAutoHu(player.hand, player.melds, this.lastDiscard, false)
+      ) {
+        return;
+      }
       this.clearClaimTimer();
       this.endRoundWithWin(
         seat,
         this.lastDiscardSeat ?? undefined,
-        this.lastDiscard ?? undefined,
+        this.lastDiscard,
         false
       );
       this.notifyStateChange();
@@ -313,6 +327,22 @@ export class GameRoom {
       this.notifyStateChange();
       return;
     }
+
+    if (action === 'chow') {
+      // Validate chosen tiles if specified
+      if (tiles && tiles.length === 2) {
+        const isValidPair = options.validChows.some((pair) => {
+          return (
+            pair.length === 2 &&
+            ((pair[0].id === tiles[0].id && pair[1].id === tiles[1].id) ||
+              (pair[0].id === tiles[1].id && pair[1].id === tiles[0].id))
+          );
+        });
+        if (!isValidPair) return;
+      }
+    }
+
+    this.pendingClaims.set(seat, { action, tiles });
 
     // If Chow or Pass, check if all eligible claimants have submitted their decision
     if (this.pendingClaims.size === this.eligibleClaimants.size) {
@@ -420,6 +450,8 @@ export class GameRoom {
   private executePong(seat: number): void {
     const player = this.players[seat];
     if (!player || !this.lastDiscard) return;
+    const options = this.eligibleClaimants.get(seat);
+    if (!options?.canPong) return;
 
     const discardTile = this.lastDiscard;
     const discarderSeat = this.lastDiscardSeat ?? undefined;
@@ -473,6 +505,8 @@ export class GameRoom {
   private executeKong(seat: number): void {
     const player = this.players[seat];
     if (!player || !this.lastDiscard) return;
+    const options = this.eligibleClaimants.get(seat);
+    if (!options?.canKong) return;
 
     const discardTile = this.lastDiscard;
     const discarderSeat = this.lastDiscardSeat ?? undefined;
@@ -541,6 +575,31 @@ export class GameRoom {
   private executeChow(seat: number, chosenTiles?: Tile[]): void {
     const player = this.players[seat];
     if (!player || !this.lastDiscard) return;
+    const options = this.eligibleClaimants.get(seat);
+    if (!options?.canChow || options.validChows.length === 0) return;
+
+    let tilesToUse: Tile[] = [];
+    if (chosenTiles && chosenTiles.length === 2) {
+      const isValidPair = options.validChows.some((pair) => {
+        return (
+          pair.length === 2 &&
+          ((pair[0].id === chosenTiles[0].id && pair[1].id === chosenTiles[1].id) ||
+            (pair[0].id === chosenTiles[1].id && pair[1].id === chosenTiles[0].id))
+        );
+      });
+      if (!isValidPair) return;
+      tilesToUse = chosenTiles;
+    } else {
+      tilesToUse = options.validChows[0];
+    }
+
+    if (tilesToUse.length !== 2) return;
+
+    const idx1 = player.hand.findIndex((h) => h.id === tilesToUse[0].id);
+    const idx2 = player.hand.findIndex(
+      (h) => h.id === tilesToUse[1].id && h.id !== tilesToUse[0].id
+    );
+    if (idx1 === -1 || idx2 === -1) return;
 
     const discardTile = this.lastDiscard;
     const discarderSeat = this.lastDiscardSeat ?? undefined;
@@ -554,18 +613,6 @@ export class GameRoom {
         }
       }
     }
-
-    let tilesToUse: Tile[] = [];
-    if (chosenTiles && chosenTiles.length === 2) {
-      tilesToUse = chosenTiles;
-    } else {
-      const options = this.eligibleClaimants.get(seat);
-      if (options && options.validChows.length > 0) {
-        tilesToUse = options.validChows[0];
-      }
-    }
-
-    if (tilesToUse.length !== 2) return;
 
     for (const t of tilesToUse) {
       const idx = player.hand.findIndex((h) => h.id === t.id);

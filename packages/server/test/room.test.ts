@@ -269,4 +269,85 @@ describe('Authoritative GameRoom Lifecycle', () => {
     expect(room.playerCount).toBe(1);
     expect(room.players[1]).toBeNull();
   });
+
+  it('rejects unauthorized claim actions without freezing the room or executing invalid melds', () => {
+    room.addPlayer('s1', 'P1');
+    room.addPlayer('s2', 'P2');
+    room.addPlayer('s3', 'P3');
+    room.fillWithBots();
+    room.startGame();
+
+    const t = (suit: any, val: any, idx = 0) => createTile(suit, val, idx);
+    // Give Seat 2 only a pair (eligible for Pong, but NOT Kong)
+    room.players[2]!.hand = [
+      t('dragon', 'green', 0),
+      t('dragon', 'green', 1),
+      t('tong', 1, 0),
+    ];
+    room.hands[2] = room.players[2]!.hand;
+
+    // Discard Green Dragon
+    const discard = t('dragon', 'green', 2);
+    room.players[0]!.hand.push(discard);
+    room.currentTurnSeat = 0;
+    room.onTurnDiscard(0, discard.id);
+
+    expect(room.status).toBe('CLAIM_PHASE');
+    expect(room.eligibleClaimants.get(2)?.canPong).toBe(true);
+    expect(room.eligibleClaimants.get(2)?.canKong).toBe(false);
+
+    // 1. Attempt unauthorized Kong
+    room.onClaimAction(2, 'kong');
+    // State remains in CLAIM_PHASE, no meld created
+    expect(room.status).toBe('CLAIM_PHASE');
+    expect(room.players[2]!.melds.length).toBe(0);
+
+    // 2. Attempt unauthorized Hu
+    room.onClaimAction(2, 'hu');
+    expect(room.status).toBe('CLAIM_PHASE');
+    expect(room.roundResult).toBeNull();
+
+    // 3. Attempt unauthorized Chow
+    room.onClaimAction(2, 'chow');
+    expect(room.status).toBe('CLAIM_PHASE');
+    expect(room.players[2]!.melds.length).toBe(0);
+
+    // 4. Authorized Pong succeeds
+    room.onClaimAction(2, 'pong');
+    expect(room.status).toBe('PLAYING');
+    expect(room.players[2]!.melds.length).toBe(1);
+    expect(room.players[2]!.melds[0].type).toBe('pong');
+  });
+
+  it('rejects Chow with invalid chosenTiles pair', () => {
+    room.addPlayer('s1', 'P1');
+    room.addPlayer('s2', 'P2');
+    room.fillWithBots();
+    room.startGame();
+
+    const t = (suit: any, val: any, idx = 0) => createTile(suit, val, idx);
+    // Seat 1 holds Tong 3 and 4 (can form Chow with Tong 5)
+    room.players[1]!.hand = [t('tong', 3, 0), t('tong', 4, 0), t('tong', 9, 0)];
+    room.hands[1] = room.players[1]!.hand;
+
+    const discard = t('tong', 5, 0);
+    room.players[0]!.hand.push(discard);
+    room.currentTurnSeat = 0;
+    room.onTurnDiscard(0, discard.id);
+
+    expect(room.status).toBe('CLAIM_PHASE');
+
+    // Attempt Chow with arbitrary invalid pair [Tong 3, Tong 9]
+    room.onClaimAction(1, 'chow', [t('tong', 3, 0), t('tong', 9, 0)]);
+
+    // Room should remain in CLAIM_PHASE and meld should not be formed
+    expect(room.status).toBe('CLAIM_PHASE');
+    expect(room.players[1]!.melds.length).toBe(0);
+
+    // Valid Chow succeeds
+    room.onClaimAction(1, 'chow', [t('tong', 3, 0), t('tong', 4, 0)]);
+    expect(room.status).toBe('PLAYING');
+    expect(room.players[1]!.melds.length).toBe(1);
+    expect(room.players[1]!.melds[0].type).toBe('chow');
+  });
 });

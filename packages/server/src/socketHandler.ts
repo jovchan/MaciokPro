@@ -129,6 +129,21 @@ export function setupSocketHandlers(
           return;
         }
 
+        if (room.status !== 'WAITING_LOBBY') {
+          const err = 'Game already in progress';
+          socket.emit('ERROR', { message: err });
+          callback?.({ ok: false, error: err });
+          return;
+        }
+
+        const player = room.players.find((p) => p !== null && p.id === socket.id);
+        if (!player || player.seat !== 0) {
+          const err = 'Only the host can start the game';
+          socket.emit('ERROR', { message: err });
+          callback?.({ ok: false, error: err });
+          return;
+        }
+
         if (!room.isFull) {
           const err = 'Cannot start game until all seats are filled';
           socket.emit('ERROR', { message: err });
@@ -144,6 +159,66 @@ export function setupSocketHandlers(
           socket.emit('ERROR', { message: e.message });
           callback?.({ ok: false, error: e.message });
         }
+      }
+    );
+
+    socket.on(
+      'DECLARE_KONG',
+      (
+        data: {
+          roomId: string;
+          type: 'concealed' | 'promoted';
+          tileSample?: Tile;
+          tileId?: string;
+        },
+        callback?: (res: { ok: boolean; error?: string }) => void
+      ) => {
+        const room = rooms.get(data.roomId);
+        if (!room) {
+          callback?.({ ok: false, error: 'Room not found' });
+          return;
+        }
+
+        const player = room.players.find((p) => p !== null && p.id === socket.id);
+        if (!player) {
+          callback?.({ ok: false, error: 'Player not in room' });
+          return;
+        }
+
+        if (room.status !== 'PLAYING' || room.currentTurnSeat !== player.seat) {
+          const err = 'Not your turn';
+          socket.emit('ERROR', { message: err });
+          callback?.({ ok: false, error: err });
+          return;
+        }
+
+        let success = false;
+        if (data.type === 'concealed') {
+          if (!data.tileSample) {
+            callback?.({ ok: false, error: 'Missing tileSample for concealed kong' });
+            return;
+          }
+          success = room.declareConcealedKong(player.seat, data.tileSample);
+        } else if (data.type === 'promoted') {
+          if (!data.tileId) {
+            callback?.({ ok: false, error: 'Missing tileId for promoted kong' });
+            return;
+          }
+          success = room.declarePromotedKong(player.seat, data.tileId);
+        } else {
+          callback?.({ ok: false, error: 'Invalid kong type' });
+          return;
+        }
+
+        if (!success) {
+          const err = 'Failed to declare kong';
+          socket.emit('ERROR', { message: err });
+          callback?.({ ok: false, error: err });
+          return;
+        }
+
+        broadcastRoomState(io, room);
+        callback?.({ ok: true });
       }
     );
 
@@ -236,7 +311,11 @@ export function setupSocketHandlers(
         if (player) {
           room.removePlayer(socket.id);
           broadcastRoomState(io, room);
-          if (room.playerCount === 0) {
+
+          const hasConnectedHumans = room.players.some(
+            (p) => p !== null && !p.isBot && p.isConnected
+          );
+          if (!hasConnectedHumans) {
             room.destroy();
             rooms.delete(roomId);
           }
