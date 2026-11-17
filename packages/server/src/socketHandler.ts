@@ -1,0 +1,249 @@
+import { Server, Socket } from 'socket.io';
+import { GameRoom } from './room.js';
+import { GameMode, ClaimActionType, Tile } from '@mahcok/shared';
+
+export function broadcastRoomState(io: Server, room: GameRoom): void {
+  const seatedIds = new Set<string>();
+  for (const player of room.players) {
+    if (player && !player.isBot && player.id) {
+      seatedIds.add(player.id);
+      const state = room.getSanitizedState(player.id);
+      io.to(player.id).emit('ROOM_STATE', state);
+    }
+  }
+
+  const spectatorState = room.getSanitizedState('__spectator__');
+  io.to(room.id).except(Array.from(seatedIds)).emit('ROOM_STATE', spectatorState);
+}
+
+function generateRoomCode(): string {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let result = '';
+  for (let i = 0; i < 5; i++) {
+    result += chars.charAt(Math.floor(Math.random() * chars.length));
+  }
+  return result;
+}
+
+export function setupSocketHandlers(
+  io: Server,
+  rooms: Map<string, GameRoom> = new Map<string, GameRoom>()
+): { rooms: Map<string, GameRoom> } {
+  io.on('connection', (socket: Socket) => {
+    socket.on(
+      'CREATE_ROOM',
+      (
+        data: { mode?: GameMode; nickname?: string } = {},
+        callback?: (res: { ok: boolean; roomId?: string; error?: string }) => void
+      ) => {
+        const mode = data.mode ?? '4P';
+        const nickname = data.nickname?.trim() || 'Host';
+
+        let roomId = generateRoomCode();
+        while (rooms.has(roomId)) {
+          roomId = generateRoomCode();
+        }
+
+        const room = new GameRoom(roomId, mode);
+        room.onStateChange = () => {
+          broadcastRoomState(io, room);
+        };
+
+        room.addPlayer(socket.id, nickname);
+        rooms.set(roomId, room);
+
+        socket.join(roomId);
+        broadcastRoomState(io, room);
+
+        if (callback) {
+          callback({ ok: true, roomId });
+        }
+      }
+    );
+
+    socket.on(
+      'JOIN_ROOM',
+      (
+        data: { roomId: string; nickname?: string },
+        callback?: (res: { ok: boolean; roomId?: string; error?: string }) => void
+      ) => {
+        const { roomId, nickname } = data;
+        const room = rooms.get(roomId?.toUpperCase());
+
+        if (!room) {
+          const err = 'Room not found';
+          socket.emit('ERROR', { message: err });
+          callback?.({ ok: false, error: err });
+          return;
+        }
+
+        if (room.isFull) {
+          const err = 'Room is full';
+          socket.emit('ERROR', { message: err });
+          callback?.({ ok: false, error: err });
+          return;
+        }
+
+        if (room.status !== 'WAITING_LOBBY') {
+          const err = 'Game already in progress';
+          socket.emit('ERROR', { message: err });
+          callback?.({ ok: false, error: err });
+          return;
+        }
+
+        const success = room.addPlayer(socket.id, nickname?.trim() || 'Player');
+        if (!success) {
+          const err = 'Failed to join room';
+          socket.emit('ERROR', { message: err });
+          callback?.({ ok: false, error: err });
+          return;
+        }
+
+        socket.join(room.id);
+        broadcastRoomState(io, room);
+        callback?.({ ok: true, roomId: room.id });
+      }
+    );
+
+    socket.on(
+      'FILL_BOTS',
+      (data: { roomId: string }, callback?: (res: { ok: boolean; error?: string }) => void) => {
+        const room = rooms.get(data.roomId);
+        if (!room) {
+          callback?.({ ok: false, error: 'Room not found' });
+          return;
+        }
+
+        room.fillWithBots();
+        broadcastRoomState(io, room);
+        callback?.({ ok: true });
+      }
+    );
+
+    socket.on(
+      'START_GAME',
+      (data: { roomId: string }, callback?: (res: { ok: boolean; error?: string }) => void) => {
+        const room = rooms.get(data.roomId);
+        if (!room) {
+          callback?.({ ok: false, error: 'Room not found' });
+          return;
+        }
+
+        if (!room.isFull) {
+          const err = 'Cannot start game until all seats are filled';
+          socket.emit('ERROR', { message: err });
+          callback?.({ ok: false, error: err });
+          return;
+        }
+
+        try {
+          room.startGame();
+          broadcastRoomState(io, room);
+          callback?.({ ok: true });
+        } catch (e: any) {
+          socket.emit('ERROR', { message: e.message });
+          callback?.({ ok: false, error: e.message });
+        }
+      }
+    );
+
+    socket.on(
+      'DISCARD_TILE',
+      (
+        data: { roomId: string; tileId: string },
+        callback?: (res: { ok: boolean; error?: string }) => void
+      ) => {
+        const room = rooms.get(data.roomId);
+        if (!room) {
+          callback?.({ ok: false, error: 'Room not found' });
+          return;
+        }
+
+        const player = room.players.find((p) => p !== null && p.id === socket.id);
+        if (!player) {
+          callback?.({ ok: false, error: 'Player not in room' });
+          return;
+        }
+
+        if (room.status !== 'PLAYING' || room.currentTurnSeat !== player.seat) {
+          const err = 'Not your turn';
+          socket.emit('ERROR', { message: err });
+          callback?.({ ok: false, error: err });
+          return;
+        }
+
+        const tileInHand = player.hand.some((t) => t.id === data.tileId);
+        if (!tileInHand) {
+          const err = 'Tile not in hand';
+          socket.emit('ERROR', { message: err });
+          callback?.({ ok: false, error: err });
+          return;
+        }
+
+        room.onTurnDiscard(player.seat, data.tileId);
+        broadcastRoomState(io, room);
+        callback?.({ ok: true });
+      }
+    );
+
+    socket.on(
+      'CLAIM_ACTION',
+      (
+        data: { roomId: string; action: ClaimActionType; tiles?: Tile[] },
+        callback?: (res: { ok: boolean; error?: string }) => void
+      ) => {
+        const room = rooms.get(data.roomId);
+        if (!room) {
+          callback?.({ ok: false, error: 'Room not found' });
+          return;
+        }
+
+        const player = room.players.find((p) => p !== null && p.id === socket.id);
+        if (!player) {
+          callback?.({ ok: false, error: 'Player not in room' });
+          return;
+        }
+
+        room.onClaimAction(player.seat, data.action, data.tiles);
+        broadcastRoomState(io, room);
+        callback?.({ ok: true });
+      }
+    );
+
+    socket.on(
+      'NEXT_ROUND',
+      (data: { roomId: string }, callback?: (res: { ok: boolean; error?: string }) => void) => {
+        const room = rooms.get(data.roomId);
+        if (!room) {
+          callback?.({ ok: false, error: 'Room not found' });
+          return;
+        }
+
+        if (room.status !== 'ROUND_OVER') {
+          callback?.({ ok: false, error: 'Current round is not over' });
+          return;
+        }
+
+        room.nextRound();
+        broadcastRoomState(io, room);
+        callback?.({ ok: true });
+      }
+    );
+
+    socket.on('disconnect', () => {
+      for (const [roomId, room] of rooms.entries()) {
+        const player = room.players.find((p) => p !== null && p.id === socket.id);
+        if (player) {
+          room.removePlayer(socket.id);
+          broadcastRoomState(io, room);
+          if (room.playerCount === 0) {
+            room.destroy();
+            rooms.delete(roomId);
+          }
+        }
+      }
+    });
+  });
+
+  return { rooms };
+}

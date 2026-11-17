@@ -1,0 +1,911 @@
+import {
+  Tile,
+  GameMode,
+  GameStatus,
+  PlayerSeat,
+  Wind,
+  PlayerState,
+  PublicTableState,
+  PublicPlayerState,
+  ClaimOptions,
+  ClaimActionType,
+  RoundResult,
+  Meld,
+  WINDS,
+  generateDeck,
+  shuffleDeck,
+  dealInitialHands,
+  canPong,
+  canKongFromDiscard,
+  getValidChows,
+  areTilesMatching,
+  checkAutoHu,
+  calculateTai,
+  botChooseDiscard,
+  botChooseClaim,
+} from '@mahcok/shared';
+
+export interface GameRoomOptions {
+  botDelayMs?: number;
+}
+
+export class GameRoom {
+  public readonly id: string;
+  public readonly mode: GameMode;
+  public readonly capacity: number;
+  public status: GameStatus = 'WAITING_LOBBY';
+  public dealerSeat: PlayerSeat = 0;
+  public currentTurnSeat: PlayerSeat = 0;
+  public tableWind: Wind = 'east';
+  public players: (PlayerState | null)[] = [];
+  public wall: Tile[] = [];
+  public hands: Record<number, Tile[]> = {};
+  public lastDiscard: Tile | null = null;
+  public lastDiscardSeat: PlayerSeat | null = null;
+  public roundResult: RoundResult | null = null;
+  public claimSecondsLeft: number = 6;
+  public turnSecondsLeft: number = 15;
+
+  public eligibleClaimants = new Map<number, ClaimOptions>();
+  public pendingClaims = new Map<number, { action: ClaimActionType; tiles?: Tile[] }>();
+
+  public onStateChange?: () => void;
+  public botDelayMs: number;
+
+  private turnInterval: NodeJS.Timeout | null = null;
+  private claimInterval: NodeJS.Timeout | null = null;
+  private botTimer: NodeJS.Timeout | null = null;
+
+  constructor(id: string, mode: GameMode = '4P', options: GameRoomOptions = {}) {
+    this.id = id;
+    this.mode = mode;
+    this.capacity = mode === '3P' ? 3 : 4;
+    this.players = new Array(this.capacity).fill(null);
+    this.botDelayMs = options.botDelayMs ?? 0;
+  }
+
+  public get playerCount(): number {
+    return this.players.filter((p): p is PlayerState => p !== null).length;
+  }
+
+  public get isFull(): boolean {
+    return this.playerCount === this.capacity;
+  }
+
+  public addPlayer(socketId: string, nickname: string): boolean {
+    if (this.isFull) return false;
+    const existingIndex = this.players.findIndex((p) => p !== null && p.id === socketId);
+    if (existingIndex !== -1) return true;
+
+    const seat = this.players.findIndex((p) => p === null);
+    if (seat === -1) return false;
+
+    this.players[seat] = {
+      id: socketId,
+      seat,
+      nickname,
+      isBot: false,
+      hand: [],
+      melds: [],
+      discards: [],
+      winCount: 0,
+      isConnected: true,
+    };
+
+    this.notifyStateChange();
+    return true;
+  }
+
+  public removePlayer(socketId: string): void {
+    const seat = this.players.findIndex((p) => p !== null && p.id === socketId);
+    if (seat === -1) return;
+
+    if (this.status === 'WAITING_LOBBY') {
+      this.players[seat] = null;
+    } else {
+      const p = this.players[seat]!;
+      p.isConnected = false;
+    }
+    this.notifyStateChange();
+  }
+
+  public fillWithBots(): void {
+    for (let seat = 0; seat < this.capacity; seat++) {
+      if (this.players[seat] === null) {
+        this.players[seat] = {
+          id: `bot-${seat}-${this.id}`,
+          seat,
+          nickname: `Bot ${seat}`,
+          isBot: true,
+          hand: [],
+          melds: [],
+          discards: [],
+          winCount: 0,
+          isConnected: true,
+        };
+      }
+    }
+    this.notifyStateChange();
+  }
+
+  public startGame(): void {
+    if (!this.isFull) {
+      throw new Error('Cannot start game until room is full');
+    }
+
+    const deck = shuffleDeck(generateDeck(this.mode));
+    const dealResult = dealInitialHands(deck, this.capacity as 3 | 4, this.dealerSeat);
+
+    this.hands = dealResult.hands;
+    for (let seat = 0; seat < this.capacity; seat++) {
+      this.players[seat]!.hand = [...this.hands[seat]];
+      this.players[seat]!.melds = [];
+      this.players[seat]!.discards = [];
+    }
+
+    this.wall = dealResult.wall;
+    this.status = 'PLAYING';
+    this.currentTurnSeat = this.dealerSeat;
+    this.lastDiscard = null;
+    this.lastDiscardSeat = null;
+    this.roundResult = null;
+    this.eligibleClaimants.clear();
+    this.pendingClaims.clear();
+
+    // Check Auto-Hu on initial deal for dealer (Tian Hu)
+    const dealer = this.players[this.dealerSeat]!;
+    if (checkAutoHu(dealer.hand, dealer.melds, null, true)) {
+      this.endRoundWithWin(
+        this.dealerSeat,
+        undefined,
+        dealer.hand[dealer.hand.length - 1],
+        true
+      );
+      this.notifyStateChange();
+      return;
+    }
+
+    if (dealer.isBot) {
+      this.triggerBotTurn(this.dealerSeat);
+    } else {
+      this.startTurnTimer();
+    }
+
+    this.notifyStateChange();
+  }
+
+  public getSeatWind(seat: number): Wind {
+    const windIdx = ((seat - this.dealerSeat) % this.capacity + this.capacity) % this.capacity;
+    return WINDS[windIdx];
+  }
+
+  public resolveSimultaneousHu(
+    winnerSeats: number[],
+    discarderSeat: number,
+    totalSeats: number = this.capacity
+  ): number {
+    let bestSeat = winnerSeats[0];
+    let minDistance = ((bestSeat - discarderSeat) % totalSeats + totalSeats) % totalSeats;
+    if (minDistance === 0) minDistance = totalSeats;
+
+    for (let i = 1; i < winnerSeats.length; i++) {
+      const seat = winnerSeats[i];
+      let dist = ((seat - discarderSeat) % totalSeats + totalSeats) % totalSeats;
+      if (dist === 0) dist = totalSeats;
+      if (dist < minDistance) {
+        minDistance = dist;
+        bestSeat = seat;
+      }
+    }
+    return bestSeat;
+  }
+
+  public onTurnDiscard(seat: number, tileId: string): void {
+    if (this.status !== 'PLAYING' || this.currentTurnSeat !== seat) {
+      return;
+    }
+    this.clearTurnTimer();
+
+    const player = this.players[seat];
+    if (!player) return;
+
+    const tileIdx = player.hand.findIndex((t) => t.id === tileId);
+    if (tileIdx === -1) return;
+
+    const [discardedTile] = player.hand.splice(tileIdx, 1);
+    this.hands[seat] = player.hand;
+    player.discards.push(discardedTile);
+
+    this.lastDiscard = discardedTile;
+    this.lastDiscardSeat = seat;
+
+    // 1. Auto-Hu check for all other players
+    const huWinners: number[] = [];
+    for (let s = 0; s < this.capacity; s++) {
+      if (s === seat || !this.players[s]) continue;
+      const opponent = this.players[s]!;
+      if (checkAutoHu(opponent.hand, opponent.melds, discardedTile, false)) {
+        huWinners.push(s);
+      }
+    }
+
+    if (huWinners.length > 0) {
+      const winnerSeat =
+        huWinners.length === 1
+          ? huWinners[0]
+          : this.resolveSimultaneousHu(huWinners, seat, this.capacity);
+      this.endRoundWithWin(winnerSeat, seat, discardedTile, false);
+      this.notifyStateChange();
+      return;
+    }
+
+    // If wall is exhausted, melds cannot be claimed; end in draw (Huang Zhuang)
+    if (this.wall.length === 0) {
+      this.status = 'ROUND_OVER';
+      this.roundResult = { isDraw: true };
+      this.notifyStateChange();
+      return;
+    }
+
+    // 2. Melds evaluation (Pong, Kong, Chow)
+    this.eligibleClaimants.clear();
+    this.pendingClaims.clear();
+
+    for (let s = 0; s < this.capacity; s++) {
+      if (s === seat || !this.players[s]) continue;
+      const opponent = this.players[s]!;
+      const hasPong = canPong(opponent.hand, discardedTile);
+      const hasKong = canKongFromDiscard(opponent.hand, discardedTile);
+      const isLeft = s === (seat + 1) % this.capacity;
+      const validChows = getValidChows(opponent.hand, discardedTile, isLeft, this.mode);
+
+      if (hasPong || hasKong || validChows.length > 0) {
+        this.eligibleClaimants.set(s, {
+          canPong: hasPong,
+          canKong: hasKong,
+          canChow: validChows.length > 0,
+          validChows,
+        });
+      }
+    }
+
+    // 3. Smart Auto-Pass vs Targeted Claim Phase
+    if (this.eligibleClaimants.size === 0) {
+      this.advanceTurnAfterDiscard();
+    } else {
+      this.status = 'CLAIM_PHASE';
+      this.claimSecondsLeft = 6;
+      this.startClaimTimer();
+      this.processBotClaims();
+    }
+
+    this.notifyStateChange();
+  }
+
+  public onClaimAction(seat: number, action: ClaimActionType, tiles?: Tile[]): void {
+    if (this.status !== 'CLAIM_PHASE') return;
+    if (!this.eligibleClaimants.has(seat)) return;
+
+    this.pendingClaims.set(seat, { action, tiles });
+
+    if (action === 'hu') {
+      this.clearClaimTimer();
+      this.endRoundWithWin(
+        seat,
+        this.lastDiscardSeat ?? undefined,
+        this.lastDiscard ?? undefined,
+        false
+      );
+      this.notifyStateChange();
+      return;
+    }
+
+    if (action === 'kong') {
+      this.clearClaimTimer();
+      this.executeKong(seat);
+      this.notifyStateChange();
+      return;
+    }
+
+    if (action === 'pong') {
+      this.clearClaimTimer();
+      this.executePong(seat);
+      this.notifyStateChange();
+      return;
+    }
+
+    // If Chow or Pass, check if all eligible claimants have submitted their decision
+    if (this.pendingClaims.size === this.eligibleClaimants.size) {
+      this.resolvePendingClaims();
+    }
+  }
+
+  private resolvePendingClaims(): void {
+    this.clearClaimTimer();
+
+    // Priority 1: Hu
+    const huClaimants = Array.from(this.pendingClaims.entries()).filter(
+      ([_, c]) => c.action === 'hu'
+    );
+    if (huClaimants.length > 0) {
+      const winnerSeats = huClaimants.map(([s]) => s);
+      const winnerSeat =
+        winnerSeats.length === 1
+          ? winnerSeats[0]
+          : this.resolveSimultaneousHu(winnerSeats, this.lastDiscardSeat ?? 0, this.capacity);
+      this.endRoundWithWin(
+        winnerSeat,
+        this.lastDiscardSeat ?? undefined,
+        this.lastDiscard ?? undefined,
+        false
+      );
+      this.notifyStateChange();
+      return;
+    }
+
+    // Priority 2: Kong
+    const kongClaimant = Array.from(this.pendingClaims.entries()).find(
+      ([_, c]) => c.action === 'kong'
+    );
+    if (kongClaimant) {
+      this.executeKong(kongClaimant[0]);
+      this.notifyStateChange();
+      return;
+    }
+
+    // Priority 3: Pong
+    const pongClaimant = Array.from(this.pendingClaims.entries()).find(
+      ([_, c]) => c.action === 'pong'
+    );
+    if (pongClaimant) {
+      this.executePong(pongClaimant[0]);
+      this.notifyStateChange();
+      return;
+    }
+
+    // Priority 4: Chow
+    const chowClaimant = Array.from(this.pendingClaims.entries()).find(
+      ([_, c]) => c.action === 'chow'
+    );
+    if (chowClaimant) {
+      this.executeChow(chowClaimant[0], chowClaimant[1].tiles);
+      this.notifyStateChange();
+      return;
+    }
+
+    // Priority 5: Everyone passed
+    this.advanceTurnAfterDiscard();
+  }
+
+  private advanceTurnAfterDiscard(): void {
+    this.clearClaimTimer();
+    this.eligibleClaimants.clear();
+    this.pendingClaims.clear();
+
+    if (this.wall.length === 0) {
+      this.status = 'ROUND_OVER';
+      this.roundResult = { isDraw: true };
+      this.notifyStateChange();
+      return;
+    }
+
+    const nextSeat = ((this.lastDiscardSeat ?? this.currentTurnSeat) + 1) % this.capacity;
+    this.currentTurnSeat = nextSeat;
+    this.status = 'PLAYING';
+
+    const player = this.players[nextSeat];
+    if (!player) return;
+
+    // Draw tile from wall
+    const drawnTile = this.wall.shift()!;
+    player.hand.push(drawnTile);
+    this.hands[nextSeat] = player.hand;
+
+    // Check Auto-Hu (Tsumo) for drawing player
+    if (checkAutoHu(player.hand, player.melds, drawnTile, true)) {
+      this.endRoundWithWin(nextSeat, undefined, drawnTile, true);
+      this.notifyStateChange();
+      return;
+    }
+
+    if (player.isBot) {
+      this.triggerBotTurn(nextSeat);
+    } else {
+      this.startTurnTimer();
+    }
+
+    this.notifyStateChange();
+  }
+
+  private executePong(seat: number): void {
+    const player = this.players[seat];
+    if (!player || !this.lastDiscard) return;
+
+    const discardTile = this.lastDiscard;
+    const discarderSeat = this.lastDiscardSeat ?? undefined;
+
+    if (discarderSeat !== undefined && this.players[discarderSeat]) {
+      const dPlayer = this.players[discarderSeat]!;
+      for (let i = dPlayer.discards.length - 1; i >= 0; i--) {
+        if (dPlayer.discards[i].id === discardTile.id) {
+          dPlayer.discards.splice(i, 1);
+          break;
+        }
+      }
+    }
+
+    const matchingIndices: number[] = [];
+    for (let i = 0; i < player.hand.length && matchingIndices.length < 2; i++) {
+      if (areTilesMatching(player.hand[i], discardTile)) {
+        matchingIndices.push(i);
+      }
+    }
+
+    if (matchingIndices.length < 2) return;
+
+    matchingIndices.sort((a, b) => b - a);
+    const meldedHandTiles: Tile[] = [];
+    for (const idx of matchingIndices) {
+      meldedHandTiles.push(player.hand.splice(idx, 1)[0]);
+    }
+
+    const meld: Meld = {
+      type: 'pong',
+      tiles: [meldedHandTiles[0], meldedHandTiles[1], discardTile],
+      sourceSeat: discarderSeat,
+      isConcealed: false,
+    };
+    player.melds.push(meld);
+    this.hands[seat] = player.hand;
+
+    this.lastDiscard = null;
+    this.lastDiscardSeat = null;
+    this.status = 'PLAYING';
+    this.currentTurnSeat = seat;
+
+    if (player.isBot) {
+      this.triggerBotTurn(seat);
+    } else {
+      this.startTurnTimer();
+    }
+  }
+
+  private executeKong(seat: number): void {
+    const player = this.players[seat];
+    if (!player || !this.lastDiscard) return;
+
+    const discardTile = this.lastDiscard;
+    const discarderSeat = this.lastDiscardSeat ?? undefined;
+
+    if (discarderSeat !== undefined && this.players[discarderSeat]) {
+      const dPlayer = this.players[discarderSeat]!;
+      for (let i = dPlayer.discards.length - 1; i >= 0; i--) {
+        if (dPlayer.discards[i].id === discardTile.id) {
+          dPlayer.discards.splice(i, 1);
+          break;
+        }
+      }
+    }
+
+    const matchingIndices: number[] = [];
+    for (let i = 0; i < player.hand.length && matchingIndices.length < 3; i++) {
+      if (areTilesMatching(player.hand[i], discardTile)) {
+        matchingIndices.push(i);
+      }
+    }
+
+    if (matchingIndices.length < 3) return;
+
+    matchingIndices.sort((a, b) => b - a);
+    const meldedHandTiles: Tile[] = [];
+    for (const idx of matchingIndices) {
+      meldedHandTiles.push(player.hand.splice(idx, 1)[0]);
+    }
+
+    const meld: Meld = {
+      type: 'kong',
+      tiles: [...meldedHandTiles, discardTile],
+      sourceSeat: discarderSeat,
+      isConcealed: false,
+    };
+    player.melds.push(meld);
+
+    this.lastDiscard = null;
+    this.lastDiscardSeat = null;
+
+    if (this.wall.length === 0) {
+      this.status = 'ROUND_OVER';
+      this.roundResult = { isDraw: true };
+      return;
+    }
+
+    const replacementTile = this.wall.pop()!;
+    player.hand.push(replacementTile);
+    this.hands[seat] = player.hand;
+
+    if (checkAutoHu(player.hand, player.melds, replacementTile, true)) {
+      this.endRoundWithWin(seat, undefined, replacementTile, true);
+      return;
+    }
+
+    this.status = 'PLAYING';
+    this.currentTurnSeat = seat;
+
+    if (player.isBot) {
+      this.triggerBotTurn(seat);
+    } else {
+      this.startTurnTimer();
+    }
+  }
+
+  private executeChow(seat: number, chosenTiles?: Tile[]): void {
+    const player = this.players[seat];
+    if (!player || !this.lastDiscard) return;
+
+    const discardTile = this.lastDiscard;
+    const discarderSeat = this.lastDiscardSeat ?? undefined;
+
+    if (discarderSeat !== undefined && this.players[discarderSeat]) {
+      const dPlayer = this.players[discarderSeat]!;
+      for (let i = dPlayer.discards.length - 1; i >= 0; i--) {
+        if (dPlayer.discards[i].id === discardTile.id) {
+          dPlayer.discards.splice(i, 1);
+          break;
+        }
+      }
+    }
+
+    let tilesToUse: Tile[] = [];
+    if (chosenTiles && chosenTiles.length === 2) {
+      tilesToUse = chosenTiles;
+    } else {
+      const options = this.eligibleClaimants.get(seat);
+      if (options && options.validChows.length > 0) {
+        tilesToUse = options.validChows[0];
+      }
+    }
+
+    if (tilesToUse.length !== 2) return;
+
+    for (const t of tilesToUse) {
+      const idx = player.hand.findIndex((h) => h.id === t.id);
+      if (idx !== -1) {
+        player.hand.splice(idx, 1);
+      }
+    }
+
+    const meldTiles = [...tilesToUse, discardTile].sort((a, b) => {
+      const valA = typeof a.value === 'number' ? a.value : 0;
+      const valB = typeof b.value === 'number' ? b.value : 0;
+      return valA - valB;
+    });
+
+    const meld: Meld = {
+      type: 'chow',
+      tiles: meldTiles,
+      sourceSeat: discarderSeat,
+      isConcealed: false,
+    };
+    player.melds.push(meld);
+    this.hands[seat] = player.hand;
+
+    this.lastDiscard = null;
+    this.lastDiscardSeat = null;
+    this.status = 'PLAYING';
+    this.currentTurnSeat = seat;
+
+    if (player.isBot) {
+      this.triggerBotTurn(seat);
+    } else {
+      this.startTurnTimer();
+    }
+  }
+
+  public declareConcealedKong(seat: number, tileSample: Tile): boolean {
+    if (this.status !== 'PLAYING' || this.currentTurnSeat !== seat) return false;
+    const player = this.players[seat];
+    if (!player) return false;
+
+    const matching = player.hand.filter((t) => areTilesMatching(t, tileSample));
+    if (matching.length < 4) return false;
+
+    player.hand = player.hand.filter((t) => !areTilesMatching(t, tileSample));
+
+    const meld: Meld = {
+      type: 'kong',
+      tiles: matching.slice(0, 4),
+      isConcealed: true,
+    };
+    player.melds.push(meld);
+
+    if (this.wall.length === 0) {
+      this.status = 'ROUND_OVER';
+      this.roundResult = { isDraw: true };
+      this.notifyStateChange();
+      return true;
+    }
+
+    const replacement = this.wall.pop()!;
+    player.hand.push(replacement);
+    this.hands[seat] = player.hand;
+
+    if (checkAutoHu(player.hand, player.melds, replacement, true)) {
+      this.endRoundWithWin(seat, undefined, replacement, true);
+      this.notifyStateChange();
+      return true;
+    }
+
+    this.notifyStateChange();
+    return true;
+  }
+
+  public declarePromotedKong(seat: number, tileId: string): boolean {
+    if (this.status !== 'PLAYING' || this.currentTurnSeat !== seat) return false;
+    const player = this.players[seat];
+    if (!player) return false;
+
+    const tileIdx = player.hand.findIndex((t) => t.id === tileId);
+    if (tileIdx === -1) return false;
+    const tile = player.hand[tileIdx];
+
+    const targetMeld = player.melds.find(
+      (m) =>
+        m.type === 'pong' &&
+        !m.isConcealed &&
+        m.tiles.length >= 3 &&
+        areTilesMatching(m.tiles[0], tile)
+    );
+    if (!targetMeld) return false;
+
+    player.hand.splice(tileIdx, 1);
+    targetMeld.type = 'kong';
+    targetMeld.tiles.push(tile);
+
+    if (this.wall.length === 0) {
+      this.status = 'ROUND_OVER';
+      this.roundResult = { isDraw: true };
+      this.notifyStateChange();
+      return true;
+    }
+
+    const replacement = this.wall.pop()!;
+    player.hand.push(replacement);
+    this.hands[seat] = player.hand;
+
+    if (checkAutoHu(player.hand, player.melds, replacement, true)) {
+      this.endRoundWithWin(seat, undefined, replacement, true);
+      this.notifyStateChange();
+      return true;
+    }
+
+    this.notifyStateChange();
+    return true;
+  }
+
+  private endRoundWithWin(
+    winnerSeat: number,
+    discarderSeat?: number,
+    winningTile?: Tile,
+    isTsumo: boolean = false
+  ): void {
+    this.clearTurnTimer();
+    this.clearClaimTimer();
+    this.status = 'ROUND_OVER';
+
+    const winner = this.players[winnerSeat]!;
+    winner.winCount += 1;
+
+    const seatWind = this.getSeatWind(winnerSeat);
+    const taiBreakdown = calculateTai({
+      hand: winner.hand,
+      melds: winner.melds,
+      winningTile: winningTile ?? winner.hand[winner.hand.length - 1],
+      isTsumo,
+      seatWind,
+      tableWind: this.tableWind,
+    });
+
+    this.roundResult = {
+      isDraw: false,
+      winnerSeat,
+      discarderSeat,
+      winningTile,
+      isTsumo,
+      taiBreakdown,
+    };
+  }
+
+  public nextRound(): void {
+    if (this.status !== 'ROUND_OVER') return;
+
+    const isDealerWin =
+      !this.roundResult?.isDraw && this.roundResult?.winnerSeat === this.dealerSeat;
+    if (!isDealerWin) {
+      this.dealerSeat = (this.dealerSeat + 1) % this.capacity;
+    }
+
+    for (const player of this.players) {
+      if (player) {
+        player.hand = [];
+        player.melds = [];
+        player.discards = [];
+      }
+    }
+
+    this.wall = [];
+    this.hands = {};
+    this.lastDiscard = null;
+    this.lastDiscardSeat = null;
+    this.roundResult = null;
+    this.eligibleClaimants.clear();
+    this.pendingClaims.clear();
+
+    this.startGame();
+  }
+
+  public getSanitizedState(socketId: string): PublicTableState {
+    const me = this.players.find((p) => p !== null && p.id === socketId);
+    const mySeat = me ? me.seat : undefined;
+    const myHand = me ? [...me.hand] : undefined;
+
+    const opponents: PublicPlayerState[] = [];
+    for (const p of this.players) {
+      if (!p) continue;
+      if (mySeat !== undefined && p.seat === mySeat) continue;
+      opponents.push({
+        seat: p.seat,
+        nickname: p.nickname,
+        isBot: p.isBot,
+        tileCount: p.hand.length,
+        melds: p.melds,
+        discards: p.discards,
+        winCount: p.winCount,
+        isConnected: p.isConnected,
+      });
+    }
+
+    const state: PublicTableState = {
+      roomId: this.id,
+      mode: this.mode,
+      status: this.status,
+      dealerSeat: this.dealerSeat,
+      currentTurnSeat: this.currentTurnSeat,
+      tableWind: this.tableWind,
+      wallCount: this.wall.length,
+      lastDiscard: this.lastDiscard,
+      lastDiscardSeat: this.lastDiscardSeat,
+      mySeat,
+      myHand,
+      opponents,
+      claimSecondsLeft: this.status === 'CLAIM_PHASE' ? this.claimSecondsLeft : undefined,
+      turnSecondsLeft: this.status === 'PLAYING' ? this.turnSecondsLeft : undefined,
+      claimOptions:
+        mySeat !== undefined && this.status === 'CLAIM_PHASE'
+          ? this.eligibleClaimants.get(mySeat) ?? null
+          : null,
+      roundResult: this.roundResult,
+    };
+
+    return state;
+  }
+
+  private startTurnTimer(): void {
+    this.clearTurnTimer();
+    this.turnSecondsLeft = 15;
+    this.turnInterval = setInterval(() => {
+      this.turnSecondsLeft--;
+      if (this.turnSecondsLeft <= 0) {
+        this.clearTurnTimer();
+        this.onTurnTimeout();
+      }
+      this.notifyStateChange();
+    }, 1000);
+  }
+
+  private clearTurnTimer(): void {
+    if (this.turnInterval) {
+      clearInterval(this.turnInterval);
+      this.turnInterval = null;
+    }
+  }
+
+  private onTurnTimeout(): void {
+    if (this.status !== 'PLAYING') return;
+    const player = this.players[this.currentTurnSeat];
+    if (!player || player.hand.length === 0) return;
+
+    const discardTile = player.hand[player.hand.length - 1];
+    this.onTurnDiscard(this.currentTurnSeat, discardTile.id);
+  }
+
+  private startClaimTimer(): void {
+    this.clearClaimTimer();
+    this.claimSecondsLeft = 6;
+    this.claimInterval = setInterval(() => {
+      this.claimSecondsLeft--;
+      if (this.claimSecondsLeft <= 0) {
+        this.clearClaimTimer();
+        this.onClaimTimerExpired();
+      }
+      this.notifyStateChange();
+    }, 1000);
+  }
+
+  private clearClaimTimer(): void {
+    if (this.claimInterval) {
+      clearInterval(this.claimInterval);
+      this.claimInterval = null;
+    }
+  }
+
+  private onClaimTimerExpired(): void {
+    for (const seat of this.eligibleClaimants.keys()) {
+      if (!this.pendingClaims.has(seat)) {
+        this.pendingClaims.set(seat, { action: 'pass' });
+      }
+    }
+    this.resolvePendingClaims();
+  }
+
+  private processBotClaims(): void {
+    for (const [seat, options] of this.eligibleClaimants.entries()) {
+      const player = this.players[seat];
+      if (player && player.isBot && this.lastDiscard) {
+        const action = botChooseClaim(player.hand, this.lastDiscard, options);
+        if (this.botDelayMs === 0) {
+          this.applyBotClaim(seat, action);
+        } else {
+          setTimeout(() => {
+            this.applyBotClaim(seat, action);
+          }, this.botDelayMs);
+        }
+      }
+    }
+  }
+
+  private applyBotClaim(seat: number, action: ReturnType<typeof botChooseClaim>): void {
+    if (this.status !== 'CLAIM_PHASE') return;
+    if (action === 'hu') {
+      this.onClaimAction(seat, 'hu');
+    } else if (action === 'kong') {
+      this.onClaimAction(seat, 'kong');
+    } else if (action === 'pong') {
+      this.onClaimAction(seat, 'pong');
+    } else if (typeof action === 'object' && action.type === 'chow') {
+      this.onClaimAction(seat, 'chow', action.tiles);
+    } else {
+      this.onClaimAction(seat, 'pass');
+    }
+  }
+
+  private triggerBotTurn(seat: number): void {
+    const execute = () => {
+      if (this.status === 'PLAYING' && this.currentTurnSeat === seat) {
+        const player = this.players[seat];
+        if (player && player.isBot && player.hand.length > 0) {
+          const discard = botChooseDiscard(player.hand);
+          this.onTurnDiscard(seat, discard.id);
+        }
+      }
+    };
+
+    if (this.botDelayMs === 0) {
+      execute();
+    } else {
+      this.botTimer = setTimeout(execute, this.botDelayMs);
+    }
+  }
+
+  private notifyStateChange(): void {
+    this.onStateChange?.();
+  }
+
+  public destroy(): void {
+    this.clearTurnTimer();
+    this.clearClaimTimer();
+    if (this.botTimer) {
+      clearTimeout(this.botTimer);
+      this.botTimer = null;
+    }
+  }
+}

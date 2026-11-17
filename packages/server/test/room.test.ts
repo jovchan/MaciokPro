@@ -1,0 +1,272 @@
+import { describe, it, expect, beforeEach } from 'vitest';
+import { GameRoom } from '../src/room';
+import { createTile } from '@mahcok/shared';
+
+describe('Authoritative GameRoom Lifecycle', () => {
+  let room: GameRoom;
+
+  beforeEach(() => {
+    room = new GameRoom('ROOM1', '4P');
+  });
+
+  it('allows players to join and add bots to fill seats', () => {
+    room.addPlayer('socket-1', 'Budi');
+    expect(room.playerCount).toBe(1);
+
+    room.fillWithBots();
+    expect(room.playerCount).toBe(4);
+    expect(room.isFull).toBe(true);
+  });
+
+  it('starts game and deals hands without exposing opponent hidden tiles', () => {
+    room.addPlayer('s1', 'P1');
+    room.fillWithBots();
+    room.startGame();
+
+    expect(room.status).toBe('PLAYING');
+    const sanitizedP1 = room.getSanitizedState('s1');
+    expect(sanitizedP1.myHand).toBeDefined();
+    expect(sanitizedP1.myHand!.length).toBeGreaterThanOrEqual(13);
+
+    // Opponent hands must be represented only by counts
+    expect(sanitizedP1.opponents[0].tileCount).toBeGreaterThanOrEqual(13);
+    expect((sanitizedP1.opponents[0] as any).hand).toBeUndefined();
+  });
+
+  it('resolves simultaneous Hu via Head Bump (closest turn order)', () => {
+    // Verified via unit test simulating double Hu claim on discard
+    const winnerSeat = room.resolveSimultaneousHu([1, 2], 0, 4);
+    expect(winnerSeat).toBe(1); // seat 1 is closer counter-clockwise than seat 2 from seat 0
+
+    // Discarder at 2, winners at 0 and 3 -> seat 3 is closest ((3-2+4)%4 = 1 vs (0-2+4)%4 = 2)
+    const winnerSeat2 = room.resolveSimultaneousHu([0, 3], 2, 4);
+    expect(winnerSeat2).toBe(3);
+  });
+
+  it('transitions to Huang Zhuang (Seri) when wall reaches 0 tiles', () => {
+    room.addPlayer('s1', 'P1');
+    room.fillWithBots();
+    room.startGame();
+    room.wall = []; // force empty wall
+    room.onTurnDiscard(room.currentTurnSeat, room.hands[room.currentTurnSeat][0].id);
+
+    expect(room.status).toBe('ROUND_OVER');
+    expect(room.roundResult?.isDraw).toBe(true);
+  });
+
+  it('configures 3P mode with capacity 3 and without Wan suit tiles', () => {
+    const room3P = new GameRoom('ROOM-3P', '3P');
+    expect(room3P.capacity).toBe(3);
+
+    room3P.addPlayer('p1', 'Player 1');
+    room3P.fillWithBots();
+    expect(room3P.playerCount).toBe(3);
+    expect(room3P.isFull).toBe(true);
+
+    room3P.startGame();
+    expect(room3P.wall.every((t) => t.suit !== 'wan')).toBe(true);
+    for (let s = 0; s < 3; s++) {
+      expect(room3P.players[s]!.hand.every((t) => t.suit !== 'wan')).toBe(true);
+    }
+  });
+
+  it('triggers Auto-Hu immediately on winning discard without prompt', () => {
+    room.addPlayer('s1', 'P1');
+    room.addPlayer('s2', 'P2');
+    room.fillWithBots();
+    room.startGame();
+
+    // Give Seat 1 a hand waiting on Tong 9 for Hu
+    // 3 complete Chows (Tong 1-2-3, Tiao 4-5-6, Wan 7-8-9) + Pong of Red Dragon + single Tong 9
+    const t = (suit: any, val: any, idx = 0) => createTile(suit, val, idx);
+    room.players[1]!.hand = [
+      t('tong', 1, 0), t('tong', 2, 0), t('tong', 3, 0),
+      t('tiao', 4, 0), t('tiao', 5, 0), t('tiao', 6, 0),
+      t('wan', 7, 0), t('wan', 8, 0), t('wan', 9, 0),
+      t('dragon', 'red', 0), t('dragon', 'red', 1), t('dragon', 'red', 2),
+      t('tong', 9, 0),
+    ];
+    room.hands[1] = room.players[1]!.hand;
+
+    // Seat 0 discards Tong 9
+    const discardTile = t('tong', 9, 1);
+    room.players[0]!.hand.push(discardTile);
+    room.currentTurnSeat = 0;
+    room.onTurnDiscard(0, discardTile.id);
+
+    // Auto-Hu triggers immediately for Seat 1
+    expect(room.status).toBe('ROUND_OVER');
+    expect(room.roundResult?.isDraw).toBe(false);
+    expect(room.roundResult?.winnerSeat).toBe(1);
+    expect(room.roundResult?.discarderSeat).toBe(0);
+    expect(room.roundResult?.winningTile?.id).toBe(discardTile.id);
+    expect(room.roundResult?.taiBreakdown?.totalTai).toBeGreaterThanOrEqual(1);
+  });
+
+  it('supports Pong claim and transfers turn to claiming seat', () => {
+    room.addPlayer('s1', 'P1');
+    room.addPlayer('s2', 'P2');
+    room.addPlayer('s3', 'P3');
+    room.fillWithBots();
+    room.startGame();
+
+    const t = (suit: any, val: any, idx = 0) => createTile(suit, val, idx);
+    // Give Seat 2 a pair of Green Dragons
+    room.players[2]!.hand = [
+      t('dragon', 'green', 0),
+      t('dragon', 'green', 1),
+      t('tong', 1, 0),
+      t('tong', 2, 0),
+    ];
+    room.hands[2] = room.players[2]!.hand;
+
+    // Discard Green Dragon from Seat 0
+    const discard = t('dragon', 'green', 2);
+    room.players[0]!.hand.push(discard);
+    room.currentTurnSeat = 0;
+    room.onTurnDiscard(0, discard.id);
+
+    // Room enters CLAIM_PHASE
+    expect(room.status).toBe('CLAIM_PHASE');
+    expect(room.eligibleClaimants.has(2)).toBe(true);
+    expect(room.eligibleClaimants.get(2)?.canPong).toBe(true);
+
+    // Seat 2 claims Pong
+    room.onClaimAction(2, 'pong');
+
+    expect(room.status).toBe('PLAYING');
+    expect(room.currentTurnSeat).toBe(2);
+    expect(room.players[2]!.melds.length).toBe(1);
+    expect(room.players[2]!.melds[0].type).toBe('pong');
+    expect(room.players[2]!.melds[0].tiles.length).toBe(3);
+  });
+
+  it('supports Chow claim strictly in 4P mode from the left seat', () => {
+    room.addPlayer('s1', 'P1');
+    room.addPlayer('s2', 'P2');
+    room.fillWithBots();
+    room.startGame();
+
+    const t = (suit: any, val: any, idx = 0) => createTile(suit, val, idx);
+    // Give Seat 1 (immediate next to 0) tiles 3 and 4 of Tong
+    room.players[1]!.hand = [
+      t('tong', 3, 0),
+      t('tong', 4, 0),
+      t('tiao', 9, 0),
+    ];
+    room.hands[1] = room.players[1]!.hand;
+
+    // Seat 0 discards Tong 5
+    const discard = t('tong', 5, 0);
+    room.players[0]!.hand.push(discard);
+    room.currentTurnSeat = 0;
+    room.onTurnDiscard(0, discard.id);
+
+    expect(room.status).toBe('CLAIM_PHASE');
+    expect(room.eligibleClaimants.get(1)?.canChow).toBe(true);
+
+    // Seat 1 claims Chow
+    room.onClaimAction(1, 'chow');
+
+    expect(room.status).toBe('PLAYING');
+    expect(room.currentTurnSeat).toBe(1);
+    expect(room.players[1]!.melds[0].type).toBe('chow');
+  });
+
+  it('executes smart Auto-Pass when no player has a valid claim', () => {
+    room.addPlayer('s1', 'P1');
+    room.addPlayer('s2', 'P2');
+    room.fillWithBots();
+    room.startGame();
+
+    const t = (suit: any, val: any, idx = 0) => createTile(suit, val, idx);
+    // Give opponents hands with no match to Wan 1
+    for (let s = 1; s < 4; s++) {
+      room.players[s]!.hand = [t('tiao', 8, s), t('tiao', 9, s)];
+      room.hands[s] = room.players[s]!.hand;
+    }
+
+    const discard = t('wan', 1, 0);
+    room.players[0]!.hand.push(discard);
+    room.currentTurnSeat = 0;
+
+    room.onTurnDiscard(0, discard.id);
+
+    // Turn advanced without entering CLAIM_PHASE
+    expect(room.status).toBe('PLAYING');
+    expect(room.currentTurnSeat).toBe(1);
+    expect(room.eligibleClaimants.size).toBe(0);
+  });
+
+  it('rotates dealer on round end unless East won (Lian Zhuang)', () => {
+    room.addPlayer('s1', 'P1');
+    room.fillWithBots();
+    room.startGame();
+    expect(room.dealerSeat).toBe(0);
+
+    // East (seat 0) wins -> Lian Zhuang (dealer stays 0)
+    room.status = 'ROUND_OVER';
+    room.roundResult = {
+      isDraw: false,
+      winnerSeat: 0,
+      winningTile: createTile('tong', 1, 0),
+      taiBreakdown: { totalTai: 1, items: [] },
+    };
+    room.nextRound();
+    expect(room.dealerSeat).toBe(0);
+
+    // Seat 1 wins -> dealer advances to Seat 1
+    room.status = 'ROUND_OVER';
+    room.roundResult = {
+      isDraw: false,
+      winnerSeat: 1,
+      winningTile: createTile('tong', 2, 0),
+      taiBreakdown: { totalTai: 1, items: [] },
+    };
+    room.nextRound();
+    expect(room.dealerSeat).toBe(1);
+
+    // Draw (Huang Zhuang) -> dealer rotates to Seat 2
+    room.status = 'ROUND_OVER';
+    room.roundResult = { isDraw: true };
+    room.nextRound();
+    expect(room.dealerSeat).toBe(2);
+  });
+
+  it('allows declaring concealed Kong during turn and draws replacement from wall', () => {
+    room.addPlayer('s1', 'P1');
+    room.fillWithBots();
+    room.startGame();
+
+    const t = (suit: any, val: any, idx = 0) => createTile(suit, val, idx);
+    // Give Seat 0 four Red Dragons
+    const dragons = [
+      t('dragon', 'red', 0),
+      t('dragon', 'red', 1),
+      t('dragon', 'red', 2),
+      t('dragon', 'red', 3),
+    ];
+    room.players[0]!.hand = [...dragons, t('tong', 1, 0)];
+    room.hands[0] = room.players[0]!.hand;
+    room.currentTurnSeat = 0;
+
+    const initialWallLength = room.wall.length;
+    const success = room.declareConcealedKong(0, dragons[0]);
+    expect(success).toBe(true);
+
+    expect(room.players[0]!.melds.length).toBe(1);
+    expect(room.players[0]!.melds[0].type).toBe('kong');
+    expect(room.players[0]!.melds[0].isConcealed).toBe(true);
+    expect(room.wall.length).toBe(initialWallLength - 1);
+  });
+
+  it('handles player removal and lobby disconnects cleanly', () => {
+    room.addPlayer('s1', 'P1');
+    room.addPlayer('s2', 'P2');
+    expect(room.playerCount).toBe(2);
+
+    room.removePlayer('s2');
+    expect(room.playerCount).toBe(1);
+    expect(room.players[1]).toBeNull();
+  });
+});

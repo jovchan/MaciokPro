@@ -104,6 +104,7 @@ export interface PublicTableState {
   opponents: PublicPlayerState[];
   claimSecondsLeft?: number;
   turnSecondsLeft?: number;
+  claimOptions?: ClaimOptions | null;
   roundResult?: RoundResult | null;
 }
 
