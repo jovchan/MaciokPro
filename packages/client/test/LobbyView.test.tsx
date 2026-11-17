@@ -85,5 +85,46 @@ describe('LobbyView Component', () => {
     const addBotBtn = screen.getByRole('button', { name: /tambah bot|bot ai/i });
     fireEvent.click(addBotBtn);
     expect(onAddBot).toHaveBeenCalled();
+
+    // Start Game button should be disabled when canStart is false or seats not full
+    const startBtn = screen.getByRole('button', { name: /mulai game/i }) as HTMLButtonElement;
+    expect(startBtn.disabled).toBe(true);
+    expect(startBtn.className).toContain('cursor-not-allowed');
+    fireEvent.click(startBtn);
+    expect(onStartGame).not.toHaveBeenCalled();
+  });
+
+  it('enables Mulai Game button when all seats are full and canStart is true', () => {
+    const onStartGame = vi.fn();
+
+    render(
+      <LobbyView
+        nickname="Jovia"
+        onChangeNickname={() => {}}
+        onStartSingleplayer={() => {}}
+        onCreateRoom={() => {}}
+        onJoinRoom={() => {}}
+        waitingRoomState={{
+          roomId: 'ROOM4P',
+          mode: '4P',
+          players: [
+            { seat: 0, nickname: 'Jovia', isBot: false, isHost: true },
+            { seat: 1, nickname: 'Bot 1', isBot: true },
+            { seat: 2, nickname: 'Bot 2', isBot: true },
+            { seat: 3, nickname: 'Bot 3', isBot: true },
+          ],
+          isHost: true,
+          canStart: true,
+        }}
+        onStartGame={onStartGame}
+      />
+    );
+
+    const startBtn = screen.getByRole('button', { name: /mulai game/i }) as HTMLButtonElement;
+    expect(startBtn.disabled).toBe(false);
+    expect(startBtn.className).not.toContain('cursor-not-allowed');
+
+    fireEvent.click(startBtn);
+    expect(onStartGame).toHaveBeenCalledTimes(1);
   });
 });

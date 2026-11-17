@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { ClaimActionType, ClaimOptions, Tile } from '@mahcok/shared';
 import { TileView } from './TileView.js';
 
@@ -18,6 +18,10 @@ export const ClaimOverlay: React.FC<ClaimOverlayProps> = ({
   className = '',
 }) => {
   const [selectingChow, setSelectingChow] = useState(false);
+
+  useEffect(() => {
+    setSelectingChow(false);
+  }, [options]);
 
   const { canPong, canKong, canChow, canHu, validChows = [] } = options;
 
@@ -52,26 +56,32 @@ export const ClaimOverlay: React.FC<ClaimOverlayProps> = ({
     <div
       role="region"
       aria-label="Klaim Giliran"
-      className={`fixed bottom-24 left-1/2 transform -translate-x-1/2 z-50 animate-fade-in ${className}`}
+      className={`fixed bottom-24 left-1/2 transform -translate-x-1/2 z-50 animate-fade-in max-w-[calc(100vw-24px)] w-max ${className}`}
       style={{
         position: 'fixed',
         bottom: '80px',
         left: '50%',
         transform: 'translateX(-50%)',
         zIndex: 50,
+        maxWidth: 'calc(100vw - 24px)',
       }}
     >
       <div
+        className="flex flex-wrap items-center justify-center gap-2"
         style={{
           display: 'flex',
+          flexWrap: 'wrap',
           alignItems: 'center',
-          gap: '12px',
-          padding: '10px 18px',
-          borderRadius: '9999px',
-          background: 'rgba(15, 23, 42, 0.92)',
+          justifyContent: 'center',
+          gap: '8px',
+          padding: '8px 14px',
+          borderRadius: '24px',
+          background: 'rgba(15, 23, 42, 0.95)',
           backdropFilter: 'blur(8px)',
           border: '1px solid rgba(255, 255, 255, 0.15)',
           boxShadow: '0 10px 25px -5px rgba(0, 0, 0, 0.5), 0 8px 10px -6px rgba(0, 0, 0, 0.4)',
+          maxWidth: '100%',
+          boxSizing: 'border-box',
         }}
       >
         {/* Animated Circular Countdown Timer */}
@@ -83,6 +93,7 @@ export const ClaimOverlay: React.FC<ClaimOverlayProps> = ({
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
+            flexShrink: 0,
           }}
           aria-label={`${secondsLeft} detik tersisa`}
         >
@@ -122,7 +133,10 @@ export const ClaimOverlay: React.FC<ClaimOverlayProps> = ({
 
         {/* Action Buttons */}
         {selectingChow ? (
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <div
+            className="flex flex-wrap items-center gap-2"
+            style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px' }}
+          >
             <span style={{ fontSize: '13px', fontWeight: 600, color: '#93c5fd' }}>Pilih Chow:</span>
             {validChows.map((chowPair, idx) => (
               <button
@@ -164,7 +178,10 @@ export const ClaimOverlay: React.FC<ClaimOverlayProps> = ({
             </button>
           </div>
         ) : (
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <div
+            className="flex flex-wrap items-center gap-2"
+            style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px' }}
+          >
             {canHu && (
               <button
                 type="button"

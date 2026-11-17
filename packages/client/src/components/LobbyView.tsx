@@ -50,9 +50,13 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
 
   const handleCopyCode = (code: string) => {
     if (navigator.clipboard) {
-      navigator.clipboard.writeText(code);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+      navigator.clipboard
+        .writeText(code)
+        .then(() => {
+          setCopied(true);
+          setTimeout(() => setCopied(false), 2000);
+        })
+        .catch(() => {});
     }
   };
 
@@ -282,26 +286,35 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                     🤖 + Tambah Bot AI
                   </button>
                 )}
-                {onStartGame && (
-                  <button
-                    type="button"
-                    onClick={onStartGame}
-                    style={{
-                      flex: 1,
-                      padding: '12px',
-                      borderRadius: '8px',
-                      backgroundColor: '#16a34a',
-                      color: '#ffffff',
-                      fontSize: '15px',
-                      fontWeight: 800,
-                      border: 'none',
-                      boxShadow: '0 4px 12px rgba(22, 163, 74, 0.4)',
-                      cursor: 'pointer',
-                    }}
-                  >
-                    ▶️ Mulai Game
-                  </button>
-                )}
+                {onStartGame && (() => {
+                  const requiredSeats = waitingRoomState.mode === '3P' ? 3 : 4;
+                  const canStartGame = Boolean(
+                    waitingRoomState.canStart && waitingRoomState.players.length >= requiredSeats
+                  );
+                  return (
+                    <button
+                      type="button"
+                      disabled={!canStartGame}
+                      onClick={canStartGame ? onStartGame : undefined}
+                      className={!canStartGame ? 'opacity-50 cursor-not-allowed' : ''}
+                      style={{
+                        flex: 1,
+                        padding: '12px',
+                        borderRadius: '8px',
+                        backgroundColor: canStartGame ? '#16a34a' : '#374151',
+                        color: canStartGame ? '#ffffff' : '#9ca3af',
+                        fontSize: '15px',
+                        fontWeight: 800,
+                        border: 'none',
+                        boxShadow: canStartGame ? '0 4px 12px rgba(22, 163, 74, 0.4)' : 'none',
+                        cursor: canStartGame ? 'pointer' : 'not-allowed',
+                        opacity: canStartGame ? 1 : 0.5,
+                      }}
+                    >
+                      ▶️ Mulai Game
+                    </button>
+                  );
+                })()}
               </div>
             )}
 

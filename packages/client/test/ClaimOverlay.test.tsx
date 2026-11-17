@@ -62,4 +62,35 @@ describe('ClaimOverlay Component', () => {
     fireEvent.click(chowOptions[0]);
     expect(onAction).toHaveBeenCalledWith('chow', chow1);
   });
+
+  it('resets selectingChow state when options prop changes', () => {
+    const onAction = vi.fn();
+    const chow1 = [createTile('tong', 2, 0), createTile('tong', 3, 0)];
+    const chow2 = [createTile('tong', 3, 0), createTile('tong', 5, 0)];
+
+    const { rerender } = render(
+      <ClaimOverlay
+        options={{ canPong: true, canKong: false, canChow: true, validChows: [chow1, chow2] }}
+        secondsLeft={7}
+        onAction={onAction}
+      />
+    );
+
+    // Open chow selector
+    fireEvent.click(screen.getByText(/CHOW/i));
+    expect(screen.getByText(/Pilih Chow:/i)).toBeDefined();
+
+    // Rerender with new options (e.g. next discard / action state)
+    rerender(
+      <ClaimOverlay
+        options={{ canPong: true, canKong: false, canChow: false, validChows: [] }}
+        secondsLeft={5}
+        onAction={onAction}
+      />
+    );
+
+    // Selecting chow mode should have reset; normal Pong/Lewat buttons appear
+    expect(screen.queryByText(/Pilih Chow:/i)).toBeNull();
+    expect(screen.getByText(/PONG/i)).toBeDefined();
+  });
 });

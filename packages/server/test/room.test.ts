@@ -155,6 +155,10 @@ describe('Authoritative GameRoom Lifecycle', () => {
       t('tiao', 9, 0),
     ];
     room.hands[1] = room.players[1]!.hand;
+    room.players[2]!.hand = [t('wind', 'west', 0)];
+    room.hands[2] = room.players[2]!.hand;
+    room.players[3]!.hand = [t('wind', 'north', 0)];
+    room.hands[3] = room.players[3]!.hand;
 
     // Seat 0 discards Tong 5
     const discard = t('tong', 5, 0);
