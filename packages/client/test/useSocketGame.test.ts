@@ -74,6 +74,9 @@ describe('useSocketGame Hook', () => {
     });
 
     expect(result.current.gameState).toEqual(mockState);
+    expect(result.current.isPlayerTurn).toBe(true);
+    expect(result.current.concealedKongs).toEqual([]);
+    expect(result.current.promotedKongs).toEqual([]);
   });
 
   it('handles CLAIM_PROMPT and ROUND_OVER events', () => {

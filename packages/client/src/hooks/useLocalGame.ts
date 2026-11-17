@@ -207,30 +207,10 @@ export class LocalGameEngine {
       return;
     }
 
-    // If only bots can claim
-    if (this.eligibleClaimants.size > 0) {
-      let claimed = false;
-      for (const [botSeat, options] of this.eligibleClaimants.entries()) {
-        const action = botChooseClaim(this.hands[botSeat], discardedTile, options);
-        if (action === 'kong') {
-          this.executeKong(botSeat);
-          claimed = true;
-          break;
-        } else if (action === 'pong') {
-          this.executePong(botSeat);
-          claimed = true;
-          break;
-        } else if (typeof action === 'object' && action.type === 'chow') {
-          this.executeChow(botSeat, action.tiles);
-          claimed = true;
-          break;
-        }
-      }
-
-      if (claimed) {
-        this.notify();
-        return;
-      }
+    // Process bot claims using two-pass priority
+    if (this.processBotClaims()) {
+      this.notify();
+      return;
     }
 
     // No claims; advance turn
@@ -271,36 +251,18 @@ export class LocalGameEngine {
 
     if (action === 'chow') {
       if (!options.canChow) return;
-      this.executeChow(seat, tiles);
-      this.notify();
+      const success = this.executeChow(seat, tiles);
+      if (success) {
+        this.notify();
+      }
       return;
     }
 
     if (action === 'pass') {
       this.eligibleClaimants.delete(seat);
-      // Check if any other bot wants to claim
-      if (this.eligibleClaimants.size > 0 && this.lastDiscard) {
-        let claimed = false;
-        for (const [botSeat, botOptions] of this.eligibleClaimants.entries()) {
-          const bAction = botChooseClaim(this.hands[botSeat], this.lastDiscard, botOptions);
-          if (bAction === 'kong') {
-            this.executeKong(botSeat);
-            claimed = true;
-            break;
-          } else if (bAction === 'pong') {
-            this.executePong(botSeat);
-            claimed = true;
-            break;
-          } else if (typeof bAction === 'object' && bAction.type === 'chow') {
-            this.executeChow(botSeat, bAction.tiles);
-            claimed = true;
-            break;
-          }
-        }
-        if (claimed) {
-          this.notify();
-          return;
-        }
+      if (this.processBotClaims()) {
+        this.notify();
+        return;
       }
 
       this.advanceTurnAfterDiscard();
@@ -599,13 +561,73 @@ export class LocalGameEngine {
     }
   }
 
-  private executeChow(seat: number, chosenTiles?: Tile[]): void {
+  private processBotClaims(): boolean {
+    if (this.eligibleClaimants.size === 0 || !this.lastDiscard) return false;
+
+    // Collect bot choices for all eligible bots (skip human at seat 0)
+    const botChoices = new Map<number, ReturnType<typeof botChooseClaim>>();
+    for (const [botSeat, botOptions] of this.eligibleClaimants.entries()) {
+      if (botSeat === 0) continue;
+      const choice = botChooseClaim(this.hands[botSeat], this.lastDiscard, botOptions);
+      botChoices.set(botSeat, choice);
+    }
+
+    // Pass 1: check and execute Hu (if any), Kong, or Pong claims across all eligible bots
+    for (const [botSeat, choice] of botChoices.entries()) {
+      if (choice === 'hu') {
+        if (checkAutoHu(this.hands[botSeat], this.melds[botSeat], this.lastDiscard, false)) {
+          this.endRoundWithWin(botSeat, this.lastDiscardSeat ?? undefined, this.lastDiscard, false);
+          return true;
+        }
+      } else if (choice === 'kong') {
+        this.executeKong(botSeat);
+        return true;
+      } else if (choice === 'pong') {
+        this.executePong(botSeat);
+        return true;
+      }
+    }
+
+    // Pass 2: check and execute Chow claims only if no bot claimed Kong or Pong
+    for (const [botSeat, choice] of botChoices.entries()) {
+      if (typeof choice === 'object' && choice.type === 'chow') {
+        if (this.executeChow(botSeat, choice.tiles)) {
+          return true;
+        }
+      }
+    }
+
+    return false;
+  }
+
+  private executeChow(seat: number, chosenTiles?: Tile[]): boolean {
     const hand = this.hands[seat];
     const discard = this.lastDiscard;
     const options = this.eligibleClaimants.get(seat);
-    if (!hand || !discard || !options?.canChow || options.validChows.length === 0) return;
+    if (!hand || !discard || !options?.canChow || options.validChows.length === 0) return false;
 
-    let tilesToUse = chosenTiles && chosenTiles.length === 2 ? chosenTiles : options.validChows[0];
+    let tilesToUse: Tile[] = [];
+    if (chosenTiles && chosenTiles.length === 2) {
+      const isValidPair = options.validChows.some((pair) => {
+        return (
+          pair.length === 2 &&
+          ((pair[0].id === chosenTiles[0].id && pair[1].id === chosenTiles[1].id) ||
+            (pair[0].id === chosenTiles[1].id && pair[1].id === chosenTiles[0].id))
+        );
+      });
+      if (!isValidPair) return false;
+      tilesToUse = chosenTiles;
+    } else {
+      tilesToUse = options.validChows[0];
+    }
+
+    if (tilesToUse.length !== 2) return false;
+
+    const idx1 = hand.findIndex((h) => h.id === tilesToUse[0].id);
+    const idx2 = hand.findIndex(
+      (h) => h.id === tilesToUse[1].id && h.id !== tilesToUse[0].id
+    );
+    if (idx1 === -1 || idx2 === -1) return false;
 
     if (this.lastDiscardSeat !== null && this.discards[this.lastDiscardSeat]) {
       const d = this.discards[this.lastDiscardSeat];
@@ -613,9 +635,9 @@ export class LocalGameEngine {
       if (idx !== -1) d.splice(idx, 1);
     }
 
-    for (const t of tilesToUse) {
-      const idx = hand.findIndex((h) => h.id === t.id);
-      if (idx !== -1) hand.splice(idx, 1);
+    const removeIndices = [idx1, idx2].sort((a, b) => b - a);
+    for (const idx of removeIndices) {
+      hand.splice(idx, 1);
     }
 
     const meldTiles = [...tilesToUse, discard].sort((a, b) => {
@@ -640,6 +662,7 @@ export class LocalGameEngine {
     if (seat !== 0) {
       this.scheduleBotTurn(seat);
     }
+    return true;
   }
 
   private scheduleBotTurn(seat: number): void {

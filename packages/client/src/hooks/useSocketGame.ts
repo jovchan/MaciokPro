@@ -4,9 +4,13 @@ import {
   GameMode,
   ClaimActionType,
   Tile,
+  Meld,
   PublicTableState,
   ClaimOptions,
   RoundResult,
+  findConcealedKongs,
+  findPromotedKongs,
+  checkAutoHu,
 } from '@mahcok/shared';
 
 export interface SocketGameOptions {
@@ -25,6 +29,10 @@ export interface UseSocketGameReturn {
   connected: boolean;
   gameState: PublicTableState | null;
   error: string | null;
+  isPlayerTurn: boolean;
+  canAutoHu: boolean;
+  concealedKongs: Tile[][];
+  promotedKongs: { tile: Tile; meld: Meld }[];
   createRoom: (
     mode?: GameMode,
     nickname?: string
@@ -291,11 +299,37 @@ export function useSocketGame(options: SocketGameOptions = {}): UseSocketGameRet
     });
   }, []);
 
+  const isPlayerTurn = Boolean(
+    gameState &&
+      gameState.mySeat !== undefined &&
+      gameState.currentTurnSeat === gameState.mySeat &&
+      gameState.status === 'PLAYING'
+  );
+
+  const myHand = gameState?.myHand || [];
+  const myMelds: Meld[] = (gameState as any)?.myMelds || [];
+
+  const canAutoHu = Boolean(
+    (isPlayerTurn &&
+      myHand.length > 0 &&
+      checkAutoHu(myHand, myMelds, myHand[myHand.length - 1], true)) ||
+      (gameState?.status === 'CLAIM_PHASE' &&
+        (gameState.claimOptions?.canHu ||
+          (gameState.lastDiscard && checkAutoHu(myHand, myMelds, gameState.lastDiscard, false))))
+  );
+
+  const concealedKongs = isPlayerTurn ? findConcealedKongs(myHand) : [];
+  const promotedKongs = isPlayerTurn ? findPromotedKongs(myHand, myMelds) : [];
+
   return {
     socket: socketRef.current,
     connected,
     gameState,
     error,
+    isPlayerTurn,
+    canAutoHu,
+    concealedKongs,
+    promotedKongs,
     createRoom,
     joinRoom,
     fillWithBots,

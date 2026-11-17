@@ -173,4 +173,67 @@ describe('LocalGameEngine Unit Logic', () => {
     expect(engine.roundResult?.isTsumo).toBe(true);
     expect(engine.winStats[0]).toBe(1);
   });
+
+  it('validates chosenTiles in executeChow and rejects invalid claims', () => {
+    const engine = new LocalGameEngine({ botDelayMs: 0 });
+    engine.startGame('4P');
+
+    // Seat 0 (left of Seat 3) has tong 2 and 3
+    engine.hands[0] = [createTile('tong', 2, 0), createTile('tong', 3, 0), createTile('wan', 1, 0)];
+    engine.hands[3] = [createTile('tong', 1, 0), createTile('wan', 9, 0)];
+    engine.currentTurnSeat = 3;
+    engine.status = 'PLAYING';
+
+    // Seat 3 discards tong 1
+    engine.discardTile(3, 'tong-1-0');
+
+    expect(engine.status).toBe('CLAIM_PHASE');
+    expect(engine.eligibleClaimants.has(0)).toBe(true);
+    expect(engine.eligibleClaimants.get(0)?.canChow).toBe(true);
+
+    // Attempt chow with invalid tiles not forming a valid chow
+    const invalidTiles = [createTile('wan', 1, 0), createTile('tong', 2, 0)];
+    engine.onClaimAction(0, 'chow', invalidTiles);
+
+    // Should remain in claim phase and no melds formed
+    expect(engine.melds[0]).toHaveLength(0);
+    expect(engine.status).toBe('CLAIM_PHASE');
+
+    // Attempt chow with valid tiles
+    const validTiles = [createTile('tong', 2, 0), createTile('tong', 3, 0)];
+    engine.onClaimAction(0, 'chow', validTiles);
+
+    expect(engine.melds[0]).toHaveLength(1);
+    expect(engine.melds[0][0].type).toBe('chow');
+    expect(engine.status).toBe('PLAYING');
+    expect(engine.currentTurnSeat).toBe(0);
+  });
+
+  it('gives Pong/Kong priority over Chow among bots', () => {
+    const engine = new LocalGameEngine({ botDelayMs: 500 });
+    engine.startGame('4P');
+
+    // Seat 0 will discard tong 4
+    engine.hands[0] = [createTile('tong', 4, 0), createTile('wan', 9, 0)];
+    // Seat 1 is immediately to the left of Seat 0, has tong 2 & 3 -> can Chow
+    engine.hands[1] = [createTile('tong', 2, 0), createTile('tong', 3, 0), createTile('wan', 1, 0)];
+    // Seat 2 has tong 4, 4 -> can Pong
+    engine.hands[2] = [createTile('tong', 4, 1), createTile('tong', 4, 2), createTile('wan', 2, 0)];
+    // Seat 3 has unrelated hand
+    engine.hands[3] = [createTile('wan', 5, 0), createTile('wan', 6, 0)];
+
+    engine.currentTurnSeat = 0;
+    engine.status = 'PLAYING';
+
+    // Seat 0 discards tong 4
+    engine.discardTile(0, 'tong-4-0');
+
+    // Bot 2's Pong must have executed instead of Bot 1's Chow!
+    expect(engine.melds[2]).toHaveLength(1);
+    expect(engine.melds[2][0].type).toBe('pong');
+    expect(engine.melds[1]).toHaveLength(0);
+    expect(engine.currentTurnSeat).toBe(2);
+
+    engine.clearBotTimer();
+  });
 });
