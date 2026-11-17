@@ -18,17 +18,17 @@ function tileToIndex(tile: Tile): number {
 
   if (suit === 'tong') {
     const v = typeof value === 'string' ? parseInt(value, 10) : value;
-    if (typeof v === 'number' && v >= 1 && v <= 9) return v - 1;
+    if (Number.isInteger(v) && v >= 1 && v <= 9) return v - 1;
     return -1;
   }
   if (suit === 'tiao') {
     const v = typeof value === 'string' ? parseInt(value, 10) : value;
-    if (typeof v === 'number' && v >= 1 && v <= 9) return 9 + (v - 1);
+    if (Number.isInteger(v) && v >= 1 && v <= 9) return 9 + (v - 1);
     return -1;
   }
   if (suit === 'wan') {
     const v = typeof value === 'string' ? parseInt(value, 10) : value;
-    if (typeof v === 'number' && v >= 1 && v <= 9) return 18 + (v - 1);
+    if (Number.isInteger(v) && v >= 1 && v <= 9) return 18 + (v - 1);
     return -1;
   }
   if (suit === 'wind') {
@@ -190,6 +190,7 @@ export function checkAutoHu(
   newTile: Tile | null = null,
   isSelfDraw: boolean = false
 ): boolean {
+  const safeHand = Array.isArray(hand) ? hand : [];
   let candidateHand: Tile[];
 
   if (isSelfDraw) {
@@ -197,14 +198,14 @@ export function checkAutoHu(
       const melds = Array.isArray(exposedMelds) ? exposedMelds : [];
       const requiredConcealed = 3 * (4 - melds.length) + 2;
       const alreadyInHand =
-        hand.length === requiredConcealed ||
-        hand.some((t) => t.id === newTile.id);
-      candidateHand = alreadyInHand ? hand : [...hand, newTile];
+        safeHand.length === requiredConcealed ||
+        safeHand.some((t) => t.id === newTile.id);
+      candidateHand = alreadyInHand ? safeHand : [...safeHand, newTile];
     } else {
-      candidateHand = hand;
+      candidateHand = safeHand;
     }
   } else {
-    candidateHand = newTile ? [...hand, newTile] : hand;
+    candidateHand = newTile ? [...safeHand, newTile] : safeHand;
   }
 
   return isWinningHand(candidateHand, exposedMelds);

@@ -140,4 +140,16 @@ describe('Deck Generation and Deal', () => {
     const shuffledIds = new Set(shuffled.map(t => t.id));
     expect(shuffledIds).toEqual(originalIds);
   });
+
+  it('throws error when deck has insufficient tiles to deal initial hands', () => {
+    const deck = generateDeck('4P').slice(0, 52); // 4P needs 4 * 13 + 1 = 53 tiles
+    expect(() => dealInitialHands(deck, 4, 0)).toThrow(
+      'Insufficient tiles to deal initial hands: expected at least 53, got 52'
+    );
+
+    const deck3P = generateDeck('3P').slice(0, 39); // 3P needs 3 * 13 + 1 = 40 tiles
+    expect(() => dealInitialHands(deck3P, 3, 0)).toThrow(
+      'Insufficient tiles to deal initial hands: expected at least 40, got 39'
+    );
+  });
 });

@@ -716,7 +716,11 @@ export const App: React.FC = () => {
               onNextRound={handleNextRound}
               playerNames={playerNames}
               winStats={isSingleplayer ? localGame.winStats : {}}
-              winningHand={currentGameState.myHand}
+              winningHand={
+                currentGameState.roundResult?.winnerSeat === currentGameState.mySeat
+                  ? currentGameState.myHand
+                  : undefined
+              }
             />
           </div>
         )}

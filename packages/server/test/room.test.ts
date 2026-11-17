@@ -47,7 +47,11 @@ describe('Authoritative GameRoom Lifecycle', () => {
     room.addPlayer('s1', 'P1');
     room.fillWithBots();
     room.startGame();
-    room.wall = []; // force empty wall
+    // Clear opponent hands so no bot accidentally holds a winning tile for last discard
+    for (let s = 1; s < room.capacity; s++) {
+      room.players[s]!.hand = [];
+    }
+    room.wall = [];
     room.onTurnDiscard(room.currentTurnSeat, room.hands[room.currentTurnSeat][0].id);
 
     expect(room.status).toBe('ROUND_OVER');

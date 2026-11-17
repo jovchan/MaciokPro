@@ -103,6 +103,11 @@ export function dealInitialHands(
   playerCount: 3 | 4,
   dealerSeat: number
 ): InitialDealResult {
+  const minTiles = playerCount * 13 + 1;
+  if (deck.length < minTiles) {
+    throw new Error(`Insufficient tiles to deal initial hands: expected at least ${minTiles}, got ${deck.length}`);
+  }
+
   const normalizedDealer = ((dealerSeat % playerCount) + playerCount) % playerCount;
   const hands: Record<number, Tile[]> = {};
 

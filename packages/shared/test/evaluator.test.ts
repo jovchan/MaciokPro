@@ -244,6 +244,23 @@ describe('Winning Hand (Hu) Evaluator', () => {
       { type: 'pong', tiles: [], sourceSeat: 3 },
       { type: 'pong', tiles: [], sourceSeat: 0 },
     ])).toBe(false);
+
+    // Non-integer tile values
+    const nonIntegerHand = [
+      { id: 'float', suit: 'tong' as any, value: 1.5 as any, index: 0 },
+      { id: 'float2', suit: 'tong' as any, value: 1.5 as any, index: 1 },
+    ];
+    expect(isWinningHand(nonIntegerHand, [
+      { type: 'pong', tiles: [], sourceSeat: 1 },
+      { type: 'pong', tiles: [], sourceSeat: 2 },
+      { type: 'pong', tiles: [], sourceSeat: 3 },
+      { type: 'pong', tiles: [], sourceSeat: 0 },
+    ])).toBe(false);
+  });
+
+  it('safely handles non-array hand in checkAutoHu', () => {
+    expect(checkAutoHu(null as any, [], t('dragon', 'red', 0), false)).toBe(false);
+    expect(checkAutoHu(undefined as any, [], t('dragon', 'red', 0), false)).toBe(false);
   });
 });
 
