@@ -24,7 +24,7 @@ export type MeldType = 'pong' | 'kong' | 'chow';
 export interface Meld {
   type: MeldType;
   tiles: Tile[];
-  sourceSeat?: number;
+  sourceSeat?: PlayerSeat;
   isConcealed?: boolean;
 }
 
@@ -144,12 +144,13 @@ export function isValidTileId(id: string): boolean {
   if (parts.length !== 3) return false;
 
   const [suitStr, valStr, indexStr] = parts;
-  const index = Number(indexStr);
-  if (!Number.isInteger(index) || index < 0) return false;
+  if (!/^\d+$/.test(indexStr)) return false;
+  const index = parseInt(indexStr, 10);
+  if (index < 0 || index > 3) return false;
 
   if (suitStr === 'tong' || suitStr === 'tiao' || suitStr === 'wan') {
-    const num = Number(valStr);
-    return Number.isInteger(num) && num >= 1 && num <= 9;
+    if (!/^[1-9]$/.test(valStr)) return false;
+    return true;
   }
 
   if (suitStr === 'wind') {

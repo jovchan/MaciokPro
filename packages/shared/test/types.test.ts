@@ -90,6 +90,11 @@ describe('Tile Types and Helpers', () => {
     expect(isValidTileId('tong-10-0')).toBe(false);
     expect(isValidTileId('tong-3.5-0')).toBe(false);
     expect(isValidTileId('tong-5--1')).toBe(false);
+    expect(isValidTileId('tong-1-')).toBe(false);
+    expect(isValidTileId('tong- 1-0')).toBe(false);
+    expect(isValidTileId('tong-1- 0')).toBe(false);
+    expect(isValidTileId('tong-1-4')).toBe(false);
+    expect(isValidTileId('wind-east-4')).toBe(false);
     expect(isValidTileId('wind-center-0')).toBe(false);
     expect(isValidTileId('dragon-yellow-0')).toBe(false);
     expect(isValidTileId('flower-plum-0')).toBe(false);
@@ -103,6 +108,7 @@ describe('Tile Types and Helpers', () => {
   it('throws when parseTileId is called with an invalid ID', () => {
     expect(() => parseTileId('invalid-tile')).toThrow('Invalid tile ID: invalid-tile');
     expect(() => parseTileId('tong-10-0')).toThrow('Invalid tile ID: tong-10-0');
+    expect(() => parseTileId('tong-1-')).toThrow('Invalid tile ID: tong-1-');
     expect(() => parseTileId('')).toThrow('Invalid tile ID: ');
   });
 
