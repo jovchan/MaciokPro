@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import React from 'react';
 import { HandView } from '../src/components/HandView';
@@ -7,6 +7,10 @@ import { createTile, Meld } from '@mahcok/shared';
 
 describe('HandView Component', () => {
   const t = (suit: any, val: any, idx = 0) => createTile(suit, val, idx);
+
+  beforeEach(() => {
+    vi.restoreAllMocks();
+  });
 
   it('renders concealed hand tiles and exposed melds', () => {
     const tiles = [t('tong', 1), t('tong', 2), t('tong', 3), t('tiao', 5)];
@@ -21,7 +25,7 @@ describe('HandView Component', () => {
     expect(screen.getByRole('button', { name: /tiao 5/i })).toBeDefined();
   });
 
-  it('selects tile on first click and discards on second click when it is player turn', () => {
+  it('selects tile on first click and does NOT discard on second click', () => {
     const tiles = [t('tong', 1), t('tong', 2)];
     const onSelect = vi.fn();
     const onDiscard = vi.fn();
@@ -52,9 +56,10 @@ describe('HandView Component', () => {
       />
     );
 
-    // Second click on the selected tile should trigger discard
+    // Second click on the selected tile should NOT trigger discard
     fireEvent.click(tileBtn);
-    expect(onDiscard).toHaveBeenCalledWith(tiles[0]);
+    expect(onDiscard).not.toHaveBeenCalled();
+    expect(onSelect).toHaveBeenCalledWith(tiles[0]);
   });
 
   it('does not render duplicate discard button in the rack', () => {
@@ -89,5 +94,163 @@ describe('HandView Component', () => {
     render(<HandView tiles={tiles} isPlayerTurn={true} drawnTileId={tiles[13].id} />);
     const drawnTileWrapper = screen.getByTestId('drawn-tile-slot');
     expect(drawnTileWrapper).toBeDefined();
+  });
+
+  it('tiles have draggable attribute when not disabled and false when disabled', () => {
+    const tiles = [t('tong', 1)];
+    const { rerender } = render(<HandView tiles={tiles} disabled={false} />);
+    const wrapper = screen.getByTestId(`hand-tile-${tiles[0].id}`);
+    expect(wrapper.getAttribute('draggable')).toBe('true');
+
+    rerender(<HandView tiles={tiles} disabled={true} />);
+    expect(wrapper.getAttribute('draggable')).toBe('false');
+  });
+
+  it('reorders tiles via drag and drop within hand rack', () => {
+    const tiles = [t('tong', 1), t('tong', 2), t('tong', 3)];
+    const onReorder = vi.fn();
+
+    render(<HandView tiles={tiles} onReorderTiles={onReorder} />);
+
+    const tile1 = screen.getByTestId(`hand-tile-${tiles[0].id}`);
+    const tile3 = screen.getByTestId(`hand-tile-${tiles[2].id}`);
+
+    // Drag tile 1 and drop on tile 3
+    fireEvent.dragStart(tile1, {
+      dataTransfer: {
+        setData: vi.fn(),
+        getData: () => tiles[0].id,
+      },
+    });
+
+    fireEvent.dragOver(tile3);
+
+    fireEvent.drop(tile3, {
+      dataTransfer: {
+        getData: (format: string) => (format === 'text/plain' ? tiles[0].id : ''),
+      },
+    });
+
+    // Tile 1 should move to tile 3's position: [tong 2, tong 3, tong 1]
+    expect(onReorder).toHaveBeenCalledWith([tiles[1], tiles[2], tiles[0]]);
+  });
+
+  it('triggers discard when dragging tile onto table drop zone', () => {
+    const tiles = [t('tong', 1), t('tong', 2)];
+    const onDiscard = vi.fn();
+
+    render(
+      <div>
+        <div
+          data-testid="table-drop-zone"
+          onDragOver={(e) => e.preventDefault()}
+          onDrop={(e) => {
+            const tileId = e.dataTransfer.getData('text/plain');
+            const tile = tiles.find((t) => t.id === tileId);
+            if (tile) onDiscard(tile);
+          }}
+        />
+        <HandView tiles={tiles} onDiscardTile={onDiscard} isPlayerTurn={true} />
+      </div>
+    );
+
+    const tile1 = screen.getByTestId(`hand-tile-${tiles[0].id}`);
+    const dropZone = screen.getByTestId('table-drop-zone');
+
+    fireEvent.dragStart(tile1, {
+      dataTransfer: {
+        setData: vi.fn(),
+        getData: () => tiles[0].id,
+      },
+    });
+
+    fireEvent.dragOver(dropZone);
+    fireEvent.drop(dropZone, {
+      dataTransfer: {
+        getData: (format: string) => (format === 'text/plain' ? tiles[0].id : ''),
+      },
+    });
+
+    expect(onDiscard).toHaveBeenCalledWith(tiles[0]);
+  });
+
+  it('supports touch drag reordering within hand rack', () => {
+    const tiles = [t('tong', 1), t('tong', 2)];
+    const onReorder = vi.fn();
+
+    render(
+      <HandView
+        tiles={tiles}
+        onReorderTiles={onReorder}
+        isPlayerTurn={true}
+      />
+    );
+
+    const tile1 = screen.getByTestId(`hand-tile-${tiles[0].id}`);
+    const tile2 = screen.getByTestId(`hand-tile-${tiles[1].id}`);
+
+    // Mock document.elementFromPoint to return tile2
+    const origElementFromPoint = document.elementFromPoint;
+    document.elementFromPoint = vi.fn().mockReturnValue(tile2);
+
+    // Touch drag > 10px onto tile2
+    fireEvent.touchStart(tile1, { touches: [{ clientX: 10, clientY: 100 }] });
+    fireEvent.touchMove(tile1, { touches: [{ clientX: 50, clientY: 100 }] });
+    fireEvent.touchEnd(tile1, { changedTouches: [{ clientX: 50, clientY: 100 }] });
+
+    expect(onReorder).toHaveBeenCalledWith([tiles[1], tiles[0]]);
+
+    document.elementFromPoint = origElementFromPoint;
+  });
+
+  it('supports touch drag to discard when dropped outside hand rack', () => {
+    const tiles = [t('tong', 1), t('tong', 2)];
+    const onDiscard = vi.fn();
+
+    render(
+      <HandView
+        tiles={tiles}
+        onDiscardTile={onDiscard}
+        isPlayerTurn={true}
+      />
+    );
+
+    const tile1 = screen.getByTestId(`hand-tile-${tiles[0].id}`);
+
+    // Mock document.elementFromPoint outside hand rack
+    const origElementFromPoint = document.elementFromPoint;
+    document.elementFromPoint = vi.fn().mockReturnValue(document.body);
+
+    fireEvent.touchStart(tile1, { touches: [{ clientX: 10, clientY: 100 }] });
+    fireEvent.touchMove(tile1, { touches: [{ clientX: 10, clientY: 10 }] }); // Drag up towards table
+    fireEvent.touchEnd(tile1, { changedTouches: [{ clientX: 10, clientY: 10 }] });
+
+    expect(onDiscard).toHaveBeenCalledWith(tiles[0]);
+
+    document.elementFromPoint = origElementFromPoint;
+  });
+
+  it('touch tap without drag does NOT discard, only calls onSelectTile', () => {
+    const tiles = [t('tong', 1), t('tong', 2)];
+    const onSelect = vi.fn();
+    const onDiscard = vi.fn();
+
+    render(
+      <HandView
+        tiles={tiles}
+        onSelectTile={onSelect}
+        onDiscardTile={onDiscard}
+        isPlayerTurn={true}
+      />
+    );
+
+    const tile1 = screen.getByTestId(`hand-tile-${tiles[0].id}`);
+
+    // Small movement (< 10px) = tap
+    fireEvent.touchStart(tile1, { touches: [{ clientX: 10, clientY: 100 }] });
+    fireEvent.touchMove(tile1, { touches: [{ clientX: 12, clientY: 101 }] });
+    fireEvent.touchEnd(tile1, { changedTouches: [{ clientX: 12, clientY: 101 }] });
+
+    expect(onDiscard).not.toHaveBeenCalled();
   });
 });

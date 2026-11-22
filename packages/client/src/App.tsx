@@ -33,6 +33,7 @@ export const App: React.FC = () => {
   const profile = usePlayerProfile();
   const [activeView, setActiveView] = useState<AppView>('lobby');
   const [selectedTileId, setSelectedTileId] = useState<string | null>(null);
+  const [customHandOrder, setCustomHandOrder] = useState<Tile[] | null>(null);
   const [audioMuted, setAudioMuted] = useState<boolean>(() => isMuted());
 
   // Game hooks
@@ -104,8 +105,12 @@ export const App: React.FC = () => {
 
   // Tile Selection & Discard
   const handleSelectTile = useCallback((tile: Tile) => {
-    setSelectedTileId(tile.id);
+    setSelectedTileId((prev) => (prev === tile.id ? null : tile.id));
     playTileClick();
+  }, []);
+
+  const handleReorderTiles = useCallback((newTiles: Tile[]) => {
+    setCustomHandOrder(newTiles);
   }, []);
 
   const handleDiscard = useCallback(
@@ -178,6 +183,7 @@ export const App: React.FC = () => {
   // Next Round
   const handleNextRound = useCallback(() => {
     playDiceRoll();
+    setCustomHandOrder(null);
     if (isSingleplayer) {
       localGame.nextRound();
     } else if (isMultiplayer) {
@@ -187,6 +193,7 @@ export const App: React.FC = () => {
 
   // Leave Game / Meja
   const handleLeaveGame = useCallback(() => {
+    setCustomHandOrder(null);
     if (isSingleplayer) {
       localGame.resetGame();
     } else if (isMultiplayer) {
@@ -202,6 +209,7 @@ export const App: React.FC = () => {
       localGame.startGame(mode);
       setActiveView('singleplayer');
       setSelectedTileId(null);
+      setCustomHandOrder(null);
       playDiceRoll();
     },
     [localGame]
@@ -324,10 +332,37 @@ export const App: React.FC = () => {
     return discardsMap;
   }, [currentGameState]);
 
+  // Displayed hand respecting client-side drag reordering
+  const displayHand = useMemo(() => {
+    const serverHand = currentGameState?.myHand;
+    if (!serverHand || serverHand.length === 0) return [];
+    if (!customHandOrder || customHandOrder.length === 0) return serverHand;
+
+    const serverMap = new Map(serverHand.map((t) => [t.id, t]));
+    const result: Tile[] = [];
+    const handled = new Set<string>();
+
+    for (const t of customHandOrder) {
+      const fresh = serverMap.get(t.id);
+      if (fresh) {
+        result.push(fresh);
+        handled.add(t.id);
+      }
+    }
+
+    for (const t of serverHand) {
+      if (!handled.has(t.id)) {
+        result.push(t);
+      }
+    }
+
+    return result;
+  }, [currentGameState?.myHand, customHandOrder]);
+
   const selectedTile = useMemo(() => {
-    if (!currentGameState?.myHand || !selectedTileId) return null;
-    return currentGameState.myHand.find((t) => t.id === selectedTileId) || null;
-  }, [currentGameState?.myHand, selectedTileId]);
+    if (!displayHand || !selectedTileId) return null;
+    return displayHand.find((t) => t.id === selectedTileId) || null;
+  }, [displayHand, selectedTileId]);
 
   return (
     <div
@@ -578,8 +613,27 @@ export const App: React.FC = () => {
                   ))}
               </div>
 
-              {/* Table Center */}
-              <div style={{ flex: 1, minWidth: 0, display: 'flex', justifyContent: 'center' }}>
+              {/* Table Center (Drag to Discard Drop Zone) */}
+              <div
+                data-testid="table-center-dropzone"
+                onDragOver={(e) => {
+                  if (isPlayerTurn) {
+                    e.preventDefault();
+                    if (e.dataTransfer) {
+                      e.dataTransfer.dropEffect = 'move';
+                    }
+                  }
+                }}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  if (!isPlayerTurn) return;
+                  const tileId = e.dataTransfer?.getData('text/plain');
+                  if (tileId) {
+                    handleDiscard(tileId);
+                  }
+                }}
+                style={{ flex: 1, minWidth: 0, display: 'flex', justifyContent: 'center' }}
+              >
                 <TableCenter
                   tableWind={currentGameState.tableWind}
                   wallCount={currentGameState.wallCount}
@@ -722,17 +776,18 @@ export const App: React.FC = () => {
 
               {/* Hand View */}
               <HandView
-                tiles={currentGameState.myHand || []}
+                tiles={displayHand}
                 melds={currentGameState.myMelds || []}
                 selectedTileId={selectedTileId}
                 onSelectTile={handleSelectTile}
                 onDiscardTile={(t) => handleDiscard(t.id)}
+                onReorderTiles={handleReorderTiles}
                 isPlayerTurn={isPlayerTurn}
                 drawnTileId={
                   isPlayerTurn &&
-                  currentGameState.myHand &&
-                  currentGameState.myHand.length % 3 === 2
-                    ? currentGameState.myHand[currentGameState.myHand.length - 1]?.id
+                  displayHand &&
+                  displayHand.length % 3 === 2
+                    ? displayHand[displayHand.length - 1]?.id
                     : null
                 }
               />
