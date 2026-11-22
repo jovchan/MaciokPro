@@ -1,6 +1,13 @@
-import React from 'react';
-import { PublicPlayerState, Wind } from '@mahcok/shared';
+import React, { useState, useEffect } from 'react';
+import { PublicPlayerState, Wind, Meld, Tile } from '@mahcok/shared';
 import { TileView } from './TileView.js';
+
+export function getMeldRepresentativeTile(meld: Meld): Tile {
+  if (meld.type === 'chow' && meld.tiles.length > 0) {
+    return [...meld.tiles].sort((a, b) => Number(a.value) - Number(b.value))[0];
+  }
+  return meld.tiles[0];
+}
 
 export interface OpponentViewProps {
   opponent: PublicPlayerState;
@@ -20,6 +27,15 @@ export const OpponentView: React.FC<OpponentViewProps> = ({
   className = '',
 }) => {
   const { nickname, isBot, tileCount, melds = [], winCount = 0, isConnected = true } = opponent;
+  const [previewMeld, setPreviewMeld] = useState<Meld | null>(null);
+
+  useEffect(() => {
+    if (!previewMeld) return;
+    const timer = setTimeout(() => {
+      setPreviewMeld(null);
+    }, 3000);
+    return () => clearTimeout(timer);
+  }, [previewMeld]);
 
   // Render a visual stack/row of face-down tiles
   // Show up to 14 mini face-down tiles
@@ -46,6 +62,7 @@ export const OpponentView: React.FC<OpponentViewProps> = ({
           : '0 4px 6px -1px rgba(0, 0, 0, 0.2)',
         transition: 'all 0.2s ease-in-out',
         maxWidth: isVertical ? '160px' : '420px',
+        position: 'relative',
       }}
     >
       {/* Player Header Info: Avatar, Nickname, Win Count */}
@@ -193,59 +210,116 @@ export const OpponentView: React.FC<OpponentViewProps> = ({
 
       {/* Exposed Melds */}
       {melds.length > 0 && (
-        <div
-          className={`opponent-melds-container opponent-melds-${position}`}
-          style={{
-            display: 'flex',
-            flexDirection: isVertical ? 'column' : 'row',
-            gap: '6px',
-            alignItems: 'center',
-          }}
-        >
-          {melds.map((meld, meldIdx) => (
-            <div
-              key={meldIdx}
-              className={`opponent-meld-item opponent-meld-${position}`}
-              style={{
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'center',
-                backgroundColor: 'rgba(0,0,0,0.25)',
-                padding: '2px',
-                borderRadius: '4px',
-              }}
-            >
-              <span
-                style={{
-                  fontSize: '8px',
-                  fontWeight: 800,
-                  color: '#94a3b8',
-                  textTransform: 'uppercase',
-                }}
-              >
-                {meld.type}
-              </span>
+        <>
+          {/* Desktop Layout */}
+          <div
+            className={`opponent-melds-container desktop-melds opponent-melds-${position}`}
+            style={{
+              display: 'flex',
+              flexDirection: isVertical ? 'column' : 'row',
+              gap: '6px',
+              alignItems: 'center',
+            }}
+          >
+            {melds.map((meld, meldIdx) => (
               <div
-                className={`opponent-meld-tiles opponent-meld-tiles-${position}`}
+                key={meldIdx}
+                className={`opponent-meld-item opponent-meld-${position}`}
                 style={{
                   display: 'flex',
-                  flexDirection: isVertical ? 'column' : 'row',
-                  gap: isVertical ? '3px' : '1px',
+                  flexDirection: 'column',
                   alignItems: 'center',
+                  backgroundColor: 'rgba(0,0,0,0.25)',
+                  padding: '2px',
+                  borderRadius: '4px',
                 }}
               >
-                {meld.tiles.map((t) => (
-                  <TileView
-                    key={t.id}
-                    tile={t}
-                    size="sm"
-                    asDiv={true}
-                    className={`opponent-meld-tile opponent-meld-tile-${position}`}
-                  />
-                ))}
+                <span
+                  style={{
+                    fontSize: '8px',
+                    fontWeight: 800,
+                    color: '#94a3b8',
+                    textTransform: 'uppercase',
+                  }}
+                >
+                  {meld.type}
+                </span>
+                <div
+                  className={`opponent-meld-tiles opponent-meld-tiles-${position}`}
+                  style={{
+                    display: 'flex',
+                    flexDirection: isVertical ? 'column' : 'row',
+                    gap: isVertical ? '3px' : '1px',
+                    alignItems: 'center',
+                  }}
+                >
+                  {meld.tiles.map((t) => (
+                    <TileView
+                      key={t.id}
+                      tile={t}
+                      size="sm"
+                      asDiv={true}
+                      className={`opponent-meld-tile opponent-meld-tile-${position}`}
+                    />
+                  ))}
+                </div>
               </div>
-            </div>
-          ))}
+            ))}
+          </div>
+
+          {/* Mobile Compact Melds */}
+          <div
+            className={`opponent-melds-container mobile-compact-melds opponent-melds-${position}`}
+          >
+            {melds.map((meld, meldIdx) => (
+              <button
+                key={meldIdx}
+                type="button"
+                className="compact-meld-badge"
+                role="button"
+                aria-label={`Preview ${meld.type} meld`}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setPreviewMeld(meld);
+                }}
+              >
+                <TileView
+                  tile={getMeldRepresentativeTile(meld)}
+                  size="sm"
+                  asDiv={true}
+                  className="micro-tile"
+                />
+                <span className="compact-meld-label">{meld.type}</span>
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+
+      {/* Popover Preview for Compact Melds */}
+      {previewMeld && (
+        <div
+          className="meld-preview-popover"
+          role="dialog"
+          aria-label="Meld Preview"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <div className="meld-preview-header">
+            <span className="meld-preview-title">{previewMeld.type.toUpperCase()}</span>
+            <button
+              type="button"
+              className="meld-preview-close"
+              aria-label="Close"
+              onClick={() => setPreviewMeld(null)}
+            >
+              ✕
+            </button>
+          </div>
+          <div className="meld-preview-tiles">
+            {previewMeld.tiles.map((t) => (
+              <TileView key={t.id} tile={t} size="sm" asDiv={true} />
+            ))}
+          </div>
         </div>
       )}
     </div>

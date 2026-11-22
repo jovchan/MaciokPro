@@ -30,7 +30,7 @@ describe('OpponentView Component', () => {
     expect(screen.getByText('BudiBot')).toBeDefined();
     expect(screen.getByText(/2 Wins|2 Win|2 Menang/i)).toBeDefined();
     expect(screen.getByText(/13 Tiles|13 Batu/i)).toBeDefined();
-    expect(screen.getByText(/PONG/i)).toBeDefined();
+    expect(screen.getAllByText(/PONG/i)[0]).toBeDefined();
   });
 
   it('highlights border/badge when opponent is the active turn', () => {
