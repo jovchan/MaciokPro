@@ -12,6 +12,7 @@ import {
   ClaimActionType,
   RoundResult,
   Meld,
+  RoomTempo,
   WINDS,
   generateDeck,
   shuffleDeck,
@@ -28,6 +29,7 @@ import {
 
 export interface GameRoomOptions {
   botDelayMs?: number;
+  tempo?: RoomTempo;
 }
 
 export class GameRoom {
@@ -46,8 +48,9 @@ export class GameRoom {
   public lastDiscard: Tile | null = null;
   public lastDiscardSeat: PlayerSeat | null = null;
   public roundResult: RoundResult | null = null;
-  public claimSecondsLeft: number = 6;
-  public turnSecondsLeft: number = 30;
+  public tempo: RoomTempo = 'casual';
+  public claimSecondsLeft: number = 20;
+  public turnSecondsLeft: number = 60;
 
   public eligibleClaimants = new Map<number, ClaimOptions>();
   public pendingClaims = new Map<number, { action: ClaimActionType; tiles?: Tile[] }>();
@@ -63,12 +66,21 @@ export class GameRoom {
   private botTimer: NodeJS.Timeout | null = null;
   private roundOverTimer: NodeJS.Timeout | null = null;
 
-  constructor(id: string, mode: GameMode = '4P', options: GameRoomOptions = {}) {
+  constructor(
+    id: string,
+    mode: GameMode = '4P',
+    options: GameRoomOptions | RoomTempo = {},
+    tempoParam?: RoomTempo
+  ) {
     this.id = id;
     this.mode = mode;
     this.capacity = mode === '3P' ? 3 : 4;
     this.players = new Array(this.capacity).fill(null);
-    this.botDelayMs = options.botDelayMs ?? 0;
+    const opts: GameRoomOptions = typeof options === 'string' ? { tempo: options } : options;
+    this.botDelayMs = opts.botDelayMs ?? 0;
+    this.tempo = tempoParam ?? opts.tempo ?? 'casual';
+    this.turnSecondsLeft = this.tempo === 'fast' ? 30 : 60;
+    this.claimSecondsLeft = this.tempo === 'fast' ? 10 : 20;
   }
 
   public get playerCount(): number {
@@ -408,7 +420,7 @@ export class GameRoom {
       this.advanceTurnAfterDiscard();
     } else {
       this.status = 'CLAIM_PHASE';
-      this.claimSecondsLeft = 6;
+      this.claimSecondsLeft = this.tempo === 'fast' ? 10 : 20;
       this.startClaimTimer();
       this.processBotClaims();
     }
@@ -1044,6 +1056,9 @@ export class GameRoom {
       opponents,
       claimSecondsLeft: this.status === 'CLAIM_PHASE' ? this.claimSecondsLeft : undefined,
       turnSecondsLeft: this.status === 'PLAYING' ? this.turnSecondsLeft : undefined,
+      roomTempo: this.tempo,
+      maxTurnSeconds: this.tempo === 'fast' ? 30 : 60,
+      maxClaimSeconds: this.tempo === 'fast' ? 10 : 20,
       claimOptions:
         !isSpectator && mySeat !== undefined && this.status === 'CLAIM_PHASE'
           ? this.eligibleClaimants.get(mySeat) ?? null
@@ -1077,7 +1092,7 @@ export class GameRoom {
 
   private startTurnTimer(): void {
     this.clearTurnTimer();
-    this.turnSecondsLeft = 30;
+    this.turnSecondsLeft = this.tempo === 'fast' ? 30 : 60;
     this.turnInterval = setInterval(() => {
       this.turnSecondsLeft--;
       if (this.turnSecondsLeft <= 0) {
@@ -1106,7 +1121,7 @@ export class GameRoom {
 
   private startClaimTimer(): void {
     this.clearClaimTimer();
-    this.claimSecondsLeft = 6;
+    this.claimSecondsLeft = this.tempo === 'fast' ? 10 : 20;
     this.claimInterval = setInterval(() => {
       this.claimSecondsLeft--;
       if (this.claimSecondsLeft <= 0) {

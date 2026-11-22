@@ -48,7 +48,21 @@ describe('TableCenter Component', () => {
     expect(lastDiscardBtn.className).toContain('tile-last-discard');
   });
 
-  it('renders default maxTurnSeconds 30 when turnSecondsLeft is 30', () => {
+  it('renders default maxTurnSeconds 60 when turnSecondsLeft is 60 or fallback', () => {
+    render(
+      <TableCenter
+        tableWind="east"
+        wallCount={45}
+        currentTurnSeat={0}
+        mySeat={0}
+        turnSecondsLeft={60}
+      />
+    );
+
+    expect(screen.getByText('60')).toBeDefined();
+  });
+
+  it('renders custom maxTurnSeconds 30 when fast tempo is used', () => {
     render(
       <TableCenter
         tableWind="east"
@@ -56,6 +70,7 @@ describe('TableCenter Component', () => {
         currentTurnSeat={0}
         mySeat={0}
         turnSecondsLeft={30}
+        maxTurnSeconds={30}
       />
     );
 

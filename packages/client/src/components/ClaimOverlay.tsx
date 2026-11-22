@@ -12,8 +12,8 @@ export interface ClaimOverlayProps {
 
 export const ClaimOverlay: React.FC<ClaimOverlayProps> = ({
   options,
-  secondsLeft = 6,
-  maxSeconds = 6,
+  secondsLeft = 20,
+  maxSeconds = 20,
   onAction,
   className = '',
 }) => {
@@ -34,7 +34,7 @@ export const ClaimOverlay: React.FC<ClaimOverlayProps> = ({
   // Circular progress calculations
   const radius = 18;
   const circumference = 2 * Math.PI * radius;
-  const progressRatio = Math.max(0, Math.min(1, (secondsLeft ?? 0) / (maxSeconds || 6)));
+  const progressRatio = Math.max(0, Math.min(1, (secondsLeft ?? 0) / (maxSeconds || 20)));
   const strokeDashoffset = circumference * (1 - progressRatio);
 
   const handleChowClick = () => {
@@ -113,7 +113,7 @@ export const ClaimOverlay: React.FC<ClaimOverlayProps> = ({
               cx="22"
               cy="22"
               r={radius}
-              stroke={secondsLeft <= 2 ? '#ef4444' : '#f59e0b'}
+              stroke={secondsLeft <= 5 ? '#ef4444' : '#f59e0b'}
               strokeWidth="3.5"
               fill="transparent"
               strokeDasharray={circumference}
@@ -127,7 +127,7 @@ export const ClaimOverlay: React.FC<ClaimOverlayProps> = ({
               position: 'absolute',
               fontSize: '14px',
               fontWeight: 800,
-              color: secondsLeft <= 2 ? '#f87171' : '#f3f4f6',
+              color: secondsLeft <= 5 ? '#f87171' : '#f3f4f6',
             }}
           >
             {secondsLeft}

@@ -419,8 +419,8 @@ describe('Authoritative GameRoom Lifecycle', () => {
     expect(room.players[1]!.melds[0].type).toBe('chow');
   });
 
-  it('initializes turn timer to 30 seconds and tracks hostId', () => {
-    expect(room.turnSecondsLeft).toBe(30);
+  it('initializes turn timer to 60 seconds for casual tempo and tracks hostId', () => {
+    expect(room.turnSecondsLeft).toBe(60);
 
     room.addPlayer('host-123', 'HostPlayer');
     expect(room.hostId).toBe('host-123');
@@ -432,10 +432,91 @@ describe('Authoritative GameRoom Lifecycle', () => {
     room.startGame();
 
     expect(room.status).toBe('PLAYING');
-    expect(room.turnSecondsLeft).toBe(30);
+    expect(room.turnSecondsLeft).toBe(60);
 
     const sanitized = room.getSanitizedState('host-123');
+    expect(sanitized.turnSecondsLeft).toBe(60);
+    expect(sanitized.roomTempo).toBe('casual');
+    expect(sanitized.maxTurnSeconds).toBe(60);
+    expect(sanitized.maxClaimSeconds).toBe(20);
+  });
+
+  it('supports fast tempo preset with 30s turn and 10s claim timers', () => {
+    const fastRoom = new GameRoom('FAST1', '4P', { tempo: 'fast' });
+    expect(fastRoom.tempo).toBe('fast');
+    expect(fastRoom.turnSecondsLeft).toBe(30);
+    expect(fastRoom.claimSecondsLeft).toBe(10);
+
+    fastRoom.addPlayer('host-fast', 'FastHost');
+    fastRoom.fillWithBots();
+    fastRoom.startGame();
+
+    expect(fastRoom.turnSecondsLeft).toBe(30);
+    const sanitized = fastRoom.getSanitizedState('host-fast');
     expect(sanitized.turnSecondsLeft).toBe(30);
+    expect(sanitized.roomTempo).toBe('fast');
+    expect(sanitized.maxTurnSeconds).toBe(30);
+    expect(sanitized.maxClaimSeconds).toBe(10);
+    fastRoom.destroy();
+
+    const fastRoomDirect = new GameRoom('FAST2', '3P', 'fast');
+    expect(fastRoomDirect.tempo).toBe('fast');
+    expect(fastRoomDirect.turnSecondsLeft).toBe(30);
+    expect(fastRoomDirect.claimSecondsLeft).toBe(10);
+    fastRoomDirect.destroy();
+  });
+
+  it('resets claim timer to 20s for casual and 10s for fast upon entering CLAIM_PHASE', () => {
+    const t = (suit: any, val: any, idx = 0) => createTile(suit, val, idx);
+    room.addPlayer('s1', 'P1');
+    room.addPlayer('s2', 'P2');
+    room.fillWithBots();
+    room.startGame();
+
+    // Give player 1 a hand with two red dragons so they can Pong when player 0 discards red dragon
+    room.players[1]!.hand = [
+      t('dragon', 'red', 0),
+      t('dragon', 'red', 1),
+      t('wan', 1, 0),
+    ];
+    room.hands[1] = room.players[1]!.hand;
+    room.players[0]!.hand = [t('dragon', 'red', 2)];
+    room.hands[0] = room.players[0]!.hand;
+    room.currentTurnSeat = 0;
+
+    room.onTurnDiscard(0, t('dragon', 'red', 2).id);
+    expect(room.status).toBe('CLAIM_PHASE');
+    expect(room.claimSecondsLeft).toBe(20);
+
+    const sanitizedCasual = room.getSanitizedState('s2');
+    expect(sanitizedCasual.claimSecondsLeft).toBe(20);
+    expect(sanitizedCasual.maxClaimSeconds).toBe(20);
+
+    // Now test in fast room
+    const fastRoom = new GameRoom('F-CLAIM', '4P', { tempo: 'fast' });
+    fastRoom.addPlayer('f1', 'FP1');
+    fastRoom.addPlayer('f2', 'FP2');
+    fastRoom.fillWithBots();
+    fastRoom.startGame();
+
+    fastRoom.players[1]!.hand = [
+      t('dragon', 'red', 0),
+      t('dragon', 'red', 1),
+      t('wan', 1, 0),
+    ];
+    fastRoom.hands[1] = fastRoom.players[1]!.hand;
+    fastRoom.players[0]!.hand = [t('dragon', 'red', 2)];
+    fastRoom.hands[0] = fastRoom.players[0]!.hand;
+    fastRoom.currentTurnSeat = 0;
+
+    fastRoom.onTurnDiscard(0, t('dragon', 'red', 2).id);
+    expect(fastRoom.status).toBe('CLAIM_PHASE');
+    expect(fastRoom.claimSecondsLeft).toBe(10);
+
+    const sanitizedFast = fastRoom.getSanitizedState('f2');
+    expect(sanitizedFast.claimSecondsLeft).toBe(10);
+    expect(sanitizedFast.maxClaimSeconds).toBe(10);
+    fastRoom.destroy();
   });
 
   it('initializes hostSeat to 0 and includes hostSeat in getSanitizedState decoupled from dealerSeat', () => {
@@ -449,7 +530,7 @@ describe('Authoritative GameRoom Lifecycle', () => {
     expect(sanitized.dealerSeat).toBe(2);
   });
 
-  it('resets turn timer to 30s on concealed kong and promoted kong for human player', () => {
+  it('resets turn timer to 60s on concealed kong and promoted kong for human player in casual tempo', () => {
     const t = (suit: any, val: any, idx = 0) => createTile(suit, val, idx);
     room.addPlayer('s1', 'P1');
     room.addPlayer('s2', 'P2');
@@ -472,7 +553,7 @@ describe('Authoritative GameRoom Lifecycle', () => {
 
     const declared = room.declareConcealedKong(0, t('dragon', 'red', 0));
     expect(declared).toBe(true);
-    expect(room.turnSecondsLeft).toBe(30);
+    expect(room.turnSecondsLeft).toBe(60);
 
     // Now test promoted kong resetting turnSecondsLeft
     room.turnSecondsLeft = 5;
@@ -490,7 +571,7 @@ describe('Authoritative GameRoom Lifecycle', () => {
 
     const promoted = room.declarePromotedKong(0, fourthTong.id);
     expect(promoted).toBe(true);
-    expect(room.turnSecondsLeft).toBe(30);
+    expect(room.turnSecondsLeft).toBe(60);
   });
 
   describe('Dynamic Host Migration & Bot Replacement (Task 3)', () => {

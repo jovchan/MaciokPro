@@ -32,6 +32,8 @@ export type PlayerSeat = number;
 
 export type GameMode = '3P' | '4P';
 
+export type RoomTempo = 'casual' | 'fast';
+
 export type ClaimActionType = 'pong' | 'kong' | 'chow' | 'pass' | 'hu';
 
 export type GameStatus = 'WAITING_LOBBY' | 'PLAYING' | 'CLAIM_PHASE' | 'ROUND_OVER';
@@ -113,6 +115,9 @@ export interface PublicTableState {
   opponents: PublicPlayerState[];
   claimSecondsLeft?: number;
   turnSecondsLeft?: number;
+  roomTempo?: RoomTempo;
+  maxTurnSeconds?: number;
+  maxClaimSeconds?: number;
   claimOptions?: ClaimOptions | null;
   roundResult?: RoundResult | null;
   isSpectator?: boolean;

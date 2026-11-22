@@ -129,4 +129,39 @@ describe('ClaimOverlay Component', () => {
     expect(screen.queryByText(/Select Chow:|Pilih Chow:/i)).toBeNull();
     expect(screen.getByText(/PONG/i)).toBeDefined();
   });
+
+  it('defaults to 20 seconds and shows urgent red styling when secondsLeft <= 5', () => {
+    const onAction = vi.fn();
+    const { rerender } = render(
+      <ClaimOverlay
+        options={{ canPong: true, canKong: false, canChow: false }}
+        onAction={onAction}
+      />
+    );
+
+    // Default countdown should be 20
+    expect(screen.getByText('20')).toBeDefined();
+
+    // Rerender with 5 seconds left (urgent state)
+    rerender(
+      <ClaimOverlay
+        options={{ canPong: true, canKong: false, canChow: false }}
+        secondsLeft={5}
+        onAction={onAction}
+      />
+    );
+    const textSpan = screen.getByText('5');
+    expect(textSpan.style.color).toBe('rgb(248, 113, 113)'); // #f87171
+
+    // Rerender with 10 seconds left (normal state)
+    rerender(
+      <ClaimOverlay
+        options={{ canPong: true, canKong: false, canChow: false }}
+        secondsLeft={10}
+        onAction={onAction}
+      />
+    );
+    const normalSpan = screen.getByText('10');
+    expect(normalSpan.style.color).toBe('rgb(243, 244, 246)'); // #f3f4f6
+  });
 });

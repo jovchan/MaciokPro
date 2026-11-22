@@ -29,7 +29,7 @@ export const TableCenter: React.FC<TableCenterProps> = ({
   currentTurnSeat,
   mySeat,
   turnSecondsLeft,
-  maxTurnSeconds = 30,
+  maxTurnSeconds = 60,
   lastDiscard = null,
   lastDiscardSeat = null,
   discards = [],

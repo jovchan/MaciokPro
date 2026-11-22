@@ -739,6 +739,7 @@ export const App: React.FC = () => {
                   currentTurnSeat={currentGameState.currentTurnSeat}
                   mySeat={currentGameState.mySeat}
                   turnSecondsLeft={currentGameState.turnSecondsLeft}
+                  maxTurnSeconds={currentGameState.maxTurnSeconds}
                   lastDiscard={currentGameState.lastDiscard}
                   lastDiscardSeat={currentGameState.lastDiscardSeat}
                   discards={allDiscards}
@@ -940,6 +941,7 @@ export const App: React.FC = () => {
               <ClaimOverlay
                 options={currentGameState.claimOptions}
                 secondsLeft={currentGameState.claimSecondsLeft}
+                maxSeconds={currentGameState.maxClaimSeconds}
                 onAction={handleClaimAction}
               />
             )}

@@ -159,4 +159,38 @@ describe('Tile Types and Helpers', () => {
     expect(state.spectatorQueuePosition).toBe(1);
     expect(state.openHands).toEqual(openHandsSample);
   });
+
+  it('supports RoomTempo and timer metadata fields on PublicTableState', () => {
+    const casualState: PublicTableState = {
+      roomId: 'CASUAL-1',
+      mode: '4P',
+      status: 'PLAYING',
+      dealerSeat: 0,
+      currentTurnSeat: 0,
+      tableWind: 'east',
+      wallCount: 60,
+      lastDiscard: null,
+      lastDiscardSeat: null,
+      opponents: [],
+      roomTempo: 'casual',
+      maxTurnSeconds: 60,
+      maxClaimSeconds: 20,
+      turnSecondsLeft: 60,
+      claimSecondsLeft: 20,
+    };
+    expect(casualState.roomTempo).toBe('casual');
+    expect(casualState.maxTurnSeconds).toBe(60);
+    expect(casualState.maxClaimSeconds).toBe(20);
+
+    const fastState: PublicTableState = {
+      ...casualState,
+      roomId: 'FAST-1',
+      roomTempo: 'fast',
+      maxTurnSeconds: 30,
+      maxClaimSeconds: 10,
+    };
+    expect(fastState.roomTempo).toBe('fast');
+    expect(fastState.maxTurnSeconds).toBe(30);
+    expect(fastState.maxClaimSeconds).toBe(10);
+  });
 });
