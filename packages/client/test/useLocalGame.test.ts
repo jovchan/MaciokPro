@@ -236,4 +236,78 @@ describe('LocalGameEngine Unit Logic', () => {
 
     engine.clearBotTimer();
   });
+
+  it('enters CLAIM_PHASE with canHu: true when opponent discard enables Hu for human', () => {
+    const engine = new LocalGameEngine({ botDelayMs: 0 });
+    engine.startGame('4P');
+
+    const t = (suit: any, val: any, idx = 0) => createTile(suit, val, idx);
+    engine.hands[0] = [
+      t('tong', 1, 0), t('tong', 2, 0), t('tong', 3, 0),
+      t('tiao', 4, 0), t('tiao', 5, 0), t('tiao', 6, 0),
+      t('wan', 7, 0), t('wan', 8, 0), t('wan', 9, 0),
+      t('dragon', 'red', 0), t('dragon', 'red', 1), t('dragon', 'red', 2),
+      t('tong', 9, 0),
+    ];
+    engine.melds[0] = [];
+
+    const winningTile = t('tong', 9, 1);
+    engine.hands[1] = [winningTile, t('wan', 1, 0)];
+    engine.currentTurnSeat = 1;
+    engine.status = 'PLAYING';
+
+    engine.discardTile(1, winningTile.id);
+
+    // Human should be offered CLAIM_PHASE with canHu: true, not instant round over
+    expect(engine.status).toBe('CLAIM_PHASE');
+    expect(engine.eligibleClaimants.get(0)?.canHu).toBe(true);
+
+    const state = engine.getSanitizedState();
+    expect(state?.claimOptions?.canHu).toBe(true);
+
+    // Human clicks HU
+    engine.onClaimAction(0, 'hu');
+
+    expect(engine.status).toBe('ROUND_OVER');
+    expect(engine.roundResult?.isDraw).toBe(false);
+    expect(engine.roundResult?.winnerSeat).toBe(0);
+    expect(engine.roundResult?.discarderSeat).toBe(1);
+    expect(engine.roundResult?.winningTile?.id).toBe(winningTile.id);
+  });
+
+  it('allows human to pass when opponent discard enables Hu', () => {
+    const engine = new LocalGameEngine({ botDelayMs: 500 });
+    engine.startGame('4P');
+
+    const t = (suit: any, val: any, idx = 0) => createTile(suit, val, idx);
+    engine.hands[0] = [
+      t('tong', 1, 0), t('tong', 2, 0), t('tong', 3, 0),
+      t('tiao', 4, 0), t('tiao', 5, 0), t('tiao', 6, 0),
+      t('wan', 7, 0), t('wan', 8, 0), t('wan', 9, 0),
+      t('dragon', 'red', 0), t('dragon', 'red', 1), t('dragon', 'red', 2),
+      t('tong', 9, 0),
+    ];
+    engine.melds[0] = [];
+
+    const winningTile = t('tong', 9, 1);
+    engine.hands[1] = [winningTile, t('wan', 1, 0)];
+    engine.hands[2] = [t('wan', 2, 0), t('wan', 3, 0)];
+    engine.hands[3] = [t('wan', 4, 0), t('wan', 5, 0)];
+    engine.currentTurnSeat = 1;
+    engine.status = 'PLAYING';
+
+    engine.discardTile(1, winningTile.id);
+
+    expect(engine.status).toBe('CLAIM_PHASE');
+    expect(engine.eligibleClaimants.get(0)?.canHu).toBe(true);
+
+    // Human passes
+    engine.onClaimAction(0, 'pass');
+
+    // Round should not be won by human; should advance turn
+    expect(engine.status).toBe('PLAYING');
+    expect(engine.roundResult).toBeNull();
+
+    engine.clearBotTimer();
+  });
 });

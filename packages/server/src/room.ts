@@ -219,48 +219,24 @@ export class GameRoom {
     this.lastDiscard = discardedTile;
     this.lastDiscardSeat = seat;
 
-    // 1. Auto-Hu check for all other players
-    const huWinners: number[] = [];
-    for (let s = 0; s < this.capacity; s++) {
-      if (s === seat || !this.players[s]) continue;
-      const opponent = this.players[s]!;
-      if (checkAutoHu(opponent.hand, opponent.melds, discardedTile, false)) {
-        huWinners.push(s);
-      }
-    }
-
-    if (huWinners.length > 0) {
-      const winnerSeat =
-        huWinners.length === 1
-          ? huWinners[0]
-          : this.resolveSimultaneousHu(huWinners, seat, this.capacity);
-      this.endRoundWithWin(winnerSeat, seat, discardedTile, false);
-      this.notifyStateChange();
-      return;
-    }
-
-    // If wall is exhausted, melds cannot be claimed; end in draw (Huang Zhuang)
-    if (this.wall.length === 0) {
-      this.status = 'ROUND_OVER';
-      this.roundResult = { isDraw: true };
-      this.notifyStateChange();
-      return;
-    }
-
-    // 2. Melds evaluation (Pong, Kong, Chow)
+    // 1. Evaluate claims (Hu, Pong, Kong, Chow) for all other players
     this.eligibleClaimants.clear();
     this.pendingClaims.clear();
 
+    const isWallEmpty = this.wall.length === 0;
+
     for (let s = 0; s < this.capacity; s++) {
       if (s === seat || !this.players[s]) continue;
       const opponent = this.players[s]!;
-      const hasPong = canPong(opponent.hand, discardedTile);
-      const hasKong = canKongFromDiscard(opponent.hand, discardedTile);
+      const hasHu = checkAutoHu(opponent.hand, opponent.melds, discardedTile, false);
+      const hasPong = !isWallEmpty && canPong(opponent.hand, discardedTile);
+      const hasKong = !isWallEmpty && canKongFromDiscard(opponent.hand, discardedTile);
       const isLeft = s === (seat + 1) % this.capacity;
-      const validChows = getValidChows(opponent.hand, discardedTile, isLeft, this.mode);
+      const validChows = !isWallEmpty ? getValidChows(opponent.hand, discardedTile, isLeft, this.mode) : [];
 
-      if (hasPong || hasKong || validChows.length > 0) {
+      if (hasHu || hasPong || hasKong || validChows.length > 0) {
         this.eligibleClaimants.set(s, {
+          canHu: hasHu,
           canPong: hasPong,
           canKong: hasKong,
           canChow: validChows.length > 0,
@@ -269,7 +245,16 @@ export class GameRoom {
       }
     }
 
-    // 3. Smart Auto-Pass vs Targeted Claim Phase
+    // If wall is exhausted and no player can Hu, round ends in Huang Zhuang (draw)
+    const anyHu = Array.from(this.eligibleClaimants.values()).some((o) => o.canHu);
+    if (isWallEmpty && !anyHu) {
+      this.status = 'ROUND_OVER';
+      this.roundResult = { isDraw: true };
+      this.notifyStateChange();
+      return;
+    }
+
+    // 2. Smart Auto-Pass vs Targeted Claim Phase
     if (this.eligibleClaimants.size === 0) {
       this.advanceTurnAfterDiscard();
     } else {
@@ -288,12 +273,11 @@ export class GameRoom {
     if (!options) return;
 
     // Reject or ignore actions if the seat is not eligible for them
+    if (action === 'hu' && !options.canHu) return;
     if (action === 'pong' && !options.canPong) return;
     if (action === 'kong' && !options.canKong) return;
     if (action === 'chow' && !options.canChow) return;
 
-    // Discard Hu is evaluated automatically in onTurnDiscard;
-    // if received here, strictly guard against illegal claims
     if (action === 'hu') {
       const player = this.players[seat];
       if (
@@ -303,35 +287,33 @@ export class GameRoom {
       ) {
         return;
       }
-      this.clearClaimTimer();
-      this.endRoundWithWin(
-        seat,
-        this.lastDiscardSeat ?? undefined,
-        this.lastDiscard,
-        false
+      this.pendingClaims.set(seat, { action: 'hu' });
+      // If there are other claimants eligible for Hu who haven't submitted yet, wait for them
+      const otherHuPending = Array.from(this.eligibleClaimants.entries()).some(
+        ([s, opt]) => s !== seat && opt.canHu && !this.pendingClaims.has(s)
       );
-      this.notifyStateChange();
+      if (!otherHuPending) {
+        this.resolvePendingClaims();
+      }
       return;
     }
 
-    if (action === 'kong') {
-      this.clearClaimTimer();
-      this.executeKong(seat);
-      this.notifyStateChange();
-      return;
-    }
-
-    if (action === 'pong') {
-      this.clearClaimTimer();
-      this.executePong(seat);
-      this.notifyStateChange();
+    if (action === 'kong' || action === 'pong') {
+      this.pendingClaims.set(seat, { action, tiles });
+      // If any claimant can Hu and has not submitted yet, wait
+      const huPending = Array.from(this.eligibleClaimants.entries()).some(
+        ([s, opt]) => opt.canHu && !this.pendingClaims.has(s)
+      );
+      if (!huPending) {
+        this.resolvePendingClaims();
+      }
       return;
     }
 
     if (action === 'chow') {
       // Validate chosen tiles if specified
       if (tiles && tiles.length === 2) {
-        const isValidPair = options.validChows.some((pair) => {
+        const isValidPair = options.validChows?.some((pair) => {
           return (
             pair.length === 2 &&
             ((pair[0].id === tiles[0].id && pair[1].id === tiles[1].id) ||
@@ -344,7 +326,19 @@ export class GameRoom {
 
     this.pendingClaims.set(seat, { action, tiles });
 
-    // If Chow or Pass, check if all eligible claimants have submitted their decision
+    // If any claimant chose 'hu', check if all Hu-eligible claimants have submitted
+    const hasAnyHuClaim = Array.from(this.pendingClaims.values()).some((c) => c.action === 'hu');
+    if (hasAnyHuClaim) {
+      const remainingHuClaimants = Array.from(this.eligibleClaimants.entries()).some(
+        ([s, opt]) => opt.canHu && !this.pendingClaims.has(s)
+      );
+      if (!remainingHuClaimants) {
+        this.resolvePendingClaims();
+        return;
+      }
+    }
+
+    // Check if all eligible claimants have submitted their decision
     if (this.pendingClaims.size === this.eligibleClaimants.size) {
       this.resolvePendingClaims();
     }

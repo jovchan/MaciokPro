@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { GameRoom } from '../src/room';
 import { createTile } from '@mahcok/shared';
 
@@ -7,6 +7,10 @@ describe('Authoritative GameRoom Lifecycle', () => {
 
   beforeEach(() => {
     room = new GameRoom('ROOM1', '4P');
+  });
+
+  afterEach(() => {
+    room?.destroy();
   });
 
   it('allows players to join and add bots to fill seats', () => {
@@ -74,7 +78,7 @@ describe('Authoritative GameRoom Lifecycle', () => {
     }
   });
 
-  it('triggers Auto-Hu immediately on winning discard without prompt', () => {
+  it('enters CLAIM_PHASE with canHu: true on winning discard for human player instead of instant win', () => {
     room.addPlayer('s1', 'P1');
     room.addPlayer('s2', 'P2');
     room.fillWithBots();
@@ -99,13 +103,52 @@ describe('Authoritative GameRoom Lifecycle', () => {
     room.currentTurnSeat = 0;
     room.onTurnDiscard(0, discardTile.id);
 
-    // Auto-Hu triggers immediately for Seat 1
+    // Human Seat 1 should be offered CLAIM_PHASE with canHu: true
+    expect(room.status).toBe('CLAIM_PHASE');
+    expect(room.eligibleClaimants.get(1)?.canHu).toBe(true);
+
+    const sanitized = room.getSanitizedState('s2');
+    expect(sanitized.claimOptions?.canHu).toBe(true);
+
+    // Seat 1 manually claims Hu
+    room.onClaimAction(1, 'hu');
+
     expect(room.status).toBe('ROUND_OVER');
     expect(room.roundResult?.isDraw).toBe(false);
     expect(room.roundResult?.winnerSeat).toBe(1);
     expect(room.roundResult?.discarderSeat).toBe(0);
     expect(room.roundResult?.winningTile?.id).toBe(discardTile.id);
     expect(room.roundResult?.taiBreakdown?.totalTai).toBeGreaterThanOrEqual(1);
+  });
+
+  it('allows bots to claim Hu automatically during discard processing', () => {
+    room.addPlayer('s1', 'P1');
+    room.fillWithBots();
+    room.dealerSeat = 0;
+    room.startGame();
+
+    // Give Bot at Seat 1 a hand waiting on Tong 9 for Hu
+    const t = (suit: any, val: any, idx = 0) => createTile(suit, val, idx);
+    room.players[1]!.hand = [
+      t('tong', 1, 0), t('tong', 2, 0), t('tong', 3, 0),
+      t('tiao', 4, 0), t('tiao', 5, 0), t('tiao', 6, 0),
+      t('wan', 7, 0), t('wan', 8, 0), t('wan', 9, 0),
+      t('dragon', 'red', 0), t('dragon', 'red', 1), t('dragon', 'red', 2),
+      t('tong', 9, 0),
+    ];
+    room.hands[1] = room.players[1]!.hand;
+
+    // Seat 0 discards Tong 9
+    const discardTile = t('tong', 9, 1);
+    room.players[0]!.hand.push(discardTile);
+    room.currentTurnSeat = 0;
+    room.onTurnDiscard(0, discardTile.id);
+
+    // Bot claims Hu automatically during discard processing
+    expect(room.status).toBe('ROUND_OVER');
+    expect(room.roundResult?.isDraw).toBe(false);
+    expect(room.roundResult?.winnerSeat).toBe(1);
+    expect(room.roundResult?.discarderSeat).toBe(0);
   });
 
   it('supports Pong claim and transfers turn to claiming seat', () => {
@@ -117,6 +160,12 @@ describe('Authoritative GameRoom Lifecycle', () => {
     room.startGame();
 
     const t = (suit: any, val: any, idx = 0) => createTile(suit, val, idx);
+    // Clear Seat 1 and Seat 3 hands to prevent duplicate Green Dragons from random deal
+    room.players[1]!.hand = [t('wan', 1, 0)];
+    room.players[3]!.hand = [t('wan', 9, 0)];
+    room.hands[1] = room.players[1]!.hand;
+    room.hands[3] = room.players[3]!.hand;
+
     // Give Seat 2 a pair of Green Dragons
     room.players[2]!.hand = [
       t('dragon', 'green', 0),

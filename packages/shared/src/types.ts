@@ -41,7 +41,7 @@ export interface ClaimOptions {
   canKong: boolean;
   canChow: boolean;
   canHu?: boolean;
-  validChows: Tile[][];
+  validChows?: Tile[][];
 }
 
 export interface PlayerState {

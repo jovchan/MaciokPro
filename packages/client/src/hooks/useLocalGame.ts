@@ -153,51 +153,51 @@ export class LocalGameEngine {
     this.lastDiscard = discardedTile;
     this.lastDiscardSeat = seat;
 
-    // 1. Discard Hu check for all opponents
-    const huWinners: number[] = [];
-    for (let s = 0; s < this.capacity; s++) {
-      if (s === seat) continue;
-      if (checkAutoHu(this.hands[s], this.melds[s], discardedTile, false)) {
-        huWinners.push(s);
-      }
-    }
-
-    if (huWinners.length > 0) {
-      const winnerSeat =
-        huWinners.length === 1
-          ? huWinners[0]
-          : this.resolveSimultaneousHu(huWinners, seat);
-      this.endRoundWithWin(winnerSeat, seat, discardedTile, false);
-      this.notify();
-      return;
-    }
-
-    // 2. Wall exhausted check
-    if (this.wall.length === 0) {
-      this.status = 'ROUND_OVER';
-      this.roundResult = { isDraw: true };
-      this.notify();
-      return;
-    }
-
-    // 3. Claims evaluation
+    // 1. Claims evaluation for all opponents
     this.eligibleClaimants.clear();
+    const isWallEmpty = this.wall.length === 0;
+
     for (let s = 0; s < this.capacity; s++) {
       if (s === seat) continue;
       const sHand = this.hands[s];
-      const hasPong = canPong(sHand, discardedTile);
-      const hasKong = canKongFromDiscard(sHand, discardedTile);
+      const hasHu = checkAutoHu(sHand, this.melds[s], discardedTile, false);
+      const hasPong = !isWallEmpty && canPong(sHand, discardedTile);
+      const hasKong = !isWallEmpty && canKongFromDiscard(sHand, discardedTile);
       const isLeft = s === (seat + 1) % this.capacity;
-      const validChows = getValidChows(sHand, discardedTile, isLeft, this.mode);
+      const validChows = !isWallEmpty ? getValidChows(sHand, discardedTile, isLeft, this.mode) : [];
 
-      if (hasPong || hasKong || validChows.length > 0) {
+      if (hasHu || hasPong || hasKong || validChows.length > 0) {
         this.eligibleClaimants.set(s, {
+          canHu: hasHu,
           canPong: hasPong,
           canKong: hasKong,
           canChow: validChows.length > 0,
           validChows,
         });
       }
+    }
+
+    const humanOptions = this.eligibleClaimants.get(0);
+    const humanCanHu = !!humanOptions?.canHu;
+
+    // If human cannot Hu, bots with winning hands claim Hu immediately
+    if (!humanCanHu) {
+      const anyBotHu = Array.from(this.eligibleClaimants.entries()).some(
+        ([s, opt]) => s !== 0 && opt.canHu
+      );
+      if (anyBotHu) {
+        this.processBotClaims();
+        this.notify();
+        return;
+      }
+    }
+
+    // Wall exhausted check when no Hu claim is possible
+    if (isWallEmpty && !humanCanHu) {
+      this.status = 'ROUND_OVER';
+      this.roundResult = { isDraw: true };
+      this.notify();
+      return;
     }
 
     // If human (seat 0) can claim, enter CLAIM_PHASE
@@ -230,7 +230,17 @@ export class LocalGameEngine {
       ) {
         return;
       }
-      this.endRoundWithWin(seat, this.lastDiscardSeat ?? undefined, this.lastDiscard, false);
+      const huWinners = [seat];
+      for (const [s, opts] of this.eligibleClaimants.entries()) {
+        if (s !== seat && opts.canHu) {
+          huWinners.push(s);
+        }
+      }
+      const winnerSeat =
+        huWinners.length === 1
+          ? seat
+          : this.resolveSimultaneousHu(huWinners, this.lastDiscardSeat ?? 0);
+      this.endRoundWithWin(winnerSeat, this.lastDiscardSeat ?? undefined, this.lastDiscard, false);
       this.notify();
       return;
     }
@@ -574,14 +584,27 @@ export class LocalGameEngine {
       botChoices.set(botSeat, choice);
     }
 
-    // Pass 1: check and execute Hu (if any), Kong, or Pong claims across all eligible bots
+    // Pass 1: check and execute Hu (if any) across all eligible bots
+    const botHuSeats: number[] = [];
     for (const [botSeat, choice] of botChoices.entries()) {
       if (choice === 'hu') {
         if (checkAutoHu(this.hands[botSeat], this.melds[botSeat], this.lastDiscard, false)) {
-          this.endRoundWithWin(botSeat, this.lastDiscardSeat ?? undefined, this.lastDiscard, false);
-          return true;
+          botHuSeats.push(botSeat);
         }
-      } else if (choice === 'kong') {
+      }
+    }
+    if (botHuSeats.length > 0) {
+      const winnerSeat =
+        botHuSeats.length === 1
+          ? botHuSeats[0]
+          : this.resolveSimultaneousHu(botHuSeats, this.lastDiscardSeat ?? 0);
+      this.endRoundWithWin(winnerSeat, this.lastDiscardSeat ?? undefined, this.lastDiscard, false);
+      return true;
+    }
+
+    // Pass 1b: Kong or Pong claims across all eligible bots
+    for (const [botSeat, choice] of botChoices.entries()) {
+      if (choice === 'kong') {
         this.executeKong(botSeat);
         return true;
       } else if (choice === 'pong') {
