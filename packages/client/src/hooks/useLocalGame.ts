@@ -218,6 +218,25 @@ export class LocalGameEngine {
     this.notify();
   }
 
+  private getOtherHuClaimants(excludeSeat: number): number[] {
+    const huSeats: number[] = [];
+    for (const [s, opts] of this.eligibleClaimants.entries()) {
+      if (s !== excludeSeat && opts.canHu) {
+        huSeats.push(s);
+      }
+    }
+    return huSeats;
+  }
+
+  private resolveAndEndHu(huSeats: number[]): void {
+    const winnerSeat =
+      huSeats.length === 1
+        ? huSeats[0]
+        : this.resolveSimultaneousHu(huSeats, this.lastDiscardSeat ?? 0);
+    this.endRoundWithWin(winnerSeat, this.lastDiscardSeat ?? undefined, this.lastDiscard ?? undefined, false);
+    this.notify();
+  }
+
   public onClaimAction(seat: number, action: ClaimActionType, tiles?: Tile[]): void {
     if (this.status !== 'CLAIM_PHASE') return;
     const options = this.eligibleClaimants.get(seat);
@@ -230,23 +249,18 @@ export class LocalGameEngine {
       ) {
         return;
       }
-      const huWinners = [seat];
-      for (const [s, opts] of this.eligibleClaimants.entries()) {
-        if (s !== seat && opts.canHu) {
-          huWinners.push(s);
-        }
-      }
-      const winnerSeat =
-        huWinners.length === 1
-          ? seat
-          : this.resolveSimultaneousHu(huWinners, this.lastDiscardSeat ?? 0);
-      this.endRoundWithWin(winnerSeat, this.lastDiscardSeat ?? undefined, this.lastDiscard, false);
-      this.notify();
+      const allHuWinners = [seat, ...this.getOtherHuClaimants(seat)];
+      this.resolveAndEndHu(allHuWinners);
       return;
     }
 
     if (action === 'kong') {
       if (!options.canKong) return;
+      const otherHu = this.getOtherHuClaimants(seat);
+      if (otherHu.length > 0) {
+        this.resolveAndEndHu(otherHu);
+        return;
+      }
       this.executeKong(seat);
       this.notify();
       return;
@@ -254,6 +268,11 @@ export class LocalGameEngine {
 
     if (action === 'pong') {
       if (!options.canPong) return;
+      const otherHu = this.getOtherHuClaimants(seat);
+      if (otherHu.length > 0) {
+        this.resolveAndEndHu(otherHu);
+        return;
+      }
       this.executePong(seat);
       this.notify();
       return;
@@ -261,6 +280,11 @@ export class LocalGameEngine {
 
     if (action === 'chow') {
       if (!options.canChow) return;
+      const otherHu = this.getOtherHuClaimants(seat);
+      if (otherHu.length > 0) {
+        this.resolveAndEndHu(otherHu);
+        return;
+      }
       const success = this.executeChow(seat, tiles);
       if (success) {
         this.notify();
@@ -598,7 +622,7 @@ export class LocalGameEngine {
         botHuSeats.length === 1
           ? botHuSeats[0]
           : this.resolveSimultaneousHu(botHuSeats, this.lastDiscardSeat ?? 0);
-      this.endRoundWithWin(winnerSeat, this.lastDiscardSeat ?? undefined, this.lastDiscard, false);
+      this.endRoundWithWin(winnerSeat, this.lastDiscardSeat ?? undefined, this.lastDiscard ?? undefined, false);
       return true;
     }
 
@@ -629,11 +653,12 @@ export class LocalGameEngine {
     const hand = this.hands[seat];
     const discard = this.lastDiscard;
     const options = this.eligibleClaimants.get(seat);
-    if (!hand || !discard || !options?.canChow || options.validChows.length === 0) return false;
+    const validChows = options?.validChows ?? [];
+    if (!hand || !discard || !options?.canChow || validChows.length === 0) return false;
 
     let tilesToUse: Tile[] = [];
     if (chosenTiles && chosenTiles.length === 2) {
-      const isValidPair = options.validChows.some((pair) => {
+      const isValidPair = validChows.some((pair) => {
         return (
           pair.length === 2 &&
           ((pair[0].id === chosenTiles[0].id && pair[1].id === chosenTiles[1].id) ||
@@ -643,7 +668,7 @@ export class LocalGameEngine {
       if (!isValidPair) return false;
       tilesToUse = chosenTiles;
     } else {
-      tilesToUse = options.validChows[0];
+      tilesToUse = validChows[0];
     }
 
     if (tilesToUse.length !== 2) return false;

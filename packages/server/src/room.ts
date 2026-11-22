@@ -311,9 +311,10 @@ export class GameRoom {
     }
 
     if (action === 'chow') {
+      const validChows = options.validChows ?? [];
       // Validate chosen tiles if specified
       if (tiles && tiles.length === 2) {
-        const isValidPair = options.validChows?.some((pair) => {
+        const isValidPair = validChows.some((pair) => {
           return (
             pair.length === 2 &&
             ((pair[0].id === tiles[0].id && pair[1].id === tiles[1].id) ||
@@ -570,11 +571,12 @@ export class GameRoom {
     const player = this.players[seat];
     if (!player || !this.lastDiscard) return;
     const options = this.eligibleClaimants.get(seat);
-    if (!options?.canChow || options.validChows.length === 0) return;
+    const validChows = options?.validChows ?? [];
+    if (!options?.canChow || validChows.length === 0) return;
 
     let tilesToUse: Tile[] = [];
     if (chosenTiles && chosenTiles.length === 2) {
-      const isValidPair = options.validChows.some((pair) => {
+      const isValidPair = validChows.some((pair) => {
         return (
           pair.length === 2 &&
           ((pair[0].id === chosenTiles[0].id && pair[1].id === chosenTiles[1].id) ||
@@ -584,7 +586,7 @@ export class GameRoom {
       if (!isValidPair) return;
       tilesToUse = chosenTiles;
     } else {
-      tilesToUse = options.validChows[0];
+      tilesToUse = validChows[0];
     }
 
     if (tilesToUse.length !== 2) return;

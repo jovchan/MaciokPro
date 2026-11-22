@@ -310,4 +310,53 @@ describe('LocalGameEngine Unit Logic', () => {
 
     engine.clearBotTimer();
   });
+
+  it('gives bot Hu priority when human chooses Pong while bot is eligible for Hu', () => {
+    const engine = new LocalGameEngine({ botDelayMs: 0 });
+    engine.startGame('4P');
+
+    const t = (suit: any, val: any, idx = 0) => createTile(suit, val, idx);
+    // Human hand: 1-2-3 tong, 4-5-6 tiao, 7-8-9 wan, 2 red dragons, 2 tong 5s (13 tiles)
+    // When tong 5 is discarded, human has canHu: true and canPong: true
+    engine.hands[0] = [
+      t('tong', 1, 0), t('tong', 2, 0), t('tong', 3, 0),
+      t('tiao', 4, 0), t('tiao', 5, 0), t('tiao', 6, 0),
+      t('wan', 7, 0), t('wan', 8, 0), t('wan', 9, 0),
+      t('dragon', 'red', 0), t('dragon', 'red', 1),
+      t('tong', 5, 0), t('tong', 5, 1),
+    ];
+    engine.melds[0] = [];
+
+    // Bot 2 has a winning hand waiting on Tong 5
+    engine.hands[2] = [
+      t('tong', 1, 1), t('tong', 2, 1), t('tong', 3, 1),
+      t('tiao', 1, 0), t('tiao', 2, 0), t('tiao', 3, 0),
+      t('wan', 1, 0), t('wan', 2, 0), t('wan', 3, 0),
+      t('dragon', 'white', 0), t('dragon', 'white', 1), t('dragon', 'white', 2),
+      t('tong', 5, 2),
+    ];
+    engine.melds[2] = [];
+
+    const discardedTile = t('tong', 5, 3);
+    engine.hands[1] = [discardedTile, t('wan', 9, 0)];
+    engine.hands[3] = [t('wan', 9, 1), t('wan', 9, 2)];
+    engine.currentTurnSeat = 1;
+    engine.status = 'PLAYING';
+
+    engine.discardTile(1, discardedTile.id);
+
+    expect(engine.status).toBe('CLAIM_PHASE');
+    expect(engine.eligibleClaimants.get(0)?.canHu).toBe(true);
+    expect(engine.eligibleClaimants.get(0)?.canPong).toBe(true);
+    expect(engine.eligibleClaimants.get(2)?.canHu).toBe(true);
+
+    // Human chooses Pong instead of Hu
+    engine.onClaimAction(0, 'pong');
+
+    // Bot 2's Hu must take priority over human's Pong meld
+    expect(engine.status).toBe('ROUND_OVER');
+    expect(engine.roundResult?.winnerSeat).toBe(2);
+    expect(engine.roundResult?.discarderSeat).toBe(1);
+    expect(engine.melds[0]).toHaveLength(0);
+  });
 });
