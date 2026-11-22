@@ -6,6 +6,8 @@ export interface TileViewProps {
   faceDown?: boolean;
   isSelected?: boolean;
   isLastDiscard?: boolean;
+  isMatching?: boolean;
+  isSameSuit?: boolean;
   size?: 'sm' | 'md' | 'lg';
   onClick?: () => void;
   disabled?: boolean;
@@ -63,6 +65,8 @@ export const TileView: React.FC<TileViewProps> = ({
   faceDown = false,
   isSelected = false,
   isLastDiscard = false,
+  isMatching = false,
+  isSameSuit = false,
   size = 'md',
   onClick,
   disabled = false,
@@ -164,7 +168,9 @@ export const TileView: React.FC<TileViewProps> = ({
 
   const tileClasses = `mahjong-tile ${isSelected ? 'tile-selected' : ''} ${
     isLastDiscard ? 'tile-last-discard' : ''
-  } ${className}`;
+  } ${isMatching ? 'tile-matching-highlight' : ''} ${
+    isSameSuit ? 'tile-suit-highlight' : ''
+  } ${className}`.trim().replace(/\s+/g, ' ');
 
   const tileStyle: React.CSSProperties = {
     width: `${sizeStyles.width}px`,

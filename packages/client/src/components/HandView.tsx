@@ -355,6 +355,10 @@ export const HandView: React.FC<HandViewProps> = ({
       ? getReorderedTiles(orderedTiles, draggedTileId, hoverIndex)
       : orderedTiles;
 
+  const selectedTile = selectedTileId
+    ? orderedTiles.find((t) => t.id === selectedTileId) || tiles.find((t) => t.id === selectedTileId) || null
+    : null;
+
   let row1Tiles: Tile[] = [];
   let row2Tiles: Tile[] = [];
   let drawnTile: Tile | null = null;
@@ -375,6 +379,19 @@ export const HandView: React.FC<HandViewProps> = ({
   const renderTileItem = (tile: Tile, index: number) => {
     const isDragging = draggedTileId === tile.id;
     const isPlaceholderSlot = isDragging && hoverIndex !== null;
+    const isSelected = selectedTileId === tile.id;
+    const isMatching = Boolean(
+      !isSelected &&
+        selectedTile &&
+        tile.suit === selectedTile.suit &&
+        tile.value === selectedTile.value
+    );
+    const isSameSuit = Boolean(
+      !isSelected &&
+        !isMatching &&
+        selectedTile &&
+        tile.suit === selectedTile.suit
+    );
 
     if (isPlaceholderSlot) {
       return (
@@ -438,7 +455,9 @@ export const HandView: React.FC<HandViewProps> = ({
       >
         <TileView
           tile={tile}
-          isSelected={selectedTileId === tile.id}
+          isSelected={isSelected}
+          isMatching={isMatching}
+          isSameSuit={isSameSuit}
           onClick={() => handleTileClick(tile)}
           disabled={isEffectiveDisabled}
           size="md"
@@ -466,7 +485,7 @@ export const HandView: React.FC<HandViewProps> = ({
       {/* Rack Container containing Exposed Melds and Concealed Tiles */}
       <div
         ref={handRackRef}
-        className="hand-rack-wrapper"
+        className={`hand-rack-wrapper ${isPlayerTurn ? 'hand-rack-turn-glow' : ''}`.trim()}
         onDragLeave={(e) => {
           if (!handRackRef.current?.contains(e.relatedTarget as Node)) {
             setHoverIndex(null);

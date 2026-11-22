@@ -574,4 +574,84 @@ describe('HandView Component', () => {
       expect(screen.queryByTestId('hand-tile-placeholder')).toBeNull();
     });
   });
+
+  describe('Visual Helper: Same-Suit & Matching Tile Highlights, and Turn Rack Glow', () => {
+    it('highlights identical tiles with golden aura and same-suit tiles with blue aura when a tile is selected', () => {
+      const tile5TongA = t('tong', 5, 0);
+      const tile5TongB = t('tong', 5, 1);
+      const tile2Tong = t('tong', 2, 0);
+      const tile3Wan = t('wan', 3, 0);
+      const tile7Tiao = t('tiao', 7, 0);
+
+      const tiles = [tile5TongA, tile5TongB, tile2Tong, tile3Wan, tile7Tiao];
+
+      render(
+        <HandView
+          tiles={tiles}
+          selectedTileId={tile5TongA.id}
+          isPlayerTurn={false}
+        />
+      );
+
+      // Selected tile: tile5TongA has .tile-selected, not matching or same-suit
+      const wrapper5A = screen.getByTestId(`hand-tile-${tile5TongA.id}`);
+      const btn5A = wrapper5A.querySelector('.mahjong-tile')!;
+      expect(btn5A.classList.contains('tile-selected')).toBe(true);
+      expect(btn5A.classList.contains('tile-matching-highlight')).toBe(false);
+      expect(btn5A.classList.contains('tile-suit-highlight')).toBe(false);
+
+      // Identical tile: tile5TongB has .tile-matching-highlight, not suit-highlight or selected
+      const wrapper5B = screen.getByTestId(`hand-tile-${tile5TongB.id}`);
+      const btn5B = wrapper5B.querySelector('.mahjong-tile')!;
+      expect(btn5B.classList.contains('tile-matching-highlight')).toBe(true);
+      expect(btn5B.classList.contains('tile-suit-highlight')).toBe(false);
+      expect(btn5B.classList.contains('tile-selected')).toBe(false);
+
+      // Same-suit tile: tile2Tong has .tile-suit-highlight, not matching or selected
+      const wrapper2Tong = screen.getByTestId(`hand-tile-${tile2Tong.id}`);
+      const btn2Tong = wrapper2Tong.querySelector('.mahjong-tile')!;
+      expect(btn2Tong.classList.contains('tile-suit-highlight')).toBe(true);
+      expect(btn2Tong.classList.contains('tile-matching-highlight')).toBe(false);
+      expect(btn2Tong.classList.contains('tile-selected')).toBe(false);
+
+      // Different suit tiles: no highlight
+      const wrapper3Wan = screen.getByTestId(`hand-tile-${tile3Wan.id}`);
+      const btn3Wan = wrapper3Wan.querySelector('.mahjong-tile')!;
+      expect(btn3Wan.classList.contains('tile-matching-highlight')).toBe(false);
+      expect(btn3Wan.classList.contains('tile-suit-highlight')).toBe(false);
+
+      const wrapper7Tiao = screen.getByTestId(`hand-tile-${tile7Tiao.id}`);
+      const btn7Tiao = wrapper7Tiao.querySelector('.mahjong-tile')!;
+      expect(btn7Tiao.classList.contains('tile-matching-highlight')).toBe(false);
+      expect(btn7Tiao.classList.contains('tile-suit-highlight')).toBe(false);
+    });
+
+    it('clears all tile relationship highlights when no tile is selected', () => {
+      const tiles = [t('tong', 5, 0), t('tong', 5, 1), t('tong', 2, 0)];
+      render(<HandView tiles={tiles} selectedTileId={null} />);
+
+      const allBtns = screen.getAllByRole('button');
+      const tileBtns = allBtns.filter(
+        (btn) =>
+          btn.getAttribute('data-testid')?.startsWith('arrange') === false &&
+          btn.classList.contains('mahjong-tile')
+      );
+      for (const btn of tileBtns) {
+        expect(btn.classList.contains('tile-matching-highlight')).toBe(false);
+        expect(btn.classList.contains('tile-suit-highlight')).toBe(false);
+      }
+    });
+
+    it('adds .hand-rack-turn-glow to .hand-rack-wrapper when isPlayerTurn is true', () => {
+      const tiles = [t('tong', 1)];
+      const { container, rerender } = render(<HandView tiles={tiles} isPlayerTurn={true} />);
+
+      const rack = container.querySelector('.hand-rack-wrapper');
+      expect(rack).not.toBeNull();
+      expect(rack?.classList.contains('hand-rack-turn-glow')).toBe(true);
+
+      rerender(<HandView tiles={tiles} isPlayerTurn={false} />);
+      expect(rack?.classList.contains('hand-rack-turn-glow')).toBe(false);
+    });
+  });
 });

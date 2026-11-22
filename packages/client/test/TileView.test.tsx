@@ -36,4 +36,18 @@ describe('TileView Component', () => {
     render(<TileView tile={eastWind} />);
     expect(screen.getByRole('button', { name: /wind east|angin timur/i })).toBeDefined();
   });
+
+  it('applies tile-matching-highlight when isMatching is true', () => {
+    const tile = createTile('tong', 5, 0);
+    render(<TileView tile={tile} isMatching={true} />);
+    const btn = screen.getByRole('button', { name: /dots 5|tong 5/i });
+    expect(btn.classList.contains('tile-matching-highlight')).toBe(true);
+  });
+
+  it('applies tile-suit-highlight when isSameSuit is true', () => {
+    const tile = createTile('tong', 5, 0);
+    render(<TileView tile={tile} isSameSuit={true} />);
+    const btn = screen.getByRole('button', { name: /dots 5|tong 5/i });
+    expect(btn.classList.contains('tile-suit-highlight')).toBe(true);
+  });
 });
