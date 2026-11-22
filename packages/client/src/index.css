@@ -177,6 +177,17 @@ body {
   flex-shrink: 0;
 }
 
+/* Compact Meld Badges & Visibility (Desktop defaults) */
+.mobile-compact-melds {
+  display: none;
+}
+.desktop-melds {
+  display: flex;
+}
+.compact-meld-badge {
+  display: none;
+}
+
 /* =========================================================================
    MOBILE PORTRAIT RESPONSIVE RULES (<= 640px)
    ========================================================================= */
@@ -343,6 +354,109 @@ body {
 
   .hand-rack-tile .tile-graphic {
     font-size: clamp(14px, 4vw, 19px) !important;
+  }
+
+  /* Compact Meld Badges & Visibility on Mobile */
+  .desktop-melds {
+    display: none !important;
+  }
+  .mobile-compact-melds {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 4px !important;
+    align-items: center !important;
+  }
+  .opponent-top .mobile-compact-melds {
+    flex-direction: row !important;
+    flex-wrap: wrap !important;
+    justify-content: center !important;
+  }
+  .compact-meld-badge {
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 4px !important;
+    padding: 2px 5px !important;
+    background: rgba(15, 23, 42, 0.85) !important;
+    border: 1px solid rgba(255, 255, 255, 0.2) !important;
+    border-radius: 6px !important;
+    cursor: pointer !important;
+    color: #e2e8f0 !important;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4) !important;
+    transition: all 0.15s ease !important;
+    position: relative !important;
+  }
+  .compact-meld-badge:hover,
+  .compact-meld-badge:active {
+    background: rgba(30, 41, 59, 0.95) !important;
+    border-color: #f59e0b !important;
+    transform: scale(1.03) !important;
+  }
+  .compact-meld-badge .micro-tile {
+    width: 16px !important;
+    height: 21px !important;
+    padding: 1px !important;
+    border-radius: 2px !important;
+  }
+  .compact-meld-badge .micro-tile .tile-graphic {
+    font-size: 7px !important;
+  }
+  .compact-meld-label {
+    font-size: 8px !important;
+    font-weight: 800 !important;
+    text-transform: uppercase !important;
+    color: #facc15 !important;
+    letter-spacing: 0.04em !important;
+  }
+  .meld-preview-popover {
+    position: fixed !important;
+    z-index: 80 !important;
+    top: 50% !important;
+    left: 50% !important;
+    transform: translate(-50%, -50%) !important;
+    background: rgba(15, 23, 42, 0.96) !important;
+    backdrop-filter: blur(10px) !important;
+    border: 2px solid #eab308 !important;
+    border-radius: 12px !important;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.8), 0 0 20px rgba(234, 179, 8, 0.3) !important;
+    padding: 10px 14px !important;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    gap: 8px !important;
+    min-width: 130px !important;
+  }
+  .meld-preview-header {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    width: 100% !important;
+    gap: 12px !important;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1) !important;
+    padding-bottom: 4px !important;
+  }
+  .meld-preview-title {
+    font-size: 11px !important;
+    font-weight: 900 !important;
+    color: #facc15 !important;
+    letter-spacing: 0.05em !important;
+  }
+  .meld-preview-close {
+    background: none !important;
+    border: none !important;
+    color: #94a3b8 !important;
+    font-size: 14px !important;
+    cursor: pointer !important;
+    padding: 0 4px !important;
+    line-height: 1 !important;
+  }
+  .meld-preview-close:hover {
+    color: #f87171 !important;
+  }
+  .meld-preview-tiles {
+    display: flex !important;
+    align-items: center !important;
+    gap: 4px !important;
+    padding: 4px 0 !important;
   }
 }
 
