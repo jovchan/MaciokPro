@@ -115,6 +115,7 @@ export const App: React.FC = () => {
 
   const handleDiscard = useCallback(
     (tileId: string) => {
+      if (!isPlayerTurn) return;
       setSelectedTileId(null);
       playTileDiscard();
       if (isSingleplayer) {
@@ -123,7 +124,7 @@ export const App: React.FC = () => {
         socketGame.discardTile(tileId);
       }
     },
-    [isSingleplayer, isMultiplayer, localGame, socketGame]
+    [isPlayerTurn, isSingleplayer, isMultiplayer, localGame, socketGame]
   );
 
   const handleDiscardSelected = useCallback(() => {

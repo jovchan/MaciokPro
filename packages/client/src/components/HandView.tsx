@@ -31,6 +31,7 @@ export const HandView: React.FC<HandViewProps> = ({
   const [draggedTileId, setDraggedTileId] = useState<string | null>(null);
   const prevPropTilesRef = useRef<Tile[]>(tiles);
   const handRackRef = useRef<HTMLDivElement | null>(null);
+  const dragDropHandledRef = useRef(false);
 
   // Sync orderedTiles when tiles prop changes (e.g. tile drawn, discarded, or external reorder)
   useEffect(() => {
@@ -80,19 +81,19 @@ export const HandView: React.FC<HandViewProps> = ({
   const reorderTiles = useCallback(
     (sourceId: string, targetId: string) => {
       if (sourceId === targetId) return;
-      setOrderedTiles((prev) => {
-        const sourceIdx = prev.findIndex((t) => t.id === sourceId);
-        const targetIdx = prev.findIndex((t) => t.id === targetId);
-        if (sourceIdx === -1 || targetIdx === -1) return prev;
 
-        const next = [...prev];
-        const [moved] = next.splice(sourceIdx, 1);
-        next.splice(targetIdx, 0, moved);
-        onReorderTiles?.(next);
-        return next;
-      });
+      const sourceIdx = orderedTiles.findIndex((t) => t.id === sourceId);
+      const targetIdx = orderedTiles.findIndex((t) => t.id === targetId);
+      if (sourceIdx === -1 || targetIdx === -1) return;
+
+      const next = [...orderedTiles];
+      const [moved] = next.splice(sourceIdx, 1);
+      next.splice(targetIdx, 0, moved);
+
+      setOrderedTiles(next);
+      onReorderTiles?.(next);
     },
-    [onReorderTiles]
+    [orderedTiles, onReorderTiles]
   );
 
   // Tile click handler: clicking selected tile toggles or keeps selection, NEVER discards
@@ -104,6 +105,7 @@ export const HandView: React.FC<HandViewProps> = ({
   // HTML5 Drag and drop handlers
   const handleDragStart = (e: React.DragEvent, tile: Tile) => {
     if (disabled) return;
+    dragDropHandledRef.current = false;
     if (e.dataTransfer) {
       e.dataTransfer.effectAllowed = 'move';
       e.dataTransfer.setData('text/plain', tile.id);
@@ -123,6 +125,7 @@ export const HandView: React.FC<HandViewProps> = ({
   const handleDrop = (e: React.DragEvent, targetTile: Tile) => {
     e.preventDefault();
     e.stopPropagation();
+    dragDropHandledRef.current = true;
     const sourceId = e.dataTransfer?.getData('text/plain') || draggedTileId;
     if (sourceId && sourceId !== targetTile.id) {
       reorderTiles(sourceId, targetTile.id);
@@ -133,6 +136,11 @@ export const HandView: React.FC<HandViewProps> = ({
   const handleDragEnd = (e: React.DragEvent, tile: Tile) => {
     setDraggedTileId(null);
     if (disabled) return;
+
+    // Guard against duplicate discard: if a drop target (like table center dropzone or tile) already handled it
+    // In HTML5, when a drop zone handles the drop, dropEffect is 'move' (or not 'none')
+    if (dragDropHandledRef.current) return;
+    if (e.dataTransfer && e.dataTransfer.dropEffect !== 'none') return;
 
     // Check drag-end discard: if dropped outside the hand rack bounding box
     if (isPlayerTurn && onDiscardTile) {
@@ -146,6 +154,7 @@ export const HandView: React.FC<HandViewProps> = ({
             e.clientX < rect.left - 10 ||
             e.clientX > rect.right + 10)
         ) {
+          dragDropHandledRef.current = true;
           onDiscardTile(tile);
         }
       }

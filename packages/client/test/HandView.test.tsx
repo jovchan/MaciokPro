@@ -174,6 +174,58 @@ describe('HandView Component', () => {
     expect(onDiscard).toHaveBeenCalledWith(tiles[0]);
   });
 
+  it('does NOT trigger duplicate discard on dragEnd when drop was already handled', () => {
+    const tiles = [t('tong', 1), t('tong', 2)];
+    const onDiscard = vi.fn();
+
+    render(
+      <div>
+        <div
+          data-testid="table-drop-zone"
+          onDragOver={(e) => e.preventDefault()}
+          onDrop={(e) => {
+            const tileId = e.dataTransfer.getData('text/plain');
+            const tile = tiles.find((t) => t.id === tileId);
+            if (tile) onDiscard(tile);
+          }}
+        />
+        <HandView tiles={tiles} onDiscardTile={onDiscard} isPlayerTurn={true} />
+      </div>
+    );
+
+    const tile1 = screen.getByTestId(`hand-tile-${tiles[0].id}`);
+    const dropZone = screen.getByTestId('table-drop-zone');
+
+    fireEvent.dragStart(tile1, {
+      dataTransfer: {
+        setData: vi.fn(),
+        getData: () => tiles[0].id,
+      },
+    });
+
+    fireEvent.dragOver(dropZone);
+    fireEvent.drop(dropZone, {
+      dataTransfer: {
+        getData: (format: string) => (format === 'text/plain' ? tiles[0].id : ''),
+        dropEffect: 'move',
+      },
+    });
+
+    expect(onDiscard).toHaveBeenCalledTimes(1);
+
+    // Browser fires dragEnd on the tile with dropEffect = 'move' and outside client coordinates
+    fireEvent.dragEnd(tile1, {
+      clientX: 50,
+      clientY: 10,
+      dataTransfer: {
+        dropEffect: 'move',
+      },
+    });
+
+    // onDiscard should still only have been called once, guarding against duplicate discard
+    expect(onDiscard).toHaveBeenCalledTimes(1);
+  });
+
   it('supports touch drag reordering within hand rack', () => {
     const tiles = [t('tong', 1), t('tong', 2)];
     const onReorder = vi.fn();
