@@ -337,6 +337,12 @@ describe('Authoritative GameRoom Lifecycle', () => {
     room.startGame();
 
     const t = (suit: any, val: any, idx = 0) => createTile(suit, val, idx);
+    // Ensure other seats cannot Pong or Hu Tong 5
+    room.players[2]!.hand = [t('wan', 1, 0)];
+    room.hands[2] = room.players[2]!.hand;
+    room.players[3]!.hand = [t('wan', 1, 1)];
+    room.hands[3] = room.players[3]!.hand;
+
     // Seat 1 holds Tong 3 and 4 (can form Chow with Tong 5)
     room.players[1]!.hand = [t('tong', 3, 0), t('tong', 4, 0), t('tong', 9, 0)];
     room.hands[1] = room.players[1]!.hand;
