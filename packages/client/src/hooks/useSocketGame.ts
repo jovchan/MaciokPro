@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { io, Socket } from 'socket.io-client';
 import {
   GameMode,
+  RoomTempo,
   ClaimActionType,
   Tile,
   Meld,
@@ -39,7 +40,8 @@ export interface UseSocketGameReturn {
   openHands: Record<number, Tile[]> | null;
   createRoom: (
     mode?: GameMode,
-    nickname?: string
+    nickname?: string,
+    tempo?: RoomTempo
   ) => Promise<{ ok: boolean; roomId?: string; error?: string }>;
   joinRoom: (
     roomId: string,
@@ -161,7 +163,11 @@ export function useSocketGame(options: SocketGameOptions = {}): UseSocketGameRet
   }, []);
 
   const createRoom = useCallback(
-    (mode: GameMode = '4P', nickname: string = 'Host'): Promise<{ ok: boolean; roomId?: string; error?: string }> => {
+    (
+      mode: GameMode = '4P',
+      nickname: string = 'Host',
+      tempo: RoomTempo = 'casual'
+    ): Promise<{ ok: boolean; roomId?: string; error?: string }> => {
       return new Promise((resolve) => {
         const socket = socketRef.current;
         if (!socket) {
@@ -174,7 +180,7 @@ export function useSocketGame(options: SocketGameOptions = {}): UseSocketGameRet
         setGameState(null);
         setHostLeft(false);
 
-        socket.emit('CREATE_ROOM', { mode, nickname }, (res: { ok: boolean; roomId?: string; error?: string }) => {
+        socket.emit('CREATE_ROOM', { mode, nickname, tempo }, (res: { ok: boolean; roomId?: string; error?: string }) => {
           if (!res?.ok && res?.error) {
             setError(res.error);
           }

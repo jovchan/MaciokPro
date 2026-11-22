@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
   GameMode,
+  RoomTempo,
   ClaimActionType,
   Tile,
   Meld,
@@ -238,8 +239,8 @@ export const App: React.FC = () => {
 
   // Multiplayer Actions
   const handleCreateRoom = useCallback(
-    async (mode: GameMode) => {
-      const res = await socketGame.createRoom(mode, profile.nickname);
+    async (mode: GameMode, tempo: RoomTempo = 'casual') => {
+      const res = await socketGame.createRoom(mode, profile.nickname, tempo);
       if (res.ok) {
         setActiveView('lobby');
       }
@@ -291,6 +292,7 @@ export const App: React.FC = () => {
       players: allPlayers,
       isHost: effectiveHostSeat === mySeat,
       canStart: allPlayers.length >= requiredSeats,
+      tempo: socketGame.gameState.roomTempo,
     };
   }, [socketGame.gameState, profile.nickname]);
 

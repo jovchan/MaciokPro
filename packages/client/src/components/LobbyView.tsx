@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { GameMode } from '@mahcok/shared';
+import { GameMode, RoomTempo } from '@mahcok/shared';
 
 export interface WaitingRoomPlayer {
   seat: number;
@@ -14,13 +14,14 @@ export interface WaitingRoomState {
   players: WaitingRoomPlayer[];
   isHost: boolean;
   canStart: boolean;
+  tempo?: RoomTempo;
 }
 
 export interface LobbyViewProps {
   nickname: string;
   onChangeNickname: () => void;
   onStartSingleplayer: (mode: GameMode) => void;
-  onCreateRoom: (mode: GameMode) => void;
+  onCreateRoom: (mode: GameMode, tempo?: RoomTempo) => void;
   onJoinRoom: (roomId: string) => void;
   waitingRoomState?: WaitingRoomState | null;
   onAddBot?: () => void;
@@ -45,6 +46,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
 }) => {
   const [singleplayerModalOpen, setSingleplayerModalOpen] = useState(false);
   const [createRoomModalOpen, setCreateRoomModalOpen] = useState(false);
+  const [selectedTempo, setSelectedTempo] = useState<RoomTempo>('casual');
   const [roomCodeInput, setRoomCodeInput] = useState('');
   const [copied, setCopied] = useState(false);
 
@@ -183,7 +185,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
         >
           <div style={{ textAlign: 'center' }}>
             <span style={{ fontSize: '12px', color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-              Waiting Room ({waitingRoomState.mode})
+              Waiting Room ({waitingRoomState.mode}{waitingRoomState.tempo ? ` • ${waitingRoomState.tempo === 'fast' ? 'Cepat' : 'Santai'}` : ''})
             </span>
             <div
               style={{
@@ -597,14 +599,107 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
             }}
           >
             <h3 style={{ fontSize: '18px', fontWeight: 800, marginBottom: '14px' }}>
-              Select Room Mode
+              Create Room
             </h3>
+
+            {/* Tempo Selector */}
+            <div style={{ marginBottom: '16px', textAlign: 'left' }}>
+              <label
+                style={{
+                  fontSize: '12px',
+                  fontWeight: 700,
+                  color: '#94a3b8',
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.05em',
+                  display: 'block',
+                  marginBottom: '6px',
+                }}
+              >
+                Tempo Permainan
+              </label>
+              <div
+                role="group"
+                aria-label="Room Tempo"
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: '1fr 1fr',
+                  gap: '8px',
+                  backgroundColor: '#1e293b',
+                  padding: '4px',
+                  borderRadius: '10px',
+                }}
+              >
+                <button
+                  type="button"
+                  aria-pressed={selectedTempo === 'casual'}
+                  onClick={() => setSelectedTempo('casual')}
+                  style={{
+                    padding: '8px 6px',
+                    borderRadius: '8px',
+                    border: 'none',
+                    cursor: 'pointer',
+                    fontSize: '12px',
+                    fontWeight: 700,
+                    backgroundColor: selectedTempo === 'casual' ? '#10b981' : 'transparent',
+                    color: selectedTempo === 'casual' ? '#ffffff' : '#94a3b8',
+                    transition: 'all 0.15s ease',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    gap: '2px',
+                  }}
+                >
+                  <span style={{ fontWeight: 800 }}>Santai (60s / 20s)</span>
+                  <span style={{ fontSize: '10px', opacity: 0.9 }}>Rekomendasi Keluarga</span>
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={selectedTempo === 'fast'}
+                  onClick={() => setSelectedTempo('fast')}
+                  style={{
+                    padding: '8px 6px',
+                    borderRadius: '8px',
+                    border: 'none',
+                    cursor: 'pointer',
+                    fontSize: '12px',
+                    fontWeight: 700,
+                    backgroundColor: selectedTempo === 'fast' ? '#3b82f6' : 'transparent',
+                    color: selectedTempo === 'fast' ? '#ffffff' : '#94a3b8',
+                    transition: 'all 0.15s ease',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    gap: '2px',
+                  }}
+                >
+                  <span style={{ fontWeight: 800 }}>Cepat (30s / 10s)</span>
+                  <span style={{ fontSize: '10px', opacity: 0.9 }}>Cepat</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Mode Selector */}
+            <div style={{ textAlign: 'left', marginBottom: '8px' }}>
+              <label
+                style={{
+                  fontSize: '12px',
+                  fontWeight: 700,
+                  color: '#94a3b8',
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.05em',
+                  display: 'block',
+                  marginBottom: '6px',
+                }}
+              >
+                Pilih Mode
+              </label>
+            </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
               <button
                 type="button"
                 onClick={() => {
                   setCreateRoomModalOpen(false);
-                  onCreateRoom('4P');
+                  onCreateRoom('4P', selectedTempo);
                 }}
                 style={{
                   padding: '12px',
@@ -623,7 +718,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                 type="button"
                 onClick={() => {
                   setCreateRoomModalOpen(false);
-                  onCreateRoom('3P');
+                  onCreateRoom('3P', selectedTempo);
                 }}
                 style={{
                   padding: '12px',

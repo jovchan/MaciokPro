@@ -1,6 +1,6 @@
 import { Server, Socket } from 'socket.io';
 import { GameRoom } from './room.js';
-import { GameMode, ClaimActionType, Tile } from '@mahcok/shared';
+import { GameMode, ClaimActionType, Tile, RoomTempo } from '@mahcok/shared';
 
 export function broadcastRoomState(io: Server, room: GameRoom): void {
   const seatedIds = new Set<string>();
@@ -36,37 +36,38 @@ export function setupSocketHandlers(
   rooms: Map<string, GameRoom> = new Map<string, GameRoom>()
 ): { rooms: Map<string, GameRoom> } {
   io.on('connection', (socket: Socket) => {
-    socket.on(
-      'CREATE_ROOM',
-      (
-        data: { mode?: GameMode; nickname?: string } = {},
-        callback?: (res: { ok: boolean; roomId?: string; error?: string }) => void
-      ) => {
-        const mode = data.mode ?? '4P';
-        const nickname = data.nickname?.trim() || 'Host';
+    const handleCreateRoom = (
+      data: { mode?: GameMode; nickname?: string; tempo?: RoomTempo } = {},
+      callback?: (res: { ok: boolean; roomId?: string; error?: string }) => void
+    ) => {
+      const mode = data.mode ?? '4P';
+      const nickname = data.nickname?.trim() || 'Host';
+      const tempo = data.tempo ?? 'casual';
 
-        let roomId = generateRoomCode();
-        while (rooms.has(roomId)) {
-          roomId = generateRoomCode();
-        }
-
-        const room = new GameRoom(roomId, mode);
-        room.hostId = socket.id;
-        room.onStateChange = () => {
-          broadcastRoomState(io, room);
-        };
-
-        room.addPlayer(socket.id, nickname);
-        rooms.set(roomId, room);
-
-        socket.join(roomId);
-        broadcastRoomState(io, room);
-
-        if (callback) {
-          callback({ ok: true, roomId });
-        }
+      let roomId = generateRoomCode();
+      while (rooms.has(roomId)) {
+        roomId = generateRoomCode();
       }
-    );
+
+      const room = new GameRoom(roomId, mode, tempo);
+      room.hostId = socket.id;
+      room.onStateChange = () => {
+        broadcastRoomState(io, room);
+      };
+
+      room.addPlayer(socket.id, nickname);
+      rooms.set(roomId, room);
+
+      socket.join(roomId);
+      broadcastRoomState(io, room);
+
+      if (callback) {
+        callback({ ok: true, roomId });
+      }
+    };
+
+    socket.on('CREATE_ROOM', handleCreateRoom);
+    socket.on('room:create', handleCreateRoom);
 
     socket.on(
       'JOIN_ROOM',

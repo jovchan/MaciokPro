@@ -32,6 +32,51 @@ describe('LobbyView Component', () => {
     expect(onStartSingleplayer).toHaveBeenCalledWith('4P');
   });
 
+  it('creates room with default tempo (casual)', () => {
+    const onCreateRoom = vi.fn();
+    render(
+      <LobbyView
+        nickname="Jovia"
+        onChangeNickname={() => {}}
+        onStartSingleplayer={() => {}}
+        onCreateRoom={onCreateRoom}
+        onJoinRoom={() => {}}
+      />
+    );
+
+    const createRoomBtn = screen.getByRole('button', { name: /create room|buat room/i });
+    fireEvent.click(createRoomBtn);
+
+    const mode4pBtn = screen.getByRole('button', { name: /4 players|4 pemain|4p/i });
+    fireEvent.click(mode4pBtn);
+
+    expect(onCreateRoom).toHaveBeenCalledWith('4P', 'casual');
+  });
+
+  it('allows selecting Cepat (fast) tempo when creating room', () => {
+    const onCreateRoom = vi.fn();
+    render(
+      <LobbyView
+        nickname="Jovia"
+        onChangeNickname={() => {}}
+        onStartSingleplayer={() => {}}
+        onCreateRoom={onCreateRoom}
+        onJoinRoom={() => {}}
+      />
+    );
+
+    const createRoomBtn = screen.getByRole('button', { name: /create room|buat room/i });
+    fireEvent.click(createRoomBtn);
+
+    const fastTempoBtn = screen.getByRole('button', { name: /cepat/i });
+    fireEvent.click(fastTempoBtn);
+
+    const mode3pBtn = screen.getByRole('button', { name: /3 players|3 pemain|3p/i });
+    fireEvent.click(mode3pBtn);
+
+    expect(onCreateRoom).toHaveBeenCalledWith('3P', 'fast');
+  });
+
   it('allows joining room with entered room code', () => {
     const onJoinRoom = vi.fn();
     render(

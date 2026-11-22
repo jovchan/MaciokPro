@@ -171,6 +171,64 @@ describe('Socket Handler Suite', () => {
     );
   });
 
+  it('handles CREATE_ROOM with tempo ("fast") and initializes room with fast timers', () => {
+    const io = new MockServer();
+    const rooms = new Map<string, GameRoom>();
+    setupSocketHandlers(io as any, rooms);
+
+    const client1 = new MockSocket('client-1');
+    io.connectSocket(client1);
+
+    let createdRoomId = '';
+    client1.emit(
+      'CREATE_ROOM',
+      { mode: '4P', nickname: 'FastHost', tempo: 'fast' },
+      (res: any) => {
+        expect(res.ok).toBe(true);
+        expect(res.roomId).toBeDefined();
+        createdRoomId = res.roomId;
+      }
+    );
+
+    expect(rooms.has(createdRoomId)).toBe(true);
+    const room = rooms.get(createdRoomId)!;
+    expect(room.tempo).toBe('fast');
+    expect(room.turnSecondsLeft).toBe(30);
+    expect(room.claimSecondsLeft).toBe(10);
+
+    const roomStateEvents = client1.emittedEvents.filter((e) => e.event === 'ROOM_STATE');
+    expect(roomStateEvents.length).toBeGreaterThanOrEqual(1);
+    const latestState = roomStateEvents[roomStateEvents.length - 1].args[0];
+    expect(latestState.roomTempo).toBe('fast');
+    expect(latestState.maxTurnSeconds).toBe(30);
+    expect(latestState.maxClaimSeconds).toBe(10);
+  });
+
+  it('handles room:create event with default tempo ("casual")', () => {
+    const io = new MockServer();
+    const rooms = new Map<string, GameRoom>();
+    setupSocketHandlers(io as any, rooms);
+
+    const client1 = new MockSocket('client-1');
+    io.connectSocket(client1);
+
+    let createdRoomId = '';
+    client1.emit(
+      'room:create',
+      { mode: '3P', nickname: 'CasualHost' },
+      (res: any) => {
+        expect(res.ok).toBe(true);
+        createdRoomId = res.roomId;
+      }
+    );
+
+    expect(rooms.has(createdRoomId)).toBe(true);
+    const room = rooms.get(createdRoomId)!;
+    expect(room.tempo).toBe('casual');
+    expect(room.turnSecondsLeft).toBe(60);
+    expect(room.claimSecondsLeft).toBe(20);
+  });
+
   it('handles in-turn DECLARE_KONG event over Socket.io', () => {
     const io = new MockServer();
     const rooms = new Map<string, GameRoom>();

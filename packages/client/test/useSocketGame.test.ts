@@ -158,10 +158,22 @@ describe('useSocketGame Hook', () => {
 
     expect(mockSocket.emit).toHaveBeenCalledWith(
       'CREATE_ROOM',
-      { mode: '4P', nickname: 'Tester' },
+      { mode: '4P', nickname: 'Tester', tempo: 'casual' },
       expect.any(Function)
     );
     expect(resCreate).toEqual({ ok: true, roomId: 'ROOM1' });
+
+    let resCreateFast: any;
+    await act(async () => {
+      resCreateFast = await result.current.createRoom('3P', 'FastHost', 'fast');
+    });
+
+    expect(mockSocket.emit).toHaveBeenCalledWith(
+      'CREATE_ROOM',
+      { mode: '3P', nickname: 'FastHost', tempo: 'fast' },
+      expect.any(Function)
+    );
+    expect(resCreateFast).toEqual({ ok: true, roomId: 'ROOM1' });
 
     let resJoin: any;
     await act(async () => {
@@ -322,6 +334,11 @@ describe('useSocketGame Hook', () => {
       createRes = await result.current.createRoom('4P', 'HostPlayer');
     });
     expect(createRes).toEqual({ ok: true, roomId: 'ROOM999' });
+    expect(mockSocket.emit).toHaveBeenCalledWith(
+      'CREATE_ROOM',
+      { mode: '4P', nickname: 'HostPlayer', tempo: 'casual' },
+      expect.any(Function)
+    );
 
     // New ROOM_STATE for ROOM999 is accepted
     act(() => {
