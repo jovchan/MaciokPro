@@ -265,4 +265,77 @@ describe('App Integration', () => {
       expect(screen.getByTestId('open-hand-2').closest('.opponent-left')).not.toBeNull();
     });
   });
+
+  describe('Mobile Haptic Alerts', () => {
+    let vibrateSpy: ReturnType<typeof vi.fn>;
+
+    beforeEach(() => {
+      vibrateSpy = vi.fn();
+      Object.defineProperty(navigator, 'vibrate', {
+        value: vibrateSpy,
+        writable: true,
+        configurable: true,
+      });
+    });
+
+    it('triggers turn haptic when entering player turn and click haptic on tile selection', () => {
+      localStorage.setItem('mahcok_nickname', 'HapticPlayer');
+      render(<App />);
+
+      fireEvent.click(screen.getByText(/Singleplayer|Main Sendiri/i));
+      const mode4pBtn = screen.getByRole('button', { name: /4 players|4 pemain/i });
+      fireEvent.click(mode4pBtn);
+
+      // Player 0 is dealer in singleplayer, so isPlayerTurn became true -> turn haptic [40, 60, 40]
+      expect(vibrateSpy).toHaveBeenCalledWith([40, 60, 40]);
+
+      // Click on player tile -> click haptic [20]
+      const tileButtons = screen.getAllByRole('button').filter((b) => b.className.includes('mahjong-tile'));
+      expect(tileButtons.length).toBeGreaterThan(0);
+      fireEvent.click(tileButtons[0]);
+
+      expect(vibrateSpy).toHaveBeenCalledWith([20]);
+    });
+
+    it('triggers claim haptic when claim overlay becomes visible', () => {
+      localStorage.setItem('mahcok_nickname', 'ClaimPlayer');
+      render(<App />);
+
+      const t = (suit: any, val: any, idx = 0) => createTile(suit, val, idx);
+
+      const playingStateWithClaims: PublicTableState = {
+        roomId: 'CLAIM123',
+        mode: '4P',
+        status: 'CLAIM_PHASE',
+        dealerSeat: 1,
+        currentTurnSeat: 1,
+        tableWind: 'east',
+        wallCount: 60,
+        lastDiscard: t('tong', 2, 0),
+        lastDiscardSeat: 1,
+        isSpectator: false,
+        mySeat: 0,
+        myHand: [t('tong', 2, 1), t('tong', 2, 2)],
+        claimOptions: {
+          canPong: true,
+          canKong: false,
+          canChow: false,
+          canHu: false,
+          targetTile: t('tong', 2, 0),
+        },
+        claimSecondsLeft: 10,
+        maxClaimSeconds: 15,
+        opponents: [
+          { seat: 1, nickname: 'Opp1', isBot: true, tileCount: 13, melds: [], discards: [t('tong', 2, 0)], winCount: 0, isConnected: true },
+        ],
+      };
+
+      act(() => {
+        socketHandlers['ROOM_STATE'](playingStateWithClaims);
+      });
+
+      // Claim overlay should have triggered claim haptic [80, 50, 80]
+      expect(vibrateSpy).toHaveBeenCalledWith([80, 50, 80]);
+    });
+  });
 });

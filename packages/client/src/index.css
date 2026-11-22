@@ -101,7 +101,26 @@ body {
 }
 
 .mahjong-tile.tile-last-discard {
-  animation: pulse-border 1.5s infinite alternate;
+  animation: discardPulse 1.4s ease-in-out infinite;
+}
+
+.last-discard-pulse,
+.mahjong-tile.last-discard-pulse {
+  animation: discardPulse 1.4s ease-in-out infinite;
+  position: relative;
+  z-index: 2;
+}
+
+@keyframes discardPulse {
+  0% {
+    box-shadow: 0 0 0 1px #f59e0b, 0 0 6px rgba(245, 158, 11, 0.5);
+  }
+  50% {
+    box-shadow: 0 0 0 3px #fbbf24, 0 0 16px rgba(251, 191, 36, 0.85);
+  }
+  100% {
+    box-shadow: 0 0 0 1px #f59e0b, 0 0 6px rgba(245, 158, 11, 0.5);
+  }
 }
 
 /* Hand Rack Layout & Responsive 2-Row Stacking */

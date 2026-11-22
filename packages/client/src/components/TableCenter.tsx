@@ -223,13 +223,16 @@ export const TableCenter: React.FC<TableCenterProps> = ({
           </div>
         ) : (
           flattenedDiscards.map((tile, idx) => {
-            const isLatest = lastDiscard?.id === tile.id;
+            const isLatest =
+              (lastDiscard ? lastDiscard.id === tile.id : false) ||
+              idx === flattenedDiscards.length - 1;
             return (
               <TileView
                 key={`${tile.id}-${idx}`}
                 tile={tile}
                 size="sm"
                 isLastDiscard={isLatest}
+                className={isLatest ? 'last-discard-pulse' : undefined}
               />
             );
           })

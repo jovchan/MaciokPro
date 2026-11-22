@@ -26,7 +26,7 @@ describe('TableCenter Component', () => {
     expect(screen.getByText(/12/)).toBeDefined();
   });
 
-  it('renders discard pool and highlights the last discard tile', () => {
+  it('renders discard pool and highlights the last discard tile with pulse class', () => {
     const discard1 = t('tong', 1, 0);
     const lastDiscard = t('wan', 9, 0);
 
@@ -42,10 +42,35 @@ describe('TableCenter Component', () => {
       />
     );
 
-    expect(screen.getByRole('button', { name: /dots 1|tong 1/i })).toBeDefined();
+    const firstDiscardBtn = screen.getByRole('button', { name: /dots 1|tong 1/i });
+    expect(firstDiscardBtn).toBeDefined();
+    expect(firstDiscardBtn.className).not.toContain('last-discard-pulse');
+
     const lastDiscardBtn = screen.getByRole('button', { name: /characters 9|wan 9/i });
     expect(lastDiscardBtn).toBeDefined();
     expect(lastDiscardBtn.className).toContain('tile-last-discard');
+    expect(lastDiscardBtn.className).toContain('last-discard-pulse');
+  });
+
+  it('adds last-discard-pulse to the last item in discard pool even if lastDiscard prop is omitted', () => {
+    const discard1 = t('tong', 1, 0);
+    const discard2 = t('wan', 5, 0);
+
+    render(
+      <TableCenter
+        tableWind="east"
+        wallCount={40}
+        currentTurnSeat={1}
+        mySeat={0}
+        discards={[discard1, discard2]}
+      />
+    );
+
+    const firstBtn = screen.getByRole('button', { name: /dots 1|tong 1/i });
+    expect(firstBtn.className).not.toContain('last-discard-pulse');
+
+    const lastBtn = screen.getByRole('button', { name: /characters 5|wan 5/i });
+    expect(lastBtn.className).toContain('last-discard-pulse');
   });
 
   it('renders default maxTurnSeconds 60 when turnSecondsLeft is 60 or fallback', () => {

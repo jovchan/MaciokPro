@@ -26,6 +26,7 @@ import {
   isMuted,
   toggleMute,
 } from './utils/audio.js';
+import { triggerHaptic } from './utils/haptics.js';
 
 export type AppView = 'lobby' | 'singleplayer' | 'multiplayer';
 
@@ -73,18 +74,34 @@ export const App: React.FC = () => {
   const promotedKongs = isSingleplayer ? localGame.promotedKongs : socketGame.promotedKongs;
   const isSpectator = Boolean(currentGameState?.isSpectator);
 
-  // Track claim chimes
-  const prevHadClaims = useRef(false);
+  // Trigger turn haptic alert on transition to player turn
+  const prevIsPlayerTurn = useRef(false);
   useEffect(() => {
-    const opts = currentGameState?.claimOptions;
-    const hasClaims = Boolean(
-      opts && (opts.canPong || opts.canKong || opts.canChow || opts.canHu)
-    );
-    if (hasClaims && !prevHadClaims.current) {
-      playClaimChime();
+    if (isPlayerTurn && !prevIsPlayerTurn.current) {
+      triggerHaptic('turn');
     }
-    prevHadClaims.current = hasClaims;
-  }, [currentGameState?.claimOptions]);
+    prevIsPlayerTurn.current = isPlayerTurn;
+  }, [isPlayerTurn]);
+
+  // Compute whether claim overlay is visible
+  const showClaimOverlay = Boolean(
+    !isSpectator &&
+      currentGameState?.claimOptions &&
+      (currentGameState.claimOptions.canPong ||
+        currentGameState.claimOptions.canKong ||
+        currentGameState.claimOptions.canChow ||
+        currentGameState.claimOptions.canHu)
+  );
+
+  // Track claim chimes and mobile haptic alerts
+  const prevShowClaimOverlay = useRef(false);
+  useEffect(() => {
+    if (showClaimOverlay && !prevShowClaimOverlay.current) {
+      playClaimChime();
+      triggerHaptic('claim');
+    }
+    prevShowClaimOverlay.current = showClaimOverlay;
+  }, [showClaimOverlay]);
 
   // Track round over victory chimes
   const prevRoundOver = useRef(false);
@@ -108,6 +125,7 @@ export const App: React.FC = () => {
   const handleSelectTile = useCallback((tile: Tile) => {
     setSelectedTileId((prev) => (prev === tile.id ? null : tile.id));
     playTileClick();
+    triggerHaptic('click');
   }, []);
 
   const handleReorderTiles = useCallback((newTiles: Tile[]) => {
@@ -938,11 +956,11 @@ export const App: React.FC = () => {
             )}
 
             {/* Floating Claim Overlay */}
-            {!isSpectator && currentGameState.claimOptions && (
+            {showClaimOverlay && (
               <ClaimOverlay
-                options={currentGameState.claimOptions}
-                secondsLeft={currentGameState.claimSecondsLeft}
-                maxSeconds={currentGameState.maxClaimSeconds}
+                options={currentGameState!.claimOptions!}
+                secondsLeft={currentGameState!.claimSecondsLeft}
+                maxSeconds={currentGameState!.maxClaimSeconds}
                 onAction={handleClaimAction}
               />
             )}
