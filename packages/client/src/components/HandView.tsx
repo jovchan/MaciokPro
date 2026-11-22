@@ -61,7 +61,9 @@ export const HandView: React.FC<HandViewProps> = ({
 
   // Sync orderedTiles when tiles prop changes (e.g. tile drawn, discarded, or external reorder)
   useEffect(() => {
-    if (tiles === prevPropTilesRef.current) return;
+    const prevPropTiles = prevPropTilesRef.current;
+    if (tiles === prevPropTiles) return;
+    prevPropTilesRef.current = tiles;
 
     setOrderedTiles((prev) => {
       const prevIds = prev.map((t) => t.id);
@@ -69,14 +71,12 @@ export const HandView: React.FC<HandViewProps> = ({
 
       // If lengths and IDs are completely identical to prev, check if parent deliberately passed a new order
       if (prevIds.length === newIds.length && prevIds.every((id) => newIds.includes(id))) {
-        const prevPropIds = prevPropTilesRef.current.map((t) => t.id);
+        const prevPropIds = prevPropTiles.map((t) => t.id);
         const parentChangedOrder = newIds.some((id, idx) => prevPropIds[idx] !== id);
         if (parentChangedOrder) {
-          prevPropTilesRef.current = tiles;
           return tiles;
         }
         const tileMap = new Map(tiles.map((t) => [t.id, t]));
-        prevPropTilesRef.current = tiles;
         return prev.map((t) => tileMap.get(t.id) || t);
       }
 
@@ -99,7 +99,6 @@ export const HandView: React.FC<HandViewProps> = ({
         }
       }
 
-      prevPropTilesRef.current = tiles;
       return next;
     });
   }, [tiles]);

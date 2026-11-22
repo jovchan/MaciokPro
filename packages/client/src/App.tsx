@@ -848,14 +848,14 @@ export const App: React.FC = () => {
                 onDiscardTile={(t) => handleDiscard(t.id)}
                 onReorderTiles={handleReorderTiles}
                 onArrangeHand={() => {
-                  // HandView sorts tiles and triggers onReorderTiles for persistence
+                  playTileClick();
                 }}
                 isPlayerTurn={isPlayerTurn}
                 drawnTileId={
                   isPlayerTurn &&
-                  displayHand &&
-                  displayHand.length % 3 === 2
-                    ? displayHand[displayHand.length - 1]?.id
+                  currentGameState.myHand &&
+                  currentGameState.myHand.length % 3 === 2
+                    ? currentGameState.myHand[currentGameState.myHand.length - 1]?.id
                     : null
                 }
               />

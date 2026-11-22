@@ -959,5 +959,6 @@ export class GameRoom {
       clearTimeout(this.botTimer);
       this.botTimer = null;
     }
+    this.onStateChange = undefined;
   }
 }

@@ -57,6 +57,24 @@ describe('ClaimOverlay Component', () => {
     expect(screen.queryByRole('button', { name: /CHOW/i })).toBeNull();
   });
 
+  it('renders HU, PONG, and PASS buttons when multiple actions are eligible without non-eligible buttons', () => {
+    const onAction = vi.fn();
+    render(
+      <ClaimOverlay
+        options={{ canHu: true, canPong: true, canChow: false, canKong: false }}
+        secondsLeft={6}
+        onAction={onAction}
+      />
+    );
+    const buttons = screen.getAllByRole('button');
+    expect(buttons).toHaveLength(3);
+    expect(screen.getByRole('button', { name: /HU/i })).toBeDefined();
+    expect(screen.getByRole('button', { name: /PONG/i })).toBeDefined();
+    expect(screen.getByRole('button', { name: /PASS/i })).toBeDefined();
+    expect(screen.queryByRole('button', { name: /KONG/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /CHOW/i })).toBeNull();
+  });
+
   it('allows user to pick specific Chow combination when multiple validChows exist', () => {
     const onAction = vi.fn();
     const chow1 = [createTile('tong', 2, 0), createTile('tong', 3, 0)];
