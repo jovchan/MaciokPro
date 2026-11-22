@@ -134,6 +134,45 @@ body {
   margin-bottom: 2px;
 }
 
+.hand-tiles-area {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.hand-arrange-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: clamp(28px, 4vw, 34px);
+  height: clamp(28px, 4vw, 34px);
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  color: #ffffff;
+  cursor: pointer;
+  padding: 0;
+  flex-shrink: 0;
+  transition: all 0.15s ease-out;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+}
+
+.hand-arrange-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.25);
+  border-color: rgba(255, 255, 255, 0.5);
+  transform: scale(1.06);
+}
+
+.hand-arrange-btn:active:not(:disabled) {
+  transform: scale(0.95);
+  background: rgba(255, 255, 255, 0.3);
+}
+
+.hand-arrange-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
 .hand-concealed-rows {
   display: flex;
   align-items: flex-end;
@@ -327,6 +366,19 @@ body {
     padding-bottom: 4px !important;
     width: auto !important;
     justify-content: center !important;
+  }
+
+  .hand-tiles-area {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 6px !important;
+    width: 100% !important;
+  }
+
+  .hand-arrange-btn {
+    width: clamp(26px, 6.5vw, 32px) !important;
+    height: clamp(26px, 6.5vw, 32px) !important;
   }
 
   .hand-concealed-rows {

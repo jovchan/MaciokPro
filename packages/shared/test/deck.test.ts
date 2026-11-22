@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { generateDeck, dealInitialHands, rollDice, shuffleDeck } from '../src/deck';
-import { isValidTileId } from '../src/types';
+import { generateDeck, dealInitialHands, rollDice, shuffleDeck, sortTiles } from '../src/deck';
+import { isValidTileId, createTile } from '../src/types';
 
 describe('Deck Generation and Deal', () => {
   it('generates 136 tiles for 4-Player mode', () => {
@@ -151,5 +151,95 @@ describe('Deck Generation and Deal', () => {
     expect(() => dealInitialHands(deck3P, 3, 0)).toThrow(
       'Insufficient tiles to deal initial hands: expected at least 40, got 39'
     );
+  });
+
+  describe('sortTiles', () => {
+    const t = (suit: any, val: any, idx = 0) => createTile(suit, val, idx);
+
+    it('sorts mixed tiles into standard Mahjong suit priority (tong -> tiao -> wan -> wind -> dragon) and ascending value', () => {
+      const mixed = [
+        t('dragon', 'white'),
+        t('wan', 9),
+        t('tiao', 5),
+        t('wind', 'north'),
+        t('tong', 8),
+        t('dragon', 'red'),
+        t('wan', 1),
+        t('tong', 2),
+        t('wind', 'east'),
+        t('tiao', 1),
+      ];
+
+      const sorted = sortTiles(mixed);
+      const expectedIds = [
+        'tong-2-0',
+        'tong-8-0',
+        'tiao-1-0',
+        'tiao-5-0',
+        'wan-1-0',
+        'wan-9-0',
+        'wind-east-0',
+        'wind-north-0',
+        'dragon-red-0',
+        'dragon-white-0',
+      ];
+
+      expect(sorted.map(tile => tile.id)).toEqual(expectedIds);
+    });
+
+    it('sorts winds in order: east -> south -> west -> north', () => {
+      const winds = [
+        t('wind', 'north'),
+        t('wind', 'west'),
+        t('wind', 'south'),
+        t('wind', 'east'),
+      ];
+
+      const sorted = sortTiles(winds);
+      expect(sorted.map(tile => tile.value)).toEqual(['east', 'south', 'west', 'north']);
+    });
+
+    it('sorts dragons in order: red -> green -> white', () => {
+      const dragons = [
+        t('dragon', 'white'),
+        t('dragon', 'red'),
+        t('dragon', 'green'),
+      ];
+
+      const sorted = sortTiles(dragons);
+      expect(sorted.map(tile => tile.value)).toEqual(['red', 'green', 'white']);
+    });
+
+    it('preserves tile objects and sorts identical tiles by copy index', () => {
+      const identical = [
+        t('tong', 5, 3),
+        t('tong', 5, 0),
+        t('tong', 5, 2),
+        t('tong', 5, 1),
+      ];
+
+      const sorted = sortTiles(identical);
+      expect(sorted.map(tile => tile.id)).toEqual([
+        'tong-5-0',
+        'tong-5-1',
+        'tong-5-2',
+        'tong-5-3',
+      ]);
+    });
+
+    it('returns a new array and does not mutate the input array', () => {
+      const original = [t('tiao', 9), t('tong', 1)];
+      const originalCopy = [...original];
+      const sorted = sortTiles(original);
+
+      expect(sorted).not.toBe(original);
+      expect(original).toEqual(originalCopy);
+      expect(sorted[0].suit).toBe('tong');
+      expect(sorted[1].suit).toBe('tiao');
+    });
+
+    it('handles empty hand cleanly', () => {
+      expect(sortTiles([])).toEqual([]);
+    });
   });
 });

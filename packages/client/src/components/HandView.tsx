@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { Tile, Meld } from '@mahcok/shared';
+import { Tile, Meld, sortTiles } from '@mahcok/shared';
 import { TileView } from './TileView.js';
 
 export interface HandViewProps {
@@ -9,11 +9,36 @@ export interface HandViewProps {
   onSelectTile?: (tile: Tile) => void;
   onDiscardTile?: (tile: Tile) => void;
   onReorderTiles?: (newTiles: Tile[]) => void;
+  onArrangeHand?: () => void;
   isPlayerTurn?: boolean;
   disabled?: boolean;
   drawnTileId?: string | null;
   className?: string;
 }
+
+/**
+ * Circular Swap SVG Icon: Two curved arrows forming a circle with squares at their tails
+ */
+const ArrangeIcon: React.FC<{ size?: number; className?: string }> = ({ size = 18, className = '' }) => (
+  <svg
+    width={size}
+    height={size}
+    viewBox="0 0 800 800"
+    fill="currentColor"
+    className={className}
+    aria-hidden="true"
+    style={{ display: 'block' }}
+  >
+    <path
+      fillRule="evenodd"
+      d="M 726 463 L 719 456 L 712 452 L 703 450 L 529 450 L 513 456 L 505 465 L 500 478 L 500 656 L 503 665 L 513 676 L 498 683 L 473 691 L 430 699 L 384 700 L 363 698 L 334 693 L 291 680 L 264 668 L 229 647 L 201 625 L 176 600 L 254 599 L 270 592 L 278 583 L 281 577 L 283 564 L 281 555 L 276 546 L 269 539 L 261 535 L 252 533 L 98 533 L 88 535 L 79 540 L 74 545 L 69 553 L 67 560 L 68 726 L 74 737 L 79 742 L 93 749 L 106 749 L 122 741 L 127 735 L 132 723 L 133 651 L 160 677 L 188 699 L 214 716 L 247 733 L 276 745 L 318 757 L 351 763 L 388 766 L 429 765 L 447 763 L 480 757 L 527 743 L 553 732 L 587 714 L 614 696 L 631 682 L 706 682 L 712 680 L 723 673 L 727 668 L 732 656 L 732 476 Z M 567 516 L 667 517 L 666 617 L 566 616 Z"
+    />
+    <path
+      fillRule="evenodd"
+      d="M 731 73 L 725 62 L 720 57 L 706 50 L 689 51 L 677 58 L 672 64 L 667 76 L 666 148 L 639 122 L 623 109 L 581 81 L 556 68 L 525 55 L 476 41 L 428 34 L 389 33 L 360 35 L 338 38 L 299 47 L 254 63 L 218 81 L 188 100 L 160 122 L 131 150 L 96 150 L 87 152 L 80 156 L 71 166 L 67 176 L 68 360 L 76 373 L 81 377 L 93 382 L 273 382 L 286 376 L 296 364 L 299 354 L 299 178 L 297 171 L 291 161 L 286 156 L 278 152 L 270 150 L 235 149 L 259 134 L 291 119 L 322 109 L 355 102 L 385 99 L 415 99 L 450 103 L 484 111 L 520 124 L 546 137 L 570 152 L 598 174 L 623 199 L 545 200 L 529 207 L 521 216 L 516 230 L 518 244 L 523 253 L 530 260 L 538 264 L 547 266 L 702 266 L 711 264 L 720 259 L 725 254 L 732 240 Z M 133 216 L 233 217 L 232 317 L 132 316 Z"
+    />
+  </svg>
+);
 
 export const HandView: React.FC<HandViewProps> = ({
   tiles = [],
@@ -22,6 +47,7 @@ export const HandView: React.FC<HandViewProps> = ({
   onSelectTile,
   onDiscardTile,
   onReorderTiles,
+  onArrangeHand,
   isPlayerTurn = false,
   disabled = false,
   drawnTileId = null,
@@ -242,6 +268,15 @@ export const HandView: React.FC<HandViewProps> = ({
     baseTiles = baseTiles.slice(0, baseTiles.length - 1);
   }
 
+  const handleArrange = () => {
+    if (disabled) return;
+    const sortedBase = sortTiles(baseTiles);
+    const nextOrder = drawnTile ? [...sortedBase, drawnTile] : sortedBase;
+    setOrderedTiles(nextOrder);
+    onReorderTiles?.(nextOrder);
+    onArrangeHand?.();
+  };
+
   // Split concealed tiles into 2 balanced rows for responsive mobile stacking
   const totalConcealed = baseTiles.length + (drawnTile ? 1 : 0);
   const row1Count = Math.ceil(totalConcealed / 2);
@@ -318,23 +353,39 @@ export const HandView: React.FC<HandViewProps> = ({
           </div>
         )}
 
-        {/* Concealed Tiles (2 Stacked Rows on Mobile, 1 Row on Desktop) */}
-        <div className="hand-concealed-rows">
-          {/* Row 1 (Top Row on mobile) */}
-          <div className="hand-tiles-row hand-tiles-row-1">
-            {row1Tiles.map(renderTileItem)}
-          </div>
+        {/* Concealed Tiles Section with Arrange Button to its Left */}
+        <div className="hand-tiles-area">
+          {/* Auto-Sort Arrange Button */}
+          <button
+            type="button"
+            data-testid="arrange-hand-btn"
+            aria-label="Arrange Hand"
+            title="Arrange Hand"
+            onClick={handleArrange}
+            disabled={disabled}
+            className="hand-arrange-btn"
+          >
+            <ArrangeIcon size={18} />
+          </button>
 
-          {/* Row 2 (Bottom Row on mobile) */}
-          <div className="hand-tiles-row hand-tiles-row-2">
-            {row2Tiles.map(renderTileItem)}
+          {/* Concealed Tiles (2 Stacked Rows on Mobile, 1 Row on Desktop) */}
+          <div className="hand-concealed-rows">
+            {/* Row 1 (Top Row on mobile) */}
+            <div className="hand-tiles-row hand-tiles-row-1">
+              {row1Tiles.map(renderTileItem)}
+            </div>
 
-            {/* Newly Drawn Tile (Separated) */}
-            {drawnTile && (
-              <div data-testid="drawn-tile-slot" className="hand-drawn-tile-slot">
-                {renderTileItem(drawnTile)}
-              </div>
-            )}
+            {/* Row 2 (Bottom Row on mobile) */}
+            <div className="hand-tiles-row hand-tiles-row-2">
+              {row2Tiles.map(renderTileItem)}
+
+              {/* Newly Drawn Tile (Separated) */}
+              {drawnTile && (
+                <div data-testid="drawn-tile-slot" className="hand-drawn-tile-slot">
+                  {renderTileItem(drawnTile)}
+                </div>
+              )}
+            </div>
           </div>
         </div>
       </div>

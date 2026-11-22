@@ -783,6 +783,9 @@ export const App: React.FC = () => {
                 onSelectTile={handleSelectTile}
                 onDiscardTile={(t) => handleDiscard(t.id)}
                 onReorderTiles={handleReorderTiles}
+                onArrangeHand={() => {
+                  // HandView sorts tiles and triggers onReorderTiles for persistence
+                }}
                 isPlayerTurn={isPlayerTurn}
                 drawnTileId={
                   isPlayerTurn &&

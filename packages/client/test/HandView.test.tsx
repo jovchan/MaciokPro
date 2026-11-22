@@ -305,4 +305,124 @@ describe('HandView Component', () => {
 
     expect(onDiscard).not.toHaveBeenCalled();
   });
+
+  describe('Arrange Hand Auto-Sort Button', () => {
+    it('renders arrange button with aria-label "Arrange Hand"', () => {
+      const tiles = [t('tong', 1), t('tong', 2)];
+      render(<HandView tiles={tiles} />);
+
+      const arrangeBtn = screen.getByRole('button', { name: /arrange hand/i });
+      expect(arrangeBtn).toBeDefined();
+      expect(arrangeBtn.getAttribute('aria-label')).toBe('Arrange Hand');
+      expect(arrangeBtn.querySelector('svg')).toBeDefined();
+    });
+
+    it('clicking arrange button sorts hand tiles into standard order and calls callbacks', () => {
+      const tiles = [
+        t('wan', 5),
+        t('tong', 9),
+        t('tiao', 2),
+        t('wind', 'east'),
+        t('dragon', 'red'),
+        t('tong', 1),
+      ];
+      const onReorder = vi.fn();
+      const onArrange = vi.fn();
+
+      render(
+        <HandView
+          tiles={tiles}
+          onReorderTiles={onReorder}
+          onArrangeHand={onArrange}
+        />
+      );
+
+      const arrangeBtn = screen.getByRole('button', { name: /arrange hand/i });
+      fireEvent.click(arrangeBtn);
+
+      expect(onArrange).toHaveBeenCalledTimes(1);
+      expect(onReorder).toHaveBeenCalledTimes(1);
+
+      const reorderedTiles = onReorder.mock.calls[0][0];
+      const reorderedIds = reorderedTiles.map((tile: any) => tile.id);
+      expect(reorderedIds).toEqual([
+        'tong-1-0',
+        'tong-9-0',
+        'tiao-2-0',
+        'wan-5-0',
+        'wind-east-0',
+        'dragon-red-0',
+      ]);
+
+      // DOM elements reflect sorted order
+      const renderedTileWrappers = document.querySelectorAll('.hand-tile-wrapper');
+      const renderedIds = Array.from(renderedTileWrappers).map((el) => el.getAttribute('data-tile-id'));
+      expect(renderedIds).toEqual([
+        'tong-1-0',
+        'tong-9-0',
+        'tiao-2-0',
+        'wan-5-0',
+        'wind-east-0',
+        'dragon-red-0',
+      ]);
+    });
+
+    it('preserves drawn tile separated in drawn slot when arranging 14 tiles', () => {
+      const drawn = t('tong', 3, 0);
+      const tiles = [
+        t('wan', 9),
+        t('tong', 8),
+        t('tiao', 1),
+        drawn,
+      ];
+      const onReorder = vi.fn();
+
+      render(
+        <HandView
+          tiles={tiles}
+          drawnTileId={drawn.id}
+          isPlayerTurn={true}
+          onReorderTiles={onReorder}
+        />
+      );
+
+      const arrangeBtn = screen.getByRole('button', { name: /arrange hand/i });
+      fireEvent.click(arrangeBtn);
+
+      // baseTiles [wan 9, tong 8, tiao 1] sorted to [tong 8, tiao 1, wan 9], plus drawn [tong 3]
+      expect(onReorder).toHaveBeenCalledWith([
+        tiles[1], // tong 8
+        tiles[2], // tiao 1
+        tiles[0], // wan 9
+        drawn,    // tong 3
+      ]);
+
+      // Drawn tile remains in slot
+      const drawnSlot = screen.getByTestId('drawn-tile-slot');
+      expect(drawnSlot).toBeDefined();
+      expect(drawnSlot.querySelector(`[data-tile-id="${drawn.id}"]`)).not.toBeNull();
+    });
+
+    it('arrange button is disabled when disabled prop is true', () => {
+      const tiles = [t('tong', 2), t('tong', 1)];
+      const onReorder = vi.fn();
+      const onArrange = vi.fn();
+
+      render(
+        <HandView
+          tiles={tiles}
+          disabled={true}
+          onReorderTiles={onReorder}
+          onArrangeHand={onArrange}
+        />
+      );
+
+      const arrangeBtn = screen.getByRole('button', { name: /arrange hand/i }) as HTMLButtonElement;
+      expect(arrangeBtn.disabled).toBe(true);
+
+      fireEvent.click(arrangeBtn);
+      expect(onArrange).not.toHaveBeenCalled();
+      expect(onReorder).not.toHaveBeenCalled();
+    });
+  });
 });

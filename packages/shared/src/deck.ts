@@ -4,7 +4,64 @@ import {
   createTile,
   WINDS,
   DRAGONS,
+  Suit,
+  Wind,
+  Dragon,
 } from './types.js';
+
+const SUIT_ORDER: Record<Suit, number> = {
+  tong: 0,
+  tiao: 1,
+  wan: 2,
+  wind: 3,
+  dragon: 4,
+};
+
+const WIND_ORDER: Record<Wind, number> = {
+  east: 0,
+  south: 1,
+  west: 2,
+  north: 3,
+};
+
+const DRAGON_ORDER: Record<Dragon, number> = {
+  red: 0,
+  green: 1,
+  white: 2,
+};
+
+/**
+ * Sorts an array of Mahjong tiles into standard order:
+ * 1. Suit order: tong -> tiao -> wan -> wind -> dragon
+ * 2. Value order:
+ *    - Numbered suits: 1 through 9
+ *    - Winds: east -> south -> west -> north
+ *    - Dragons: red -> green -> white
+ * 3. Secondary order: tile index (0..3) for identical tiles
+ * Preserves all tile objects and returns a new sorted array.
+ */
+export function sortTiles(tiles: Tile[]): Tile[] {
+  return [...tiles].sort((a, b) => {
+    if (a.suit !== b.suit) {
+      return (SUIT_ORDER[a.suit] ?? 99) - (SUIT_ORDER[b.suit] ?? 99);
+    }
+
+    if (a.suit === 'wind') {
+      const diff = (WIND_ORDER[a.value as Wind] ?? 99) - (WIND_ORDER[b.value as Wind] ?? 99);
+      if (diff !== 0) return diff;
+    } else if (a.suit === 'dragon') {
+      const diff = (DRAGON_ORDER[a.value as Dragon] ?? 99) - (DRAGON_ORDER[b.value as Dragon] ?? 99);
+      if (diff !== 0) return diff;
+    } else {
+      const valA = typeof a.value === 'number' ? a.value : parseInt(String(a.value), 10);
+      const valB = typeof b.value === 'number' ? b.value : parseInt(String(b.value), 10);
+      const diff = valA - valB;
+      if (diff !== 0) return diff;
+    }
+
+    return (a.index ?? 0) - (b.index ?? 0);
+  });
+}
 
 /**
  * Creates a deterministic pseudo-random number generator if seed is provided,
