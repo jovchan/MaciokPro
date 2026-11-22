@@ -56,4 +56,23 @@ describe('VictoryModal Component', () => {
     fireEvent.click(nextBtn);
     expect(onNextRound).toHaveBeenCalledTimes(1);
   });
+
+  it('renders Exit button and triggers onExit when clicked', () => {
+    const onExit = vi.fn();
+    const roundResult: RoundResult = { isDraw: true };
+
+    render(
+      <VictoryModal
+        isOpen={true}
+        roundResult={roundResult}
+        onNextRound={() => {}}
+        onExit={onExit}
+      />
+    );
+
+    const exitBtn = screen.getByRole('button', { name: /exit|keluar/i });
+    expect(exitBtn).toBeDefined();
+    fireEvent.click(exitBtn);
+    expect(onExit).toHaveBeenCalledTimes(1);
+  });
 });

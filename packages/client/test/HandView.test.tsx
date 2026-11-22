@@ -57,7 +57,7 @@ describe('HandView Component', () => {
     expect(onDiscard).toHaveBeenCalledWith(tiles[0]);
   });
 
-  it('renders Discard button when a tile is selected on player turn', () => {
+  it('does not render duplicate discard button in the rack', () => {
     const tiles = [t('tong', 1), t('tong', 2)];
     const onDiscard = vi.fn();
 
@@ -70,11 +70,9 @@ describe('HandView Component', () => {
       />
     );
 
-    const discardBtn = screen.getByRole('button', { name: /discard|buang/i });
-    expect(discardBtn).toBeDefined();
-
-    fireEvent.click(discardBtn);
-    expect(onDiscard).toHaveBeenCalledWith(tiles[0]);
+    // HandView should not render an internal discard button (action bar owns it)
+    const discardBtn = screen.queryByRole('button', { name: /^Discard/i });
+    expect(discardBtn).toBeNull();
   });
 
   it('separates newly drawn tile with a visual gap', () => {

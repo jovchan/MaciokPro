@@ -71,36 +71,6 @@ export const HandView: React.FC<HandViewProps> = ({
         padding: '4px 8px',
       }}
     >
-      {/* Action Prompt / Discard Button if a tile is selected */}
-      {isPlayerTurn && selectedTile && onDiscardTile && (
-        <div style={{ marginBottom: 2 }} className="animate-fade-in">
-          <button
-            type="button"
-            aria-label={`Discard ${selectedTile.suit} ${selectedTile.value}`}
-            onClick={() => onDiscardTile(selectedTile)}
-            style={{
-              padding: '4px 14px',
-              borderRadius: '20px',
-              backgroundColor: '#dc2626',
-              color: '#ffffff',
-              fontSize: '12px',
-              fontWeight: 800,
-              border: '2px solid #fca5a5',
-              boxShadow: '0 4px 10px rgba(220, 38, 38, 0.4)',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '6px',
-            }}
-          >
-            <span>🗑️ Discard</span>
-            <span style={{ opacity: 0.9 }}>
-              ({selectedTile.suit} {String(selectedTile.value)})
-            </span>
-          </button>
-        </div>
-      )}
-
       {/* Rack Row containing Exposed Melds and Concealed Tiles */}
       <div
         style={{

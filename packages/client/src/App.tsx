@@ -724,6 +724,7 @@ export const App: React.FC = () => {
               )}
               roundResult={currentGameState.roundResult || null}
               onNextRound={handleNextRound}
+              onExit={handleLeaveGame}
               playerNames={playerNames}
               winStats={isSingleplayer ? localGame.winStats : {}}
               winningHand={

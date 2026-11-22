@@ -6,6 +6,7 @@ export interface VictoryModalProps {
   isOpen: boolean;
   roundResult: RoundResult | null;
   onNextRound: () => void;
+  onExit?: () => void;
   playerNames?: Record<number, string>;
   winStats?: Record<number, number>;
   winningHand?: Tile[];
@@ -16,6 +17,7 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
   isOpen,
   roundResult,
   onNextRound,
+  onExit,
   playerNames = {},
   winStats = {},
   winningHand = [],
@@ -257,8 +259,46 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
           </div>
         )}
 
-        {/* Action Button */}
-        <div style={{ display: 'flex', justifyContent: 'center', marginTop: '8px' }}>
+        {/* Action Buttons: Next Round or Exit */}
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'center',
+            alignItems: 'center',
+            gap: '14px',
+            marginTop: '8px',
+          }}
+        >
+          {onExit && (
+            <button
+              type="button"
+              onClick={onExit}
+              style={{
+                padding: '12px 28px',
+                borderRadius: '10px',
+                backgroundColor: 'rgba(239, 68, 68, 0.15)',
+                color: '#f87171',
+                fontSize: '15px',
+                fontWeight: 800,
+                border: '1.5px solid #ef4444',
+                boxShadow: '0 4px 14px rgba(239, 68, 68, 0.2)',
+                cursor: 'pointer',
+                letterSpacing: '0.03em',
+                transition: 'all 0.15s ease',
+              }}
+              onMouseEnter={(e) => {
+                e.currentTarget.style.backgroundColor = '#dc2626';
+                e.currentTarget.style.color = '#ffffff';
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.backgroundColor = 'rgba(239, 68, 68, 0.15)';
+                e.currentTarget.style.color = '#f87171';
+              }}
+            >
+              🚪 Exit
+            </button>
+          )}
+
           <button
             type="button"
             onClick={onNextRound}
@@ -267,12 +307,19 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
               borderRadius: '10px',
               backgroundColor: '#16a34a',
               color: '#ffffff',
-              fontSize: '16px',
+              fontSize: '15px',
               fontWeight: 800,
               border: 'none',
               boxShadow: '0 4px 14px rgba(22, 163, 74, 0.4)',
               cursor: 'pointer',
-              letterSpacing: '0.05em',
+              letterSpacing: '0.03em',
+              transition: 'all 0.15s ease',
+            }}
+            onMouseEnter={(e) => {
+              e.currentTarget.style.backgroundColor = '#15803d';
+            }}
+            onMouseLeave={(e) => {
+              e.currentTarget.style.backgroundColor = '#16a34a';
             }}
           >
             Next Round ➡️
