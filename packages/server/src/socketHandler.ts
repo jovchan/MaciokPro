@@ -138,7 +138,8 @@ export function setupSocketHandlers(
         }
 
         const player = room.players.find((p) => p !== null && p.id === socket.id);
-        if (!player || player.seat !== 0) {
+        const isHost = room.hostId ? room.hostId === socket.id : player?.seat === room.hostSeat;
+        if (!player || !isHost) {
           const err = 'Only the host can start the game';
           socket.emit('ERROR', { message: err });
           callback?.({ ok: false, error: err });
@@ -315,7 +316,10 @@ export function setupSocketHandlers(
         let room = data?.roomId ? rooms.get(data.roomId.toUpperCase()) : undefined;
         if (!room) {
           for (const r of rooms.values()) {
-            if (r.players.some((p) => p !== null && p.id === socket.id)) {
+            if (
+              r.players.some((p) => p !== null && p.id === socket.id) ||
+              ((r as any).spectators && (r as any).spectators.has(socket.id))
+            ) {
               room = r;
               break;
             }
@@ -330,84 +334,36 @@ export function setupSocketHandlers(
           return;
         }
 
-        const player = room.players.find((p) => p !== null && p.id === socket.id);
-        const isHost = room.hostId === socket.id || player?.seat === 0;
-
-        // Always execute socket.leave(room.id)
         socket.leave(room.id);
+        const { roomDestroyed } = room.handlePlayerLeave(socket.id);
 
-        if (isHost) {
-          const payload = {
-            message: 'Host has left the table. The game session has ended.',
-          };
-          if (typeof socket.to === 'function') {
-            socket.to(room.id).emit('HOST_LEFT', payload);
-          } else {
-            io.to(room.id).except(socket.id).emit('HOST_LEFT', payload);
-          }
-
+        if (roomDestroyed) {
           if (typeof (io as any).socketsLeave === 'function') {
             (io as any).socketsLeave(room.id);
           }
-
-          room.destroy();
           rooms.delete(room.id);
-
-          callback?.({ ok: true });
         } else {
-          room.removePlayer(socket.id);
           broadcastRoomState(io, room);
-
-          const hasConnectedHumans = room.players.some(
-            (p) => p !== null && !p.isBot && p.isConnected
-          );
-          if (!hasConnectedHumans) {
-            if (typeof (io as any).socketsLeave === 'function') {
-              (io as any).socketsLeave(room.id);
-            }
-            room.destroy();
-            rooms.delete(room.id);
-          }
-
-          callback?.({ ok: true });
         }
+
+        callback?.({ ok: true });
       }
     );
 
     socket.on('disconnect', () => {
       for (const [roomId, room] of rooms.entries()) {
-        const player = room.players.find((p) => p !== null && p.id === socket.id);
-        if (player) {
-          const isHost = room.hostId === socket.id || player.seat === 0;
-          if (isHost) {
-            const payload = {
-              message: 'Host has left the table. The game session has ended.',
-            };
-            if (typeof socket.to === 'function') {
-              socket.to(room.id).emit('HOST_LEFT', payload);
-            } else {
-              io.to(room.id).except(socket.id).emit('HOST_LEFT', payload);
-            }
-
+        const isPlayer = room.players.some((p) => p !== null && p.id === socket.id);
+        const isSpectator = (room as any).spectators && (room as any).spectators.has(socket.id);
+        if (isPlayer || isSpectator) {
+          socket.leave(room.id);
+          const { roomDestroyed } = room.handlePlayerLeave(socket.id);
+          if (roomDestroyed) {
             if (typeof (io as any).socketsLeave === 'function') {
               (io as any).socketsLeave(room.id);
             }
-            socket.leave(room.id);
-
-            room.destroy();
             rooms.delete(roomId);
           } else {
-            room.removePlayer(socket.id);
-            socket.leave(room.id);
             broadcastRoomState(io, room);
-
-            const hasConnectedHumans = room.players.some(
-              (p) => p !== null && !p.isBot && p.isConnected
-            );
-            if (!hasConnectedHumans) {
-              room.destroy();
-              rooms.delete(roomId);
-            }
           }
         }
       }

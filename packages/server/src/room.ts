@@ -116,6 +116,116 @@ export class GameRoom {
     this.notifyStateChange();
   }
 
+  public migrateHost(previousHostId?: string): string | null {
+    const prevId = previousHostId ?? this.hostId;
+    const nextHuman = this.players.find(
+      (p): p is PlayerState => Boolean(p && !p.isBot && p.isConnected && p.id !== prevId)
+    );
+    if (nextHuman) {
+      this.hostId = nextHuman.id;
+      this.hostSeat = nextHuman.seat;
+      return nextHuman.id;
+    }
+    const spectatorQueue = (this as any).spectatorQueue as string[] | undefined;
+    if (spectatorQueue && spectatorQueue.length > 0) {
+      const nextSpectatorId = spectatorQueue[0];
+      this.hostId = nextSpectatorId;
+      return nextSpectatorId;
+    }
+    this.hostId = null;
+    return null;
+  }
+
+  public startBotTurn(seat: number = this.currentTurnSeat): void {
+    this.clearTurnTimer();
+    this.triggerBotTurn(seat);
+  }
+
+  public handlePlayerLeave(socketId: string): { roomDestroyed: boolean; migratedHostId?: string } {
+    const seat = this.players.findIndex((p) => p !== null && p.id === socketId);
+    const wasHost = this.hostId === socketId;
+    let migratedHostId: string | undefined;
+
+    if (seat === -1) {
+      if ((this as any).spectators?.has(socketId)) {
+        (this as any).spectators.delete(socketId);
+        if (Array.isArray((this as any).spectatorQueue)) {
+          (this as any).spectatorQueue = (this as any).spectatorQueue.filter((id: string) => id !== socketId);
+        }
+        if (wasHost) {
+          migratedHostId = this.migrateHost(socketId) ?? undefined;
+        }
+        const hasHumans = this.players.some((p) => Boolean(p && !p.isBot && p.isConnected));
+        const hasSpectators = ((this as any).spectators?.size ?? 0) > 0;
+        if (!hasHumans && !hasSpectators) {
+          this.destroy();
+          return { roomDestroyed: true };
+        }
+        this.notifyStateChange();
+        return { roomDestroyed: false, migratedHostId };
+      }
+      return { roomDestroyed: false };
+    }
+
+    const player = this.players[seat]!;
+
+    if (this.status === 'WAITING_LOBBY') {
+      this.players[seat] = null;
+      if (wasHost) {
+        migratedHostId = this.migrateHost(socketId) ?? undefined;
+      }
+      const hasHumans = this.players.some((p) => Boolean(p && !p.isBot && p.isConnected));
+      const hasSpectators = ((this as any).spectators?.size ?? 0) > 0;
+      if (!hasHumans && !hasSpectators) {
+        this.destroy();
+        return { roomDestroyed: true };
+      }
+      this.notifyStateChange();
+      return { roomDestroyed: false, migratedHostId };
+    } else {
+      // Active game (status !== 'WAITING_LOBBY')
+      player.isBot = true;
+      player.isConnected = true;
+      player.nickname = player.nickname.startsWith('Bot (') ? player.nickname : `Bot (${player.nickname})`;
+
+      if (wasHost) {
+        migratedHostId = this.migrateHost(socketId) ?? undefined;
+      }
+
+      const hasHumans = this.players.some((p) => Boolean(p && !p.isBot && p.isConnected));
+      const hasSpectators = ((this as any).spectators?.size ?? 0) > 0;
+      if (!hasHumans && !hasSpectators) {
+        this.destroy();
+        return { roomDestroyed: true };
+      }
+
+      if (this.currentTurnSeat === player.seat && this.status === 'PLAYING') {
+        this.startBotTurn(player.seat);
+      }
+
+      if (this.status === 'CLAIM_PHASE' && this.eligibleClaimants.has(player.seat)) {
+        if (!this.pendingClaims.has(player.seat)) {
+          if (this.lastDiscard) {
+            const options = this.eligibleClaimants.get(player.seat)!;
+            const action = botChooseClaim(player.hand, this.lastDiscard, options);
+            if (this.botDelayMs === 0) {
+              this.applyBotClaim(player.seat, action);
+            } else {
+              setTimeout(() => {
+                this.applyBotClaim(player.seat, action);
+              }, this.botDelayMs);
+            }
+          } else {
+            this.onClaimAction(player.seat, 'pass');
+          }
+        }
+      }
+
+      this.notifyStateChange();
+      return { roomDestroyed: false, migratedHostId };
+    }
+  }
+
   public fillWithBots(): void {
     for (let seat = 0; seat < this.capacity; seat++) {
       if (this.players[seat] === null) {

@@ -492,4 +492,119 @@ describe('Authoritative GameRoom Lifecycle', () => {
     expect(promoted).toBe(true);
     expect(room.turnSecondsLeft).toBe(30);
   });
+
+  describe('Dynamic Host Migration & Bot Replacement (Task 3)', () => {
+    it('migrates host to next online human and converts departing host to bot in active game', () => {
+      room.addPlayer('host-1', 'HostPlayer');
+      room.addPlayer('guest-1', 'GuestPlayer');
+      room.fillWithBots();
+      room.startGame();
+
+      // Ensure turn is on guest (seat 1) so host departure doesn't trigger immediate discard
+      room.currentTurnSeat = 1;
+
+      expect(room.hostId).toBe('host-1');
+      expect(room.hostSeat).toBe(0);
+
+      const result = room.handlePlayerLeave('host-1');
+
+      expect(result.roomDestroyed).toBe(false);
+      expect(result.migratedHostId).toBe('guest-1');
+      expect(room.hostId).toBe('guest-1');
+      expect(room.hostSeat).toBe(1);
+      expect(room.players[0]!.isBot).toBe(true);
+      expect(room.players[0]!.isConnected).toBe(true);
+      expect(room.players[0]!.nickname).toBe('Bot (HostPlayer)');
+      expect(room.status).toBe('PLAYING');
+
+      // Next human receives sanitized state showing updated hostSeat
+      const sanitizedGuest = room.getSanitizedState('guest-1');
+      expect(sanitizedGuest.hostSeat).toBe(1);
+    });
+
+    it('triggers bot turn execution immediately when departed player was currently on turn', () => {
+      room.addPlayer('host-1', 'HostPlayer');
+      room.addPlayer('guest-1', 'GuestPlayer');
+      room.fillWithBots();
+      room.dealerSeat = 0;
+      room.startGame();
+
+      // Ensure it is seat 0's turn
+      room.currentTurnSeat = 0;
+      expect(room.players[0]!.hand.length).toBe(14);
+
+      // Host leaves during their turn
+      room.handlePlayerLeave('host-1');
+
+      // Host should have taken bot turn immediately (discarded 1 tile)
+      expect(room.players[0]!.isBot).toBe(true);
+      expect(room.players[0]!.hand.length).toBe(13);
+      expect(room.players[0]!.discards.length).toBe(1);
+    });
+
+    it('processes bot claim automatically when departed player leaves during CLAIM_PHASE', () => {
+      room.addPlayer('host-1', 'HostPlayer');
+      room.addPlayer('guest-1', 'GuestPlayer');
+      room.fillWithBots();
+      room.dealerSeat = 0;
+      room.startGame();
+
+      const t = (suit: any, val: any, idx = 0) => createTile(suit, val, idx);
+      // Give guest (seat 1) a pair of Red Dragons ready to Pong
+      room.players[1]!.hand = [
+        t('dragon', 'red', 0),
+        t('dragon', 'red', 1),
+      ];
+      room.hands[1] = room.players[1]!.hand;
+
+      // Clear other players hands to ensure deterministic claim
+      room.players[2]!.hand = [];
+      room.players[3]!.hand = [];
+
+      // Host discards Red Dragon
+      const discard = t('dragon', 'red', 2);
+      room.players[0]!.hand = [discard];
+      room.currentTurnSeat = 0;
+      room.onTurnDiscard(0, discard.id);
+
+      expect(room.status).toBe('CLAIM_PHASE');
+      expect(room.eligibleClaimants.has(1)).toBe(true);
+
+      // Guest leaves during CLAIM_PHASE
+      room.handlePlayerLeave('guest-1');
+
+      // Guest should convert to bot and resolve claim without hanging
+      expect(room.players[1]!.isBot).toBe(true);
+      expect(room.players[1]!.nickname).toBe('Bot (GuestPlayer)');
+      // In 0ms bot delay, claim or pass is processed and game leaves CLAIM_PHASE
+      expect(room.status).not.toBe('CLAIM_PHASE');
+    });
+
+    it('handles host departure in WAITING_LOBBY by vacating seat and migrating host', () => {
+      room.addPlayer('host-1', 'HostPlayer');
+      room.addPlayer('guest-1', 'GuestPlayer');
+
+      expect(room.hostId).toBe('host-1');
+      expect(room.hostSeat).toBe(0);
+
+      const result = room.handlePlayerLeave('host-1');
+
+      expect(result.roomDestroyed).toBe(false);
+      expect(result.migratedHostId).toBe('guest-1');
+      expect(room.players[0]).toBeNull();
+      expect(room.hostId).toBe('guest-1');
+      expect(room.hostSeat).toBe(1);
+      expect(room.status).toBe('WAITING_LOBBY');
+    });
+
+    it('destroys room when the last remaining human player leaves', () => {
+      room.addPlayer('host-1', 'HostPlayer');
+      room.fillWithBots();
+      room.startGame();
+
+      const result = room.handlePlayerLeave('host-1');
+
+      expect(result.roomDestroyed).toBe(true);
+    });
+  });
 });

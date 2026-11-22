@@ -268,7 +268,7 @@ describe('Socket Handler Suite', () => {
     expect(rooms.has(createdRoomId)).toBe(false);
   });
 
-  it('handles host LEAVE_ROOM by broadcasting HOST_LEFT, destroying room, and removing it from rooms', () => {
+  it('handles host LEAVE_ROOM in WAITING_LOBBY by migrating host to guest without emitting HOST_LEFT', () => {
     const io = new MockServer();
     const rooms = new Map<string, GameRoom>();
     setupSocketHandlers(io as any, rooms);
@@ -291,6 +291,10 @@ describe('Socket Handler Suite', () => {
     expect(host.rooms.has(roomId)).toBe(true);
     expect(guest.rooms.has(roomId)).toBe(true);
 
+    const room = rooms.get(roomId)!;
+    expect(room.hostId).toBe('host-1');
+    expect(room.hostSeat).toBe(0);
+
     // Host leaves room
     let leaveRes: any;
     host.emit('LEAVE_ROOM', { roomId }, (res: any) => {
@@ -299,23 +303,79 @@ describe('Socket Handler Suite', () => {
 
     expect(leaveRes?.ok).toBe(true);
 
-    // Room must be destroyed and removed from map
-    expect(rooms.has(roomId)).toBe(false);
-
-    // Both sockets must have left the socket room
+    // Room must NOT be destroyed because guest is present
+    expect(rooms.has(roomId)).toBe(true);
     expect(host.rooms.has(roomId)).toBe(false);
-    expect(guest.rooms.has(roomId)).toBe(false);
+    expect(guest.rooms.has(roomId)).toBe(true);
 
-    // Guest must have received HOST_LEFT
+    // Host should migrate to guest
+    expect(room.hostId).toBe('guest-1');
+    expect(room.hostSeat).toBe(1);
+    expect(room.players[0]).toBeNull();
+
+    // Guest must NOT have received HOST_LEFT
     const hostLeftEvent = guest.emittedEvents.find((e) => e.event === 'HOST_LEFT');
-    expect(hostLeftEvent).toBeDefined();
-    expect(hostLeftEvent?.args[0]?.message).toBe(
-      'Host has left the table. The game session has ended.'
-    );
+    expect(hostLeftEvent).toBeUndefined();
 
-    // Host should NOT have received HOST_LEFT
-    const hostReceived = host.emittedEvents.find((e) => e.event === 'HOST_LEFT');
-    expect(hostReceived).toBeUndefined();
+    // Migrated host should now be able to fill bots and start the game
+    guest.emit('FILL_BOTS', { roomId });
+    expect(room.isFull).toBe(true);
+
+    guest.emit('START_GAME', { roomId }, (startRes: any) => {
+      expect(startRes.ok).toBe(true);
+    });
+    expect(room.status).toBe('PLAYING');
+  });
+
+  it('handles host LEAVE_ROOM in active game by converting host to bot and migrating host without emitting HOST_LEFT', () => {
+    const io = new MockServer();
+    const rooms = new Map<string, GameRoom>();
+    setupSocketHandlers(io as any, rooms);
+
+    const host = new MockSocket('host-1');
+    const guest = new MockSocket('guest-1');
+    io.connectSocket(host);
+    io.connectSocket(guest);
+
+    let roomId = '';
+    host.emit('CREATE_ROOM', { mode: '4P', nickname: 'TheHost' }, (res: any) => {
+      roomId = res.roomId;
+    });
+
+    guest.emit('JOIN_ROOM', { roomId, nickname: 'TheGuest' }, (res: any) => {
+      expect(res.ok).toBe(true);
+    });
+
+    const room = rooms.get(roomId)!;
+    host.emit('FILL_BOTS', { roomId });
+    host.emit('START_GAME', { roomId });
+    expect(room.status).toBe('PLAYING');
+
+    // Host leaves room during active game
+    let leaveRes: any;
+    host.emit('LEAVE_ROOM', { roomId }, (res: any) => {
+      leaveRes = res;
+    });
+
+    expect(leaveRes?.ok).toBe(true);
+
+    // Room continues
+    expect(rooms.has(roomId)).toBe(true);
+    expect(room.status).toBe('PLAYING');
+    expect(host.rooms.has(roomId)).toBe(false);
+    expect(guest.rooms.has(roomId)).toBe(true);
+
+    // Host migrated to guest
+    expect(room.hostId).toBe('guest-1');
+    expect(room.hostSeat).toBe(1);
+
+    // Departing host replaced by bot
+    expect(room.players[0]!.isBot).toBe(true);
+    expect(room.players[0]!.isConnected).toBe(true);
+    expect(room.players[0]!.nickname).toBe('Bot (TheHost)');
+
+    // No HOST_LEFT event
+    expect(guest.emittedEvents.some((e) => e.event === 'HOST_LEFT')).toBe(false);
   });
 
   it('handles non-host LEAVE_ROOM by removing player and keeping room active for remaining players', () => {
@@ -358,7 +418,7 @@ describe('Socket Handler Suite', () => {
     expect(host.emittedEvents.some((e) => e.event === 'HOST_LEFT')).toBe(false);
   });
 
-  it('handles host disconnect by broadcasting HOST_LEFT and destroying room', () => {
+  it('handles host disconnect by migrating host without destroying room while other players are present', () => {
     const io = new MockServer();
     const rooms = new Map<string, GameRoom>();
     setupSocketHandlers(io as any, rooms);
@@ -378,19 +438,22 @@ describe('Socket Handler Suite', () => {
     });
 
     expect(rooms.has(roomId)).toBe(true);
+    const room = rooms.get(roomId)!;
 
     // Host disconnects
     host.emit('disconnect');
 
-    // Room should be destroyed and removed
-    expect(rooms.has(roomId)).toBe(false);
+    // Room should NOT be destroyed; guest is promoted to host
+    expect(rooms.has(roomId)).toBe(true);
+    expect(room.hostId).toBe('guest-1');
+    expect(room.hostSeat).toBe(1);
 
-    // Guest received HOST_LEFT
-    const hostLeftEvent = guest.emittedEvents.find((e) => e.event === 'HOST_LEFT');
-    expect(hostLeftEvent).toBeDefined();
-    expect(hostLeftEvent?.args[0]?.message).toBe(
-      'Host has left the table. The game session has ended.'
-    );
+    // Guest should NOT receive HOST_LEFT
+    expect(guest.emittedEvents.some((e) => e.event === 'HOST_LEFT')).toBe(false);
+
+    // When the sole remaining human (guest) disconnects, room is destroyed
+    guest.emit('disconnect');
+    expect(rooms.has(roomId)).toBe(false);
   });
 
   it('allows host to leave room and create a completely fresh, isolated room', () => {
