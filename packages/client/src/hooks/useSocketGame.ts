@@ -29,6 +29,7 @@ export interface UseSocketGameReturn {
   connected: boolean;
   gameState: PublicTableState | null;
   error: string | null;
+  hostLeft: boolean;
   isPlayerTurn: boolean;
   canAutoHu: boolean;
   concealedKongs: Tile[][];
@@ -65,6 +66,9 @@ export function useSocketGame(options: SocketGameOptions = {}): UseSocketGameRet
   const [connected, setConnected] = useState<boolean>(false);
   const [gameState, setGameState] = useState<PublicTableState | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [hostLeft, setHostLeft] = useState<boolean>(false);
+
+  const hasLeftRef = useRef<boolean>(false);
 
   // Keep ref to gameState to read current roomId without stale closure
   const gameStateRef = useRef<PublicTableState | null>(null);
@@ -93,10 +97,12 @@ export function useSocketGame(options: SocketGameOptions = {}): UseSocketGameRet
     });
 
     socket.on('ROOM_STATE', (state: PublicTableState) => {
+      if (hasLeftRef.current) return;
       setGameState(state);
     });
 
     socket.on('CLAIM_PROMPT', (data: { claimOptions?: ClaimOptions } & any) => {
+      if (hasLeftRef.current) return;
       setGameState((prev) => {
         if (!prev) return prev;
         return {
@@ -108,6 +114,7 @@ export function useSocketGame(options: SocketGameOptions = {}): UseSocketGameRet
     });
 
     socket.on('ROUND_OVER', (data: { roundResult?: RoundResult } & any) => {
+      if (hasLeftRef.current) return;
       setGameState((prev) => {
         if (!prev) return prev;
         return {
@@ -116,6 +123,13 @@ export function useSocketGame(options: SocketGameOptions = {}): UseSocketGameRet
           roundResult: data?.roundResult ?? (data as RoundResult),
         };
       });
+    });
+
+    socket.on('HOST_LEFT', (_data?: { message?: string }) => {
+      if (hasLeftRef.current) return;
+      hasLeftRef.current = true;
+      setGameState(null);
+      setHostLeft(true);
     });
 
     socket.on('ERROR', (data: { message?: string }) => {
@@ -133,6 +147,7 @@ export function useSocketGame(options: SocketGameOptions = {}): UseSocketGameRet
       socket.off('ROOM_STATE');
       socket.off('CLAIM_PROMPT');
       socket.off('ROUND_OVER');
+      socket.off('HOST_LEFT');
       socket.off('ERROR');
       socket.disconnect();
     };
@@ -150,6 +165,9 @@ export function useSocketGame(options: SocketGameOptions = {}): UseSocketGameRet
           resolve({ ok: false, error: 'Socket not connected' });
           return;
         }
+
+        hasLeftRef.current = false;
+        setHostLeft(false);
 
         socket.emit('CREATE_ROOM', { mode, nickname }, (res: { ok: boolean; roomId?: string; error?: string }) => {
           if (!res?.ok && res?.error) {
@@ -170,6 +188,9 @@ export function useSocketGame(options: SocketGameOptions = {}): UseSocketGameRet
           resolve({ ok: false, error: 'Socket not connected' });
           return;
         }
+
+        hasLeftRef.current = false;
+        setHostLeft(false);
 
         socket.emit('JOIN_ROOM', { roomId: roomId.trim().toUpperCase(), nickname }, (res: { ok: boolean; roomId?: string; error?: string }) => {
           if (!res?.ok && res?.error) {
@@ -306,6 +327,7 @@ export function useSocketGame(options: SocketGameOptions = {}): UseSocketGameRet
   }, []);
 
   const leaveRoom = useCallback(() => {
+    hasLeftRef.current = true;
     const socket = socketRef.current;
     const roomId = gameStateRef.current?.roomId;
     if (socket && roomId) {
@@ -313,6 +335,7 @@ export function useSocketGame(options: SocketGameOptions = {}): UseSocketGameRet
     }
     setGameState(null);
     setError(null);
+    setHostLeft(false);
   }, []);
 
   const isPlayerTurn = Boolean(
@@ -342,6 +365,7 @@ export function useSocketGame(options: SocketGameOptions = {}): UseSocketGameRet
     connected,
     gameState,
     error,
+    hostLeft,
     isPlayerTurn,
     canAutoHu,
     concealedKongs,

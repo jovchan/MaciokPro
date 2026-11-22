@@ -245,4 +245,46 @@ describe('useSocketGame Hook', () => {
     expect(result.current.gameState).toBeNull();
     expect(mockSocket.emit).toHaveBeenCalledWith('LEAVE_ROOM', { roomId: 'ROOM123' }, expect.any(Function));
   });
+
+  it('handles HOST_LEFT event by setting hostLeft: true and clearing gameState', () => {
+    const { result } = renderHook(() => useSocketGame({ autoConnect: true }));
+    const roomStateHandler = mockSocket.on.mock.calls.find((c) => c[0] === 'ROOM_STATE')?.[1];
+    act(() => {
+      roomStateHandler({ roomId: 'ROOM123', status: 'PLAYING' });
+    });
+    expect(result.current.gameState).not.toBeNull();
+    expect(result.current.hostLeft).toBe(false);
+
+    const hostLeftHandler = mockSocket.on.mock.calls.find((c) => c[0] === 'HOST_LEFT')?.[1];
+    expect(hostLeftHandler).toBeDefined();
+
+    act(() => {
+      hostLeftHandler({ message: 'Host has left the table. The game session has ended.' });
+    });
+
+    expect(result.current.hostLeft).toBe(true);
+    expect(result.current.gameState).toBeNull();
+  });
+
+  it('ignores stale ROOM_STATE after leaveRoom() has been called', () => {
+    const { result } = renderHook(() => useSocketGame({ autoConnect: true }));
+    const roomStateHandler = mockSocket.on.mock.calls.find((c) => c[0] === 'ROOM_STATE')?.[1];
+    act(() => {
+      roomStateHandler({ roomId: 'ROOM123', status: 'PLAYING' });
+    });
+    expect(result.current.gameState).not.toBeNull();
+
+    act(() => {
+      result.current.leaveRoom();
+    });
+    expect(result.current.gameState).toBeNull();
+
+    // Stale ROOM_STATE arriving after leaveRoom
+    act(() => {
+      roomStateHandler({ roomId: 'ROOM123', status: 'PLAYING' });
+    });
+
+    // Must remain null
+    expect(result.current.gameState).toBeNull();
+  });
 });

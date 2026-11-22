@@ -416,4 +416,23 @@ describe('Authoritative GameRoom Lifecycle', () => {
     expect(room.players[1]!.melds.length).toBe(1);
     expect(room.players[1]!.melds[0].type).toBe('chow');
   });
+
+  it('initializes turn timer to 30 seconds and tracks hostId', () => {
+    expect(room.turnSecondsLeft).toBe(30);
+
+    room.addPlayer('host-123', 'HostPlayer');
+    expect(room.hostId).toBe('host-123');
+
+    room.addPlayer('p2-456', 'Player2');
+    expect(room.hostId).toBe('host-123'); // Still the host
+
+    room.fillWithBots();
+    room.startGame();
+
+    expect(room.status).toBe('PLAYING');
+    expect(room.turnSecondsLeft).toBe(30);
+
+    const sanitized = room.getSanitizedState('host-123');
+    expect(sanitized.turnSecondsLeft).toBe(30);
+  });
 });

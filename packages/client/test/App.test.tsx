@@ -1,8 +1,29 @@
 // @vitest-environment jsdom
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import React from 'react';
 import App from '../src/App';
+
+const socketHandlers: Record<string, Function> = {};
+const mockSocket = {
+  id: 'socket-test-123',
+  connected: true,
+  on: vi.fn((event: string, handler: Function) => {
+    socketHandlers[event] = handler;
+  }),
+  off: vi.fn((event: string) => {
+    delete socketHandlers[event];
+  }),
+  emit: vi.fn(),
+  disconnect: vi.fn(),
+  connect: vi.fn(),
+};
+
+vi.mock('socket.io-client', () => {
+  return {
+    io: vi.fn(() => mockSocket),
+  };
+});
 
 describe('App Integration', () => {
   beforeEach(() => {
@@ -91,5 +112,35 @@ describe('App Integration', () => {
     const discardBtn = screen.getByRole('button', { name: /Discard:|Buang:/i });
     expect(discardBtn).toBeDefined();
     fireEvent.click(discardBtn);
+  });
+
+  it('displays host left modal when hostLeft is received and returns to lobby on Exit to Lobby click', () => {
+    localStorage.setItem('mahcok_nickname', 'RemainingPlayer');
+    render(<App />);
+
+    expect(socketHandlers['HOST_LEFT']).toBeDefined();
+
+    // Trigger HOST_LEFT
+    act(() => {
+      socketHandlers['HOST_LEFT']({ message: 'Host has left the table. The game session has ended.' });
+    });
+
+    // Check modal appears with exact text
+    expect(
+      screen.getByText('Host has left the table. The game session has ended.')
+    ).toBeDefined();
+
+    // ONLY an Exit to Lobby button
+    const exitBtn = screen.getByRole('button', { name: /^Exit to Lobby$/i });
+    expect(exitBtn).toBeDefined();
+
+    // Click Exit to Lobby
+    fireEvent.click(exitBtn);
+
+    // Modal is dismissed and user is in lobby
+    expect(
+      screen.queryByText('Host has left the table. The game session has ended.')
+    ).toBeNull();
+    expect(screen.getByText(/Singleplayer|Main Sendiri/i)).toBeDefined();
   });
 });

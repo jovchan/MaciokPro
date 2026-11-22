@@ -45,6 +45,7 @@ export function setupSocketHandlers(
         }
 
         const room = new GameRoom(roomId, mode);
+        room.hostId = socket.id;
         room.onStateChange = () => {
           broadcastRoomState(io, room);
         };
@@ -305,11 +306,52 @@ export function setupSocketHandlers(
       }
     );
 
-    socket.on('disconnect', () => {
-      for (const [roomId, room] of rooms.entries()) {
+    socket.on(
+      'LEAVE_ROOM',
+      (
+        data?: { roomId?: string },
+        callback?: (res: { ok: boolean; error?: string }) => void
+      ) => {
+        let room = data?.roomId ? rooms.get(data.roomId.toUpperCase()) : undefined;
+        if (!room) {
+          for (const r of rooms.values()) {
+            if (r.players.some((p) => p !== null && p.id === socket.id)) {
+              room = r;
+              break;
+            }
+          }
+        }
+
+        if (!room) {
+          callback?.({ ok: false, error: 'Room not found' });
+          return;
+        }
+
         const player = room.players.find((p) => p !== null && p.id === socket.id);
-        if (player) {
+        const isHost = room.hostId === socket.id || player?.seat === 0;
+
+        if (isHost) {
+          const payload = {
+            message: 'Host has left the table. The game session has ended.',
+          };
+          if (typeof socket.to === 'function') {
+            socket.to(room.id).emit('HOST_LEFT', payload);
+          } else {
+            io.to(room.id).except(socket.id).emit('HOST_LEFT', payload);
+          }
+
+          if (typeof (io as any).socketsLeave === 'function') {
+            (io as any).socketsLeave(room.id);
+          }
+          socket.leave(room.id);
+
+          room.destroy();
+          rooms.delete(room.id);
+
+          callback?.({ ok: true });
+        } else {
           room.removePlayer(socket.id);
+          socket.leave(room.id);
           broadcastRoomState(io, room);
 
           const hasConnectedHumans = room.players.some(
@@ -317,7 +359,48 @@ export function setupSocketHandlers(
           );
           if (!hasConnectedHumans) {
             room.destroy();
+            rooms.delete(room.id);
+          }
+
+          callback?.({ ok: true });
+        }
+      }
+    );
+
+    socket.on('disconnect', () => {
+      for (const [roomId, room] of rooms.entries()) {
+        const player = room.players.find((p) => p !== null && p.id === socket.id);
+        if (player) {
+          const isHost = room.hostId === socket.id || player.seat === 0;
+          if (isHost) {
+            const payload = {
+              message: 'Host has left the table. The game session has ended.',
+            };
+            if (typeof socket.to === 'function') {
+              socket.to(room.id).emit('HOST_LEFT', payload);
+            } else {
+              io.to(room.id).except(socket.id).emit('HOST_LEFT', payload);
+            }
+
+            if (typeof (io as any).socketsLeave === 'function') {
+              (io as any).socketsLeave(room.id);
+            }
+            socket.leave(room.id);
+
+            room.destroy();
             rooms.delete(roomId);
+          } else {
+            room.removePlayer(socket.id);
+            socket.leave(room.id);
+            broadcastRoomState(io, room);
+
+            const hasConnectedHumans = room.players.some(
+              (p) => p !== null && !p.isBot && p.isConnected
+            );
+            if (!hasConnectedHumans) {
+              room.destroy();
+              rooms.delete(roomId);
+            }
           }
         }
       }

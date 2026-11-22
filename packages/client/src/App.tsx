@@ -533,6 +533,70 @@ export const App: React.FC = () => {
           }}
         />
 
+        {/* Host Left Notification Modal */}
+        {socketGame.hostLeft && (
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Host Left Notification"
+            style={{
+              position: 'fixed',
+              inset: 0,
+              backgroundColor: 'rgba(0, 0, 0, 0.75)',
+              backdropFilter: 'blur(6px)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              zIndex: 100,
+              padding: '16px',
+            }}
+          >
+            <div
+              style={{
+                width: '100%',
+                maxWidth: '400px',
+                backgroundColor: '#0f172a',
+                border: '1px solid rgba(255, 255, 255, 0.15)',
+                borderRadius: '16px',
+                boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.5)',
+                padding: '24px',
+                color: '#f8fafc',
+                textAlign: 'center',
+              }}
+            >
+              <div style={{ marginBottom: '16px' }}>
+                <span style={{ fontSize: '36px' }}>🚪</span>
+                <h2 style={{ fontSize: '18px', fontWeight: 800, margin: '12px 0 6px 0', color: '#f87171' }}>
+                  Host has left the table. The game session has ended.
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  socketGame.leaveRoom();
+                  setActiveView('lobby');
+                  setSelectedTileId(null);
+                  setCustomHandOrder(null);
+                }}
+                style={{
+                  width: '100%',
+                  padding: '12px',
+                  borderRadius: '10px',
+                  backgroundColor: '#dc2626',
+                  color: '#ffffff',
+                  fontSize: '15px',
+                  fontWeight: 800,
+                  border: 'none',
+                  cursor: 'pointer',
+                  transition: 'background-color 0.15s ease',
+                }}
+              >
+                Exit to Lobby
+              </button>
+            </div>
+          </div>
+        )}
+
         {/* View 1: Lobby */}
         {!isInGame && (
           <LobbyView

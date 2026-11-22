@@ -8,10 +8,12 @@ class MockSocket extends EventEmitter {
   public id: string;
   public rooms = new Set<string>();
   public emittedEvents: { event: string; args: any[] }[] = [];
+  public server?: MockServer;
 
-  constructor(id: string) {
+  constructor(id: string, server?: MockServer) {
     super();
     this.id = id;
+    this.server = server;
   }
 
   join(room: string) {
@@ -20,6 +22,20 @@ class MockSocket extends EventEmitter {
 
   leave(room: string) {
     this.rooms.delete(room);
+  }
+
+  to(target: string) {
+    return {
+      emit: (event: string, ...args: any[]) => {
+        if (this.server) {
+          for (const sock of this.server.sockets.values()) {
+            if (sock.id !== this.id && sock.rooms.has(target)) {
+              sock.emit(event, ...args);
+            }
+          }
+        }
+      },
+    };
   }
 
   override emit(event: string, ...args: any[]): boolean {
@@ -31,13 +47,37 @@ class MockSocket extends EventEmitter {
 class MockServer extends EventEmitter {
   public sockets = new Map<string, MockSocket>();
 
-  to(_target: string) {
+  connectSocket(socket: MockSocket) {
+    socket.server = this;
+    this.sockets.set(socket.id, socket);
+    this.emit('connection', socket);
+  }
+
+  to(target: string) {
     return {
-      emit: () => {},
-      except: () => ({
-        emit: () => {},
+      emit: (event: string, ...args: any[]) => {
+        for (const sock of this.sockets.values()) {
+          if (sock.rooms.has(target) || sock.id === target) {
+            sock.emit(event, ...args);
+          }
+        }
+      },
+      except: (exceptId: string) => ({
+        emit: (event: string, ...args: any[]) => {
+          for (const sock of this.sockets.values()) {
+            if (sock.id !== exceptId && sock.rooms.has(target)) {
+              sock.emit(event, ...args);
+            }
+          }
+        },
       }),
     };
+  }
+
+  socketsLeave(target: string) {
+    for (const sock of this.sockets.values()) {
+      sock.leave(target);
+    }
   }
 }
 
@@ -226,5 +266,130 @@ describe('Socket Handler Suite', () => {
 
     // Room should be cleaned up even though bots are in the room
     expect(rooms.has(createdRoomId)).toBe(false);
+  });
+
+  it('handles host LEAVE_ROOM by broadcasting HOST_LEFT, destroying room, and removing it from rooms', () => {
+    const io = new MockServer();
+    const rooms = new Map<string, GameRoom>();
+    setupSocketHandlers(io as any, rooms);
+
+    const host = new MockSocket('host-1');
+    const guest = new MockSocket('guest-1');
+    io.connectSocket(host);
+    io.connectSocket(guest);
+
+    let roomId = '';
+    host.emit('CREATE_ROOM', { mode: '4P', nickname: 'TheHost' }, (res: any) => {
+      roomId = res.roomId;
+    });
+
+    guest.emit('JOIN_ROOM', { roomId, nickname: 'TheGuest' }, (res: any) => {
+      expect(res.ok).toBe(true);
+    });
+
+    expect(rooms.has(roomId)).toBe(true);
+    expect(host.rooms.has(roomId)).toBe(true);
+    expect(guest.rooms.has(roomId)).toBe(true);
+
+    // Host leaves room
+    let leaveRes: any;
+    host.emit('LEAVE_ROOM', { roomId }, (res: any) => {
+      leaveRes = res;
+    });
+
+    expect(leaveRes?.ok).toBe(true);
+
+    // Room must be destroyed and removed from map
+    expect(rooms.has(roomId)).toBe(false);
+
+    // Both sockets must have left the socket room
+    expect(host.rooms.has(roomId)).toBe(false);
+    expect(guest.rooms.has(roomId)).toBe(false);
+
+    // Guest must have received HOST_LEFT
+    const hostLeftEvent = guest.emittedEvents.find((e) => e.event === 'HOST_LEFT');
+    expect(hostLeftEvent).toBeDefined();
+    expect(hostLeftEvent?.args[0]?.message).toBe(
+      'Host has left the table. The game session has ended.'
+    );
+
+    // Host should NOT have received HOST_LEFT
+    const hostReceived = host.emittedEvents.find((e) => e.event === 'HOST_LEFT');
+    expect(hostReceived).toBeUndefined();
+  });
+
+  it('handles non-host LEAVE_ROOM by removing player and keeping room active for remaining players', () => {
+    const io = new MockServer();
+    const rooms = new Map<string, GameRoom>();
+    setupSocketHandlers(io as any, rooms);
+
+    const host = new MockSocket('host-1');
+    const guest = new MockSocket('guest-1');
+    io.connectSocket(host);
+    io.connectSocket(guest);
+
+    let roomId = '';
+    host.emit('CREATE_ROOM', { mode: '4P', nickname: 'TheHost' }, (res: any) => {
+      roomId = res.roomId;
+    });
+
+    guest.emit('JOIN_ROOM', { roomId, nickname: 'TheGuest' }, (res: any) => {
+      expect(res.ok).toBe(true);
+    });
+
+    const room = rooms.get(roomId)!;
+    expect(room.playerCount).toBe(2);
+
+    // Guest leaves
+    let leaveRes: any;
+    guest.emit('LEAVE_ROOM', { roomId }, (res: any) => {
+      leaveRes = res;
+    });
+
+    expect(leaveRes?.ok).toBe(true);
+
+    // Room should remain active with host
+    expect(rooms.has(roomId)).toBe(true);
+    expect(room.playerCount).toBe(1);
+    expect(guest.rooms.has(roomId)).toBe(false);
+    expect(host.rooms.has(roomId)).toBe(true);
+
+    // No HOST_LEFT event emitted
+    expect(host.emittedEvents.some((e) => e.event === 'HOST_LEFT')).toBe(false);
+  });
+
+  it('handles host disconnect by broadcasting HOST_LEFT and destroying room', () => {
+    const io = new MockServer();
+    const rooms = new Map<string, GameRoom>();
+    setupSocketHandlers(io as any, rooms);
+
+    const host = new MockSocket('host-1');
+    const guest = new MockSocket('guest-1');
+    io.connectSocket(host);
+    io.connectSocket(guest);
+
+    let roomId = '';
+    host.emit('CREATE_ROOM', { mode: '4P', nickname: 'TheHost' }, (res: any) => {
+      roomId = res.roomId;
+    });
+
+    guest.emit('JOIN_ROOM', { roomId, nickname: 'TheGuest' }, (res: any) => {
+      expect(res.ok).toBe(true);
+    });
+
+    expect(rooms.has(roomId)).toBe(true);
+
+    // Host disconnects
+    host.emit('disconnect');
+
+    // Room should be destroyed and removed
+    expect(rooms.has(roomId)).toBe(false);
+
+    // Guest received HOST_LEFT
+    const hostLeftEvent = guest.emittedEvents.find((e) => e.event === 'HOST_LEFT');
+    expect(hostLeftEvent).toBeDefined();
+    expect(hostLeftEvent?.args[0]?.message).toBe(
+      'Host has left the table. The game session has ended.'
+    );
   });
 });

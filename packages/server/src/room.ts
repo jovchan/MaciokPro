@@ -33,6 +33,7 @@ export class GameRoom {
   public readonly id: string;
   public readonly mode: GameMode;
   public readonly capacity: number;
+  public hostId: string | null = null;
   public status: GameStatus = 'WAITING_LOBBY';
   public dealerSeat: PlayerSeat = 0;
   public currentTurnSeat: PlayerSeat = 0;
@@ -44,7 +45,7 @@ export class GameRoom {
   public lastDiscardSeat: PlayerSeat | null = null;
   public roundResult: RoundResult | null = null;
   public claimSecondsLeft: number = 6;
-  public turnSecondsLeft: number = 15;
+  public turnSecondsLeft: number = 30;
 
   public eligibleClaimants = new Map<number, ClaimOptions>();
   public pendingClaims = new Map<number, { action: ClaimActionType; tiles?: Tile[] }>();
@@ -79,6 +80,10 @@ export class GameRoom {
 
     const seat = this.players.findIndex((p) => p === null);
     if (seat === -1) return false;
+
+    if (this.hostId === null) {
+      this.hostId = socketId;
+    }
 
     this.players[seat] = {
       id: socketId,
@@ -838,7 +843,7 @@ export class GameRoom {
 
   private startTurnTimer(): void {
     this.clearTurnTimer();
-    this.turnSecondsLeft = 15;
+    this.turnSecondsLeft = 30;
     this.turnInterval = setInterval(() => {
       this.turnSecondsLeft--;
       if (this.turnSecondsLeft <= 0) {
