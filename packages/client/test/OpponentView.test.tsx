@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { describe, it, expect } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, fireEvent, within } from '@testing-library/react';
 import React from 'react';
-import { OpponentView } from '../src/components/OpponentView';
+import { OpponentView, getMeldRepresentativeTile } from '../src/components/OpponentView';
 import { PublicPlayerState, createTile, Meld } from '@mahcok/shared';
 
 describe('OpponentView Component', () => {
@@ -38,5 +38,62 @@ describe('OpponentView Component', () => {
       <OpponentView opponent={mockOpponent} position="left" isCurrentTurn={true} />
     );
     expect(screen.getByText(/Turn|Giliran/i)).toBeDefined();
+  });
+
+  it('getMeldRepresentativeTile returns lowest starting tile for Chow and first tile for Pong/Kong', () => {
+    const chowMeld: Meld = {
+      type: 'chow',
+      tiles: [t('wan', 3, 0), t('wan', 1, 0), t('wan', 2, 0)],
+    };
+    const chowRep = getMeldRepresentativeTile(chowMeld);
+    expect(chowRep.value).toBe(1);
+
+    const pongMeld: Meld = {
+      type: 'pong',
+      tiles: [t('wind', 'south', 0), t('wind', 'south', 1), t('wind', 'south', 2)],
+    };
+    const pongRep = getMeldRepresentativeTile(pongMeld);
+    expect(pongRep.value).toBe('south');
+  });
+
+  it('renders compact meld badge with accessible label and micro-tile', () => {
+    render(<OpponentView opponent={mockOpponent} position="top" />);
+
+    const badge = screen.getByRole('button', { name: /preview pong meld/i });
+    expect(badge).toBeDefined();
+    expect(badge.querySelector('.micro-tile')).not.toBeNull();
+  });
+
+  it('opens preview popover on meld badge tap and reveals all meld tiles, then closes on close button tap', () => {
+    const opponentWithChow: PublicPlayerState = {
+      ...mockOpponent,
+      melds: [
+        {
+          type: 'chow',
+          tiles: [t('tong', 4, 0), t('tong', 5, 0), t('tong', 6, 0)],
+        },
+      ],
+    };
+
+    render(<OpponentView opponent={opponentWithChow} position="top" />);
+
+    expect(screen.queryByRole('dialog', { name: /meld preview/i })).toBeNull();
+
+    const badge = screen.getByRole('button', { name: /preview chow meld/i });
+    fireEvent.click(badge);
+
+    const popover = screen.getByRole('dialog', { name: /meld preview/i });
+    expect(popover).toBeDefined();
+
+    const tilesInPopover = within(popover).getAllByRole('img');
+    expect(tilesInPopover).toHaveLength(3);
+    expect(within(popover).getByLabelText(/dots 4/i)).toBeDefined();
+    expect(within(popover).getByLabelText(/dots 5/i)).toBeDefined();
+    expect(within(popover).getByLabelText(/dots 6/i)).toBeDefined();
+
+    const closeButton = within(popover).getByRole('button', { name: /close/i });
+    fireEvent.click(closeButton);
+
+    expect(screen.queryByRole('dialog', { name: /meld preview/i })).toBeNull();
   });
 });
