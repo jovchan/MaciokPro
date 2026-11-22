@@ -2,6 +2,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import React from 'react';
+import { createTile, PublicTableState } from '@mahcok/shared';
 import App from '../src/App';
 
 const socketHandlers: Record<string, Function> = {};
@@ -142,5 +143,126 @@ describe('App Integration', () => {
       screen.queryByText('Host has left the table. The game session has ended.')
     ).toBeNull();
     expect(screen.getByText(/Singleplayer|Main Sendiri/i)).toBeDefined();
+  });
+
+  describe('Spectator God-Eye UI', () => {
+    it('renders spectator God-Eye view with queue banner and all open hands in 4P mode', () => {
+      localStorage.setItem('mahcok_nickname', 'SpectatorUser');
+      render(<App />);
+
+      const t = (suit: any, val: any, idx = 0) => createTile(suit, val, idx);
+
+      const spectatorState: PublicTableState = {
+        roomId: 'SPEC4P',
+        mode: '4P',
+        status: 'PLAYING',
+        dealerSeat: 0,
+        currentTurnSeat: 1,
+        tableWind: 'east',
+        wallCount: 68,
+        lastDiscard: null,
+        lastDiscardSeat: null,
+        isSpectator: true,
+        spectatorQueuePosition: 2,
+        openHands: {
+          0: [t('wan', 1, 0), t('wan', 2, 0)],
+          1: [t('tong', 3, 0), t('tong', 4, 0)],
+          2: [t('tiao', 5, 0), t('tiao', 6, 0)],
+          3: [t('wind', 'east', 0), t('wind', 'south', 0)],
+        },
+        opponents: [
+          { seat: 0, nickname: 'PlayerBottom', isBot: false, tileCount: 2, melds: [], discards: [], winCount: 1, isConnected: true },
+          { seat: 1, nickname: 'PlayerRight', isBot: true, tileCount: 2, melds: [], discards: [], winCount: 0, isConnected: true },
+          { seat: 2, nickname: 'PlayerTop', isBot: true, tileCount: 2, melds: [], discards: [], winCount: 0, isConnected: true },
+          { seat: 3, nickname: 'PlayerLeft', isBot: true, tileCount: 2, melds: [], discards: [], winCount: 0, isConnected: true },
+        ],
+      };
+
+      act(() => {
+        socketHandlers['ROOM_STATE'](spectatorState);
+      });
+
+      // 1. Spectator status banner
+      const banner = screen.getByTestId('spectator-banner');
+      expect(banner).toBeDefined();
+      expect(screen.getByText(/Menonton Game \(Antrean Masuk: #2\)/i)).toBeDefined();
+
+      // 2. Open hands for all 4 seats are rendered
+      expect(screen.getByTestId('open-hand-0')).toBeDefined();
+      expect(screen.getByTestId('open-hand-1')).toBeDefined();
+      expect(screen.getByTestId('open-hand-2')).toBeDefined();
+      expect(screen.getByTestId('open-hand-3')).toBeDefined();
+
+      // 3. Seat anchoring in 4P mode:
+      // Seat 0 is Bottom
+      expect(screen.getByTestId('open-hand-0').closest('.opponent-bottom')).not.toBeNull();
+      // Seat 1 is Right
+      expect(screen.getByTestId('open-hand-1').closest('.opponent-right')).not.toBeNull();
+      // Seat 2 is Top
+      expect(screen.getByTestId('open-hand-2').closest('.opponent-top')).not.toBeNull();
+      // Seat 3 is Left
+      expect(screen.getByTestId('open-hand-3').closest('.opponent-left')).not.toBeNull();
+
+      // 4. Read-only: No gameplay controls
+      expect(screen.queryByRole('button', { name: /Discard:|Buang:/i })).toBeNull();
+      expect(screen.queryByRole('button', { name: /HU! \(WIN\)/i })).toBeNull();
+      expect(screen.queryByRole('button', { name: /Concealed Kong/i })).toBeNull();
+      expect(screen.queryByRole('button', { name: /Promoted Kong/i })).toBeNull();
+      expect(screen.queryByTestId('arrange-hand-btn')).toBeNull();
+
+      // 5. Header "Leave Table" button works cleanly
+      const leaveBtn = screen.getByRole('button', { name: /Leave Table|Keluar Meja/i });
+      expect(leaveBtn).toBeDefined();
+      fireEvent.click(leaveBtn);
+
+      expect(mockSocket.emit).toHaveBeenCalledWith('LEAVE_ROOM', { roomId: 'SPEC4P' }, expect.any(Function));
+      expect(screen.getByText(/Singleplayer|Main Sendiri/i)).toBeDefined();
+    });
+
+    it('renders spectator God-Eye view with 3P seat anchoring (Top omitted, Seats 0, 1, 2) and default queue position', () => {
+      localStorage.setItem('mahcok_nickname', 'SpectatorUser');
+      render(<App />);
+
+      const t = (suit: any, val: any, idx = 0) => createTile(suit, val, idx);
+
+      const spectator3PState: PublicTableState = {
+        roomId: 'SPEC3P',
+        mode: '3P',
+        status: 'PLAYING',
+        dealerSeat: 0,
+        currentTurnSeat: 0,
+        tableWind: 'east',
+        wallCount: 50,
+        lastDiscard: null,
+        lastDiscardSeat: null,
+        isSpectator: true,
+        // spectatorQueuePosition omitted -> defaults to #1
+        openHands: {
+          0: [t('wan', 1, 0)],
+          1: [t('tong', 2, 0)],
+          2: [t('tiao', 3, 0)],
+        },
+        opponents: [
+          { seat: 0, nickname: 'P0', isBot: false, tileCount: 1, melds: [], discards: [], winCount: 0, isConnected: true },
+          { seat: 1, nickname: 'P1', isBot: true, tileCount: 1, melds: [], discards: [], winCount: 0, isConnected: true },
+          { seat: 2, nickname: 'P2', isBot: true, tileCount: 1, melds: [], discards: [], winCount: 0, isConnected: true },
+        ],
+      };
+
+      act(() => {
+        socketHandlers['ROOM_STATE'](spectator3PState);
+      });
+
+      // Default queue position #1
+      expect(screen.getByText(/Menonton Game \(Antrean Masuk: #1\)/i)).toBeDefined();
+
+      // Top is omitted in 3P mode
+      expect(document.querySelector('.opponent-top')).toBeNull();
+
+      // Anchoring in 3P: Seat 0 Bottom, Seat 1 Right, Seat 2 Left
+      expect(screen.getByTestId('open-hand-0').closest('.opponent-bottom')).not.toBeNull();
+      expect(screen.getByTestId('open-hand-1').closest('.opponent-right')).not.toBeNull();
+      expect(screen.getByTestId('open-hand-2').closest('.opponent-left')).not.toBeNull();
+    });
   });
 });

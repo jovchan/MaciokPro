@@ -96,4 +96,64 @@ describe('OpponentView Component', () => {
 
     expect(screen.queryByRole('dialog', { name: /meld preview/i })).toBeNull();
   });
+
+  describe('Spectator God-Eye Mode (Open Hands)', () => {
+    const openHandTiles = [
+      t('tong', 1, 0),
+      t('tong', 2, 0),
+      t('tong', 3, 0),
+      t('wan', 4, 0),
+      t('wan', 5, 0),
+      t('wan', 6, 0),
+      t('tiao', 7, 0),
+      t('tiao', 8, 0),
+      t('tiao', 9, 0),
+      t('wind', 'east', 0),
+      t('wind', 'south', 0),
+      t('dragon', 'red', 0),
+      t('dragon', 'green', 0),
+    ];
+
+    it('renders open hand tiles in 2-row grid layout for top and bottom player, without face-down tiles', () => {
+      const { rerender } = render(
+        <OpponentView opponent={mockOpponent} position="top" openHand={openHandTiles} />
+      );
+
+      const openHandContainer = screen.getByTestId('open-hand-1');
+      expect(openHandContainer).toBeDefined();
+      expect(openHandContainer.className).toContain('opponent-open-grid-2row');
+      expect(screen.queryByClassName ? screen.queryByClassName('opponent-facedown-strip') : document.querySelector('.opponent-facedown-strip')).toBeNull();
+
+      // Check tile values are visible
+      expect(screen.getByLabelText(/dots 1/i)).toBeDefined();
+      expect(screen.getByLabelText(/dragon red/i)).toBeDefined();
+
+      // Rerender for bottom position
+      rerender(<OpponentView opponent={mockOpponent} position="bottom" openHand={openHandTiles} />);
+      const bottomContainer = screen.getByTestId('open-hand-1');
+      expect(bottomContainer.className).toContain('opponent-open-grid-2row');
+    });
+
+    it('renders open hand tiles in column rotated 90deg clockwise for left player', () => {
+      render(<OpponentView opponent={mockOpponent} position="left" openHand={openHandTiles} />);
+
+      const openHandContainer = screen.getByTestId('open-hand-1');
+      expect(openHandContainer.className).toContain('opponent-open-col');
+
+      const firstTile = screen.getByLabelText(/dots 1/i);
+      expect(firstTile.className).toContain('opponent-open-tile-left');
+      expect(firstTile.style.transform).toBe('rotate(90deg)');
+    });
+
+    it('renders open hand tiles in column rotated 90deg counter-clockwise for right player', () => {
+      render(<OpponentView opponent={mockOpponent} position="right" openHand={openHandTiles} />);
+
+      const openHandContainer = screen.getByTestId('open-hand-1');
+      expect(openHandContainer.className).toContain('opponent-open-col');
+
+      const firstTile = screen.getByLabelText(/dots 1/i);
+      expect(firstTile.className).toContain('opponent-open-tile-right');
+      expect(firstTile.style.transform).toBe('rotate(-90deg)');
+    });
+  });
 });

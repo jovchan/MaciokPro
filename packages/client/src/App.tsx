@@ -71,6 +71,7 @@ export const App: React.FC = () => {
   const canAutoHu = isSingleplayer ? localGame.canAutoHu : socketGame.canAutoHu;
   const concealedKongs = isSingleplayer ? localGame.concealedKongs : socketGame.concealedKongs;
   const promotedKongs = isSingleplayer ? localGame.promotedKongs : socketGame.promotedKongs;
+  const isSpectator = Boolean(currentGameState?.isSpectator);
 
   // Track claim chimes
   const prevHadClaims = useRef(false);
@@ -277,8 +278,9 @@ export const App: React.FC = () => {
     const names: Record<number, string> = {};
     if (!currentGameState) return names;
 
-    const mySeat = currentGameState.mySeat ?? 0;
-    names[mySeat] = profile.nickname || 'Anda';
+    if (currentGameState.mySeat !== undefined) {
+      names[currentGameState.mySeat] = profile.nickname || 'Anda';
+    }
 
     currentGameState.opponents.forEach((opp) => {
       names[opp.seat] = opp.nickname;
@@ -287,14 +289,42 @@ export const App: React.FC = () => {
     return names;
   }, [currentGameState, profile.nickname]);
 
-  // Position opponents: left, top, right
+  // Position opponents: left, top, right, bottom
   const positionedOpponents = useMemo(() => {
     if (!currentGameState) return [];
-    const mySeat = currentGameState.mySeat ?? 0;
     const capacity = currentGameState.mode === '3P' ? 3 : 4;
+    const isSpec = Boolean(currentGameState.isSpectator);
 
+    if (isSpec) {
+      // Spectator God-Eye Seat Anchoring:
+      // 4P Mode: Seat 0 is Bottom, Seat 1 is Right, Seat 2 is Top, Seat 3 is Left.
+      // 3P Mode: Seat 0 is Bottom, Seat 1 is Right, Seat 2 is Left (Top is omitted).
+      return currentGameState.opponents.map((opp) => {
+        let position: 'left' | 'top' | 'right' | 'bottom' = 'bottom';
+        if (capacity === 4) {
+          if (opp.seat === 0) position = 'bottom';
+          else if (opp.seat === 1) position = 'right';
+          else if (opp.seat === 2) position = 'top';
+          else if (opp.seat === 3) position = 'left';
+        } else {
+          // 3P mode
+          if (opp.seat === 0) position = 'bottom';
+          else if (opp.seat === 1) position = 'right';
+          else if (opp.seat === 2) position = 'left';
+        }
+
+        return {
+          opponent: opp,
+          position,
+          isCurrentTurn: currentGameState.currentTurnSeat === opp.seat,
+          isDealer: currentGameState.dealerSeat === opp.seat,
+        };
+      });
+    }
+
+    const mySeat = currentGameState.mySeat ?? 0;
     return currentGameState.opponents.map((opp) => {
-      let position: 'left' | 'top' | 'right' = 'top';
+      let position: 'left' | 'top' | 'right' | 'bottom' = 'top';
 
       if (capacity === 4) {
         const offset = (opp.seat - mySeat + 4) % 4;
@@ -618,7 +648,7 @@ export const App: React.FC = () => {
           <div
             role="region"
             aria-label="Mahjong Game Table"
-            className="mahjong-table"
+            className={`mahjong-table ${isSpectator ? 'spectator-mode' : ''}`}
             style={{
               flex: 1,
               height: '100%',
@@ -644,6 +674,7 @@ export const App: React.FC = () => {
                     position="top"
                     isCurrentTurn={o.isCurrentTurn}
                     isDealer={o.isDealer}
+                    openHand={isSpectator ? currentGameState.openHands?.[o.opponent.seat] : undefined}
                   />
                 ))}
             </div>
@@ -674,6 +705,7 @@ export const App: React.FC = () => {
                       position="left"
                       isCurrentTurn={o.isCurrentTurn}
                       isDealer={o.isDealer}
+                      openHand={isSpectator ? currentGameState.openHands?.[o.opponent.seat] : undefined}
                     />
                   ))}
               </div>
@@ -682,7 +714,7 @@ export const App: React.FC = () => {
               <div
                 data-testid="table-center-dropzone"
                 onDragOver={(e) => {
-                  if (isPlayerTurn) {
+                  if (!isSpectator && isPlayerTurn) {
                     e.preventDefault();
                     if (e.dataTransfer) {
                       e.dataTransfer.dropEffect = 'move';
@@ -691,7 +723,7 @@ export const App: React.FC = () => {
                 }}
                 onDrop={(e) => {
                   e.preventDefault();
-                  if (!isPlayerTurn) return;
+                  if (isSpectator || !isPlayerTurn) return;
                   const tileId = e.dataTransfer?.getData('text/plain');
                   if (tileId) {
                     handleDiscard(tileId);
@@ -703,7 +735,7 @@ export const App: React.FC = () => {
                   tableWind={currentGameState.tableWind}
                   wallCount={currentGameState.wallCount}
                   currentTurnSeat={currentGameState.currentTurnSeat}
-                  mySeat={currentGameState.mySeat ?? 0}
+                  mySeat={currentGameState.mySeat}
                   turnSecondsLeft={currentGameState.turnSecondsLeft}
                   lastDiscard={currentGameState.lastDiscard}
                   lastDiscardSeat={currentGameState.lastDiscardSeat}
@@ -726,143 +758,183 @@ export const App: React.FC = () => {
                       position="right"
                       isCurrentTurn={o.isCurrentTurn}
                       isDealer={o.isDealer}
+                      openHand={isSpectator ? currentGameState.openHands?.[o.opponent.seat] : undefined}
                     />
                   ))}
               </div>
             </div>
 
-            {/* Bottom Area: Action Bar + Hand View */}
-            <div
-              style={{
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'center',
-                gap: '4px',
-                width: '100%',
-                flexShrink: 0,
-              }}
-            >
-              {/* Action Bar: Discard Button, Kongs, Auto-Hu */}
+            {/* Bottom Area: Spectator Bottom Player OR Action Bar + Hand View */}
+            {isSpectator ? (
+              <div
+                className="spectator-bottom-area"
+                style={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  gap: '4px',
+                  width: '100%',
+                  flexShrink: 0,
+                  position: 'relative',
+                }}
+              >
+                {/* Bottom Seated Player (Seat 0 in Spectator God-Eye Mode) */}
+                {positionedOpponents
+                  .filter((o) => o.position === 'bottom')
+                  .map((o) => (
+                    <OpponentView
+                      key={o.opponent.seat}
+                      opponent={o.opponent}
+                      position="bottom"
+                      isCurrentTurn={o.isCurrentTurn}
+                      isDealer={o.isDealer}
+                      openHand={currentGameState.openHands?.[o.opponent.seat]}
+                    />
+                  ))}
+
+                {/* Floating Spectator Status Banner */}
+                <div
+                  role="status"
+                  aria-label="Spectator Status"
+                  className="spectator-banner"
+                  data-testid="spectator-banner"
+                >
+                  👀 Menonton Game (Antrean Masuk: #{currentGameState.spectatorQueuePosition ?? 1})
+                </div>
+              </div>
+            ) : (
               <div
                 style={{
                   display: 'flex',
+                  flexDirection: 'column',
                   alignItems: 'center',
-                  gap: '8px',
-                  flexWrap: 'wrap',
-                  justifyContent: 'center',
-                  minHeight: '32px',
+                  gap: '4px',
+                  width: '100%',
+                  flexShrink: 0,
                 }}
               >
-                {/* Discard Selected Tile Button */}
-                {selectedTile && isPlayerTurn && (
-                  <button
-                    type="button"
-                    onClick={handleDiscardSelected}
-                    style={{
-                      padding: '6px 16px',
-                      borderRadius: '8px',
-                      backgroundColor: '#dc2626',
-                      color: '#ffffff',
-                      fontSize: '13px',
-                      fontWeight: 800,
-                      border: 'none',
-                      boxShadow: '0 4px 10px rgba(220, 38, 38, 0.5)',
-                      cursor: 'pointer',
-                    }}
-                  >
-                    🗑️ Discard: {selectedTile.suit} {selectedTile.value}
-                  </button>
-                )}
+                {/* Action Bar: Discard Button, Kongs, Auto-Hu */}
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '8px',
+                    flexWrap: 'wrap',
+                    justifyContent: 'center',
+                    minHeight: '32px',
+                  }}
+                >
+                  {/* Discard Selected Tile Button */}
+                  {selectedTile && isPlayerTurn && (
+                    <button
+                      type="button"
+                      onClick={handleDiscardSelected}
+                      style={{
+                        padding: '6px 16px',
+                        borderRadius: '8px',
+                        backgroundColor: '#dc2626',
+                        color: '#ffffff',
+                        fontSize: '13px',
+                        fontWeight: 800,
+                        border: 'none',
+                        boxShadow: '0 4px 10px rgba(220, 38, 38, 0.5)',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      🗑️ Discard: {selectedTile.suit} {selectedTile.value}
+                    </button>
+                  )}
 
-                {/* Concealed Kong Buttons */}
-                {concealedKongs.map((kongTiles, idx) => (
-                  <button
-                    key={`ck-${idx}`}
-                    type="button"
-                    onClick={() => handleDeclareConcealedKong(kongTiles[0])}
-                    style={{
-                      padding: '6px 12px',
-                      borderRadius: '8px',
-                      backgroundColor: '#7c3aed',
-                      color: '#ffffff',
-                      fontSize: '12px',
-                      fontWeight: 700,
-                      border: 'none',
-                      cursor: 'pointer',
-                    }}
-                  >
-                    📦 Concealed Kong ({kongTiles[0].suit} {kongTiles[0].value})
-                  </button>
-                ))}
+                  {/* Concealed Kong Buttons */}
+                  {concealedKongs.map((kongTiles, idx) => (
+                    <button
+                      key={`ck-${idx}`}
+                      type="button"
+                      onClick={() => handleDeclareConcealedKong(kongTiles[0])}
+                      style={{
+                        padding: '6px 12px',
+                        borderRadius: '8px',
+                        backgroundColor: '#7c3aed',
+                        color: '#ffffff',
+                        fontSize: '12px',
+                        fontWeight: 700,
+                        border: 'none',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      📦 Concealed Kong ({kongTiles[0].suit} {kongTiles[0].value})
+                    </button>
+                  ))}
 
-                {/* Promoted Kong Buttons */}
-                {promotedKongs.map(({ tile }, idx) => (
-                  <button
-                    key={`pk-${idx}`}
-                    type="button"
-                    onClick={() => handleDeclarePromotedKong(tile)}
-                    style={{
-                      padding: '6px 12px',
-                      borderRadius: '8px',
-                      backgroundColor: '#9333ea',
-                      color: '#ffffff',
-                      fontSize: '12px',
-                      fontWeight: 700,
-                      border: 'none',
-                      cursor: 'pointer',
-                    }}
-                  >
-                    ➕ Promoted Kong ({tile.suit} {tile.value})
-                  </button>
-                ))}
+                  {/* Promoted Kong Buttons */}
+                  {promotedKongs.map(({ tile }, idx) => (
+                    <button
+                      key={`pk-${idx}`}
+                      type="button"
+                      onClick={() => handleDeclarePromotedKong(tile)}
+                      style={{
+                        padding: '6px 12px',
+                        borderRadius: '8px',
+                        backgroundColor: '#9333ea',
+                        color: '#ffffff',
+                        fontSize: '12px',
+                        fontWeight: 700,
+                        border: 'none',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      ➕ Promoted Kong ({tile.suit} {tile.value})
+                    </button>
+                  ))}
 
-                {/* Auto-Hu Button */}
-                {canAutoHu && (
-                  <button
-                    type="button"
-                    onClick={handleTriggerHu}
-                    style={{
-                      padding: '8px 22px',
-                      borderRadius: '10px',
-                      backgroundColor: '#f59e0b',
-                      color: '#78350f',
-                      fontSize: '15px',
-                      fontWeight: 900,
-                      border: '2px solid #fbbf24',
-                      boxShadow: '0 0 20px rgba(245, 158, 11, 0.8)',
-                      cursor: 'pointer',
-                      animation: 'pulse-border 1.2s infinite alternate',
-                    }}
-                  >
-                    🀄 HU! (WIN)
-                  </button>
-                )}
+                  {/* Auto-Hu Button */}
+                  {canAutoHu && (
+                    <button
+                      type="button"
+                      onClick={handleTriggerHu}
+                      style={{
+                        padding: '8px 22px',
+                        borderRadius: '10px',
+                        backgroundColor: '#f59e0b',
+                        color: '#78350f',
+                        fontSize: '15px',
+                        fontWeight: 900,
+                        border: '2px solid #fbbf24',
+                        boxShadow: '0 0 20px rgba(245, 158, 11, 0.8)',
+                        cursor: 'pointer',
+                        animation: 'pulse-border 1.2s infinite alternate',
+                      }}
+                    >
+                      🀄 HU! (WIN)
+                    </button>
+                  )}
+                </div>
+
+                {/* Hand View */}
+                <HandView
+                  tiles={displayHand}
+                  melds={currentGameState.myMelds || []}
+                  selectedTileId={selectedTileId}
+                  onSelectTile={handleSelectTile}
+                  onDiscardTile={(t) => handleDiscard(t.id)}
+                  onReorderTiles={handleReorderTiles}
+                  onArrangeHand={() => {
+                    playTileClick();
+                  }}
+                  isPlayerTurn={isPlayerTurn}
+                  drawnTileId={
+                    isPlayerTurn &&
+                    currentGameState.myHand &&
+                    currentGameState.myHand.length % 3 === 2
+                      ? currentGameState.myHand[currentGameState.myHand.length - 1]?.id
+                      : null
+                  }
+                />
               </div>
-
-              {/* Hand View */}
-              <HandView
-                tiles={displayHand}
-                melds={currentGameState.myMelds || []}
-                selectedTileId={selectedTileId}
-                onSelectTile={handleSelectTile}
-                onDiscardTile={(t) => handleDiscard(t.id)}
-                onReorderTiles={handleReorderTiles}
-                onArrangeHand={() => {
-                  playTileClick();
-                }}
-                isPlayerTurn={isPlayerTurn}
-                drawnTileId={
-                  isPlayerTurn &&
-                  currentGameState.myHand &&
-                  currentGameState.myHand.length % 3 === 2
-                    ? currentGameState.myHand[currentGameState.myHand.length - 1]?.id
-                    : null
-                }
-              />
-            </div>
+            )}
 
             {/* Floating Claim Overlay */}
-            {currentGameState.claimOptions && (
+            {!isSpectator && currentGameState.claimOptions && (
               <ClaimOverlay
                 options={currentGameState.claimOptions}
                 secondsLeft={currentGameState.claimSecondsLeft}
@@ -881,7 +953,10 @@ export const App: React.FC = () => {
               playerNames={playerNames}
               winStats={isSingleplayer ? localGame.winStats : {}}
               winningHand={
-                currentGameState.roundResult?.winnerSeat === currentGameState.mySeat
+                currentGameState.roundResult?.winnerSeat !== undefined &&
+                currentGameState.openHands?.[currentGameState.roundResult.winnerSeat]
+                  ? currentGameState.openHands[currentGameState.roundResult.winnerSeat]
+                  : currentGameState.roundResult?.winnerSeat === currentGameState.mySeat
                   ? currentGameState.myHand
                   : undefined
               }

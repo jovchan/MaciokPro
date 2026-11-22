@@ -11,11 +11,12 @@ export function getMeldRepresentativeTile(meld: Meld): Tile {
 
 export interface OpponentViewProps {
   opponent: PublicPlayerState;
-  position: 'left' | 'top' | 'right';
+  position: 'left' | 'top' | 'right' | 'bottom';
   isCurrentTurn?: boolean;
   isDealer?: boolean;
   seatWind?: Wind;
   className?: string;
+  openHand?: Tile[];
 }
 
 export const OpponentView: React.FC<OpponentViewProps> = ({
@@ -25,6 +26,7 @@ export const OpponentView: React.FC<OpponentViewProps> = ({
   isDealer = false,
   seatWind,
   className = '',
+  openHand,
 }) => {
   const { nickname, isBot, tileCount, melds = [], winCount = 0, isConnected = true } = opponent;
   const [previewMeld, setPreviewMeld] = useState<Meld | null>(null);
@@ -166,7 +168,7 @@ export const OpponentView: React.FC<OpponentViewProps> = ({
         </div>
       </div>
 
-      {/* Opponent Concealed Hand Representation */}
+      {/* Opponent Concealed Hand Representation OR Open Hand in Spectator God-Eye Mode */}
       <div
         className="opponent-tiles-wrapper"
         style={{
@@ -180,32 +182,70 @@ export const OpponentView: React.FC<OpponentViewProps> = ({
           className="opponent-tiles-count"
           style={{ fontSize: '10px', color: '#94a3b8', fontWeight: 600, whiteSpace: 'nowrap' }}
         >
-          {tileCount} Tiles
+          {openHand ? openHand.length : tileCount} Tiles
         </span>
-        <div
-          className="opponent-facedown-strip"
-          style={{
-            display: 'flex',
-            flexDirection: isVertical ? 'column' : 'row',
-            alignItems: 'center',
-            gap: '1px',
-            maxHeight: isVertical ? '140px' : 'none',
-            overflow: 'hidden',
-          }}
-        >
-          {faceDownTiles.map((_, i) => (
+        {openHand && openHand.length > 0 ? (
+          isVertical ? (
             <div
-              key={i}
-              className="mahjong-tile tile-facedown"
-              style={{
-                width: isVertical ? 22 : 14,
-                height: isVertical ? 14 : 22,
-                borderRadius: '2px',
-                boxShadow: '0 1px 2px rgba(0,0,0,0.3)',
-              }}
-            />
-          ))}
-        </div>
+              className={`opponent-open-hand opponent-open-col opponent-open-col-${position}`}
+              data-testid={`open-hand-${opponent.seat}`}
+            >
+              {openHand.map((tile) => (
+                <TileView
+                  key={tile.id}
+                  tile={tile}
+                  size="sm"
+                  asDiv={true}
+                  className={`opponent-open-tile opponent-open-tile-${position}`}
+                  style={{
+                    transform: position === 'left' ? 'rotate(90deg)' : 'rotate(-90deg)',
+                    transformOrigin: 'center center',
+                  }}
+                />
+              ))}
+            </div>
+          ) : (
+            <div
+              className={`opponent-open-hand opponent-open-grid-2row opponent-open-grid-${position}`}
+              data-testid={`open-hand-${opponent.seat}`}
+            >
+              {openHand.map((tile) => (
+                <TileView
+                  key={tile.id}
+                  tile={tile}
+                  size="sm"
+                  asDiv={true}
+                  className={`opponent-open-tile opponent-open-tile-${position}`}
+                />
+              ))}
+            </div>
+          )
+        ) : (
+          <div
+            className="opponent-facedown-strip"
+            style={{
+              display: 'flex',
+              flexDirection: isVertical ? 'column' : 'row',
+              alignItems: 'center',
+              gap: '1px',
+              maxHeight: isVertical ? '140px' : 'none',
+              overflow: 'hidden',
+            }}
+          >
+            {faceDownTiles.map((_, i) => (
+              <div
+                key={i}
+                className="mahjong-tile tile-facedown"
+                style={{
+                  width: isVertical ? 22 : 14,
+                  height: isVertical ? 14 : 22,
+                  borderRadius: '2px',
+                  boxShadow: '0 1px 2px rgba(0,0,0,0.3)',
+                }}
+              />
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Exposed Melds */}

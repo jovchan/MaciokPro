@@ -14,6 +14,7 @@ export interface HandViewProps {
   disabled?: boolean;
   drawnTileId?: string | null;
   className?: string;
+  isSpectator?: boolean;
 }
 
 /**
@@ -52,7 +53,9 @@ export const HandView: React.FC<HandViewProps> = ({
   disabled = false,
   drawnTileId = null,
   className = '',
+  isSpectator = false,
 }) => {
+  const isEffectiveDisabled = disabled || isSpectator;
   const [orderedTiles, setOrderedTiles] = useState<Tile[]>(tiles);
   const [draggedTileId, setDraggedTileId] = useState<string | null>(null);
   const prevPropTilesRef = useRef<Tile[]>(tiles);
@@ -123,13 +126,13 @@ export const HandView: React.FC<HandViewProps> = ({
 
   // Tile click handler: clicking selected tile toggles or keeps selection, NEVER discards
   const handleTileClick = (tile: Tile) => {
-    if (disabled) return;
+    if (isEffectiveDisabled) return;
     onSelectTile?.(tile);
   };
 
   // HTML5 Drag and drop handlers
   const handleDragStart = (e: React.DragEvent, tile: Tile) => {
-    if (disabled) return;
+    if (isEffectiveDisabled) return;
     dragDropHandledRef.current = false;
     if (e.dataTransfer) {
       e.dataTransfer.effectAllowed = 'move';
@@ -140,7 +143,7 @@ export const HandView: React.FC<HandViewProps> = ({
   };
 
   const handleDragOver = (e: React.DragEvent, tile: Tile) => {
-    if (disabled) return;
+    if (isEffectiveDisabled) return;
     e.preventDefault();
     if (e.dataTransfer) {
       e.dataTransfer.dropEffect = 'move';
@@ -160,7 +163,7 @@ export const HandView: React.FC<HandViewProps> = ({
 
   const handleDragEnd = (e: React.DragEvent, tile: Tile) => {
     setDraggedTileId(null);
-    if (disabled) return;
+    if (isEffectiveDisabled) return;
 
     // Guard against duplicate discard: if a drop target (like table center dropzone or tile) already handled it
     // In HTML5, when a drop zone handles the drop, dropEffect is 'move' (or not 'none')
@@ -192,7 +195,7 @@ export const HandView: React.FC<HandViewProps> = ({
   const isTouchDraggingRef = useRef(false);
 
   const handleTouchStart = (e: React.TouchEvent, tile: Tile) => {
-    if (disabled) return;
+    if (isEffectiveDisabled) return;
     const touch = e.touches[0];
     touchStartPos.current = { x: touch.clientX, y: touch.clientY };
     touchTileRef.current = tile;
@@ -200,7 +203,7 @@ export const HandView: React.FC<HandViewProps> = ({
   };
 
   const handleTouchMove = (e: React.TouchEvent) => {
-    if (!touchStartPos.current || !touchTileRef.current || disabled) return;
+    if (!touchStartPos.current || !touchTileRef.current || isEffectiveDisabled) return;
     const touch = e.touches[0];
     const dx = touch.clientX - touchStartPos.current.x;
     const dy = touch.clientY - touchStartPos.current.y;
@@ -220,7 +223,7 @@ export const HandView: React.FC<HandViewProps> = ({
     isTouchDraggingRef.current = false;
     setDraggedTileId(null);
 
-    if (!wasDragging || !startTile || disabled) {
+    if (!wasDragging || !startTile || isEffectiveDisabled) {
       return;
     }
 
@@ -268,7 +271,7 @@ export const HandView: React.FC<HandViewProps> = ({
   }
 
   const handleArrange = () => {
-    if (disabled) return;
+    if (isEffectiveDisabled) return;
     const sortedBase = sortTiles(baseTiles);
     const nextOrder = drawnTile ? [...sortedBase, drawnTile] : sortedBase;
     setOrderedTiles(nextOrder);
@@ -289,7 +292,7 @@ export const HandView: React.FC<HandViewProps> = ({
         key={tile.id}
         data-testid={`hand-tile-${tile.id}`}
         data-tile-id={tile.id}
-        draggable={!disabled}
+        draggable={!isEffectiveDisabled}
         onDragStart={(e) => handleDragStart(e, tile)}
         onDragOver={(e) => handleDragOver(e, tile)}
         onDrop={(e) => handleDrop(e, tile)}
@@ -301,7 +304,7 @@ export const HandView: React.FC<HandViewProps> = ({
         style={{
           display: 'inline-flex',
           alignItems: 'flex-end',
-          cursor: disabled ? 'default' : 'grab',
+          cursor: isEffectiveDisabled ? 'default' : 'grab',
           opacity: isDragging ? 0.4 : 1,
           touchAction: 'none',
           userSelect: 'none',
@@ -311,7 +314,7 @@ export const HandView: React.FC<HandViewProps> = ({
           tile={tile}
           isSelected={selectedTileId === tile.id}
           onClick={() => handleTileClick(tile)}
-          disabled={disabled}
+          disabled={isEffectiveDisabled}
           size="md"
           className="hand-rack-tile"
         />
@@ -361,7 +364,7 @@ export const HandView: React.FC<HandViewProps> = ({
             aria-label="Arrange Hand"
             title="Arrange Hand"
             onClick={handleArrange}
-            disabled={disabled}
+            disabled={isEffectiveDisabled}
             className="hand-arrange-btn"
           >
             <ArrangeIcon size={18} />

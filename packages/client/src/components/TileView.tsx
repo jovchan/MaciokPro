@@ -11,6 +11,7 @@ export interface TileViewProps {
   disabled?: boolean;
   className?: string;
   asDiv?: boolean;
+  style?: React.CSSProperties;
 }
 
 const CHINESE_NUMBERS: Record<number, string> = {
@@ -67,6 +68,7 @@ export const TileView: React.FC<TileViewProps> = ({
   disabled = false,
   className = '',
   asDiv = false,
+  style,
 }) => {
   const ariaLabel = getTileAriaLabel(tile, faceDown);
 
@@ -78,17 +80,20 @@ export const TileView: React.FC<TileViewProps> = ({
   }[size];
 
   if (faceDown || !tile) {
+    const facedownStyle: React.CSSProperties = {
+      width: `${sizeStyles.width}px`,
+      height: `${sizeStyles.height}px`,
+      border: '1px solid rgba(0,0,0,0.3)',
+      ...style,
+    };
+
     if (asDiv) {
       return (
         <div
           role="img"
           aria-label={ariaLabel}
           className={`mahjong-tile tile-facedown ${className}`}
-          style={{
-            width: `${sizeStyles.width}px`,
-            height: `${sizeStyles.height}px`,
-            border: '1px solid rgba(0,0,0,0.3)',
-          }}
+          style={facedownStyle}
         >
           <div
             style={{
@@ -117,10 +122,8 @@ export const TileView: React.FC<TileViewProps> = ({
         onClick={onClick}
         className={`mahjong-tile tile-facedown ${className}`}
         style={{
-          width: `${sizeStyles.width}px`,
-          height: `${sizeStyles.height}px`,
+          ...facedownStyle,
           cursor: onClick && !disabled ? 'pointer' : 'default',
-          border: '1px solid rgba(0,0,0,0.3)',
         }}
       >
         <div
@@ -171,6 +174,7 @@ export const TileView: React.FC<TileViewProps> = ({
     userSelect: 'none',
     position: 'relative',
     boxSizing: 'border-box',
+    ...style,
   };
 
   if (asDiv) {
