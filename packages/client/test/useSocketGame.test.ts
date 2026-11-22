@@ -329,4 +329,69 @@ describe('useSocketGame Hook', () => {
     });
     expect(result.current.gameState?.roomId).toBe('ROOM999');
   });
+
+  it('exposes isSpectator, spectatorQueuePosition, and openHands derived from gameState', () => {
+    const { result } = renderHook(() => useSocketGame({ autoConnect: true }));
+
+    // Initially null / false
+    expect(result.current.isSpectator).toBe(false);
+    expect(result.current.spectatorQueuePosition).toBeNull();
+    expect(result.current.openHands).toBeNull();
+
+    const roomStateHandler = mockSocket.on.mock.calls.find((c) => c[0] === 'ROOM_STATE')?.[1];
+
+    // Spectator state
+    const mockSpectatorState = {
+      roomId: 'SPEC1',
+      mode: '4P',
+      status: 'PLAYING',
+      dealerSeat: 0,
+      currentTurnSeat: 0,
+      tableWind: 'east',
+      wallCount: 84,
+      lastDiscard: null,
+      lastDiscardSeat: null,
+      myHand: [],
+      opponents: [],
+      isSpectator: true,
+      spectatorQueuePosition: 2,
+      openHands: {
+        0: [{ id: 'tong-1-0', suit: 'tong', value: 1, index: 0 }],
+        1: [{ id: 'tiao-2-0', suit: 'tiao', value: 2, index: 0 }],
+      },
+    };
+
+    act(() => {
+      roomStateHandler(mockSpectatorState);
+    });
+
+    expect(result.current.isSpectator).toBe(true);
+    expect(result.current.spectatorQueuePosition).toBe(2);
+    expect(result.current.openHands).toEqual(mockSpectatorState.openHands);
+
+    // Active player state
+    const mockPlayerState = {
+      roomId: 'SPEC1',
+      mode: '4P',
+      status: 'PLAYING',
+      dealerSeat: 0,
+      currentTurnSeat: 0,
+      tableWind: 'east',
+      wallCount: 84,
+      lastDiscard: null,
+      lastDiscardSeat: null,
+      mySeat: 0,
+      myHand: [{ id: 'tong-1-0', suit: 'tong', value: 1, index: 0 }],
+      opponents: [],
+      isSpectator: false,
+    };
+
+    act(() => {
+      roomStateHandler(mockPlayerState);
+    });
+
+    expect(result.current.isSpectator).toBe(false);
+    expect(result.current.spectatorQueuePosition).toBeNull();
+    expect(result.current.openHands).toBeNull();
+  });
 });

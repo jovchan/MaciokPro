@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { GameRoom } from '../src/room';
 import { createTile } from '@mahcok/shared';
 
@@ -605,6 +605,151 @@ describe('Authoritative GameRoom Lifecycle', () => {
       const result = room.handlePlayerLeave('host-1');
 
       expect(result.roomDestroyed).toBe(true);
+    });
+  });
+
+  describe('Spectator Queueing and Round-End Bot Takeover', () => {
+    it('enqueues spectator with 1-based position and preserves queue order', () => {
+      room.addPlayer('p0', 'Player 0');
+      room.addPlayer('p1', 'Player 1');
+      room.addPlayer('p2', 'Player 2');
+      room.addPlayer('p3', 'Player 3');
+
+      expect(room.isFull).toBe(true);
+
+      const pos1 = room.addSpectator('spec-1', 'Spectator 1');
+      expect(pos1).toBe(1);
+      expect(room.spectatorQueue).toEqual(['spec-1']);
+      expect(room.spectators.get('spec-1')?.nickname).toBe('Spectator 1');
+
+      const pos2 = room.addSpectator('spec-2', 'Spectator 2');
+      expect(pos2).toBe(2);
+      expect(room.spectatorQueue).toEqual(['spec-1', 'spec-2']);
+
+      // Duplicate add returns existing 1-based position
+      const posAgain = room.addSpectator('spec-1', 'Spectator 1');
+      expect(posAgain).toBe(1);
+
+      // Removing spectator updates map and queue
+      room.removeSpectator('spec-1');
+      expect(room.spectators.has('spec-1')).toBe(false);
+      expect(room.spectatorQueue).toEqual(['spec-2']);
+    });
+
+    it('provides role-based state sanitization (openHands for spectators, concealed for seated players)', () => {
+      room.addPlayer('p0', 'Player 0');
+      room.fillWithBots();
+      room.startGame();
+
+      room.addSpectator('spec-1', 'Spectator 1');
+
+      // Spectator view
+      const spectatorState = room.getSanitizedState('spec-1');
+      expect(spectatorState.isSpectator).toBe(true);
+      expect(spectatorState.spectatorQueuePosition).toBe(1);
+      expect(spectatorState.mySeat).toBeUndefined();
+      expect(spectatorState.myHand).toEqual([]);
+      expect(spectatorState.openHands).toBeDefined();
+      expect(Object.keys(spectatorState.openHands!)).toHaveLength(4);
+      for (let s = 0; s < 4; s++) {
+        expect(spectatorState.openHands![s].length).toBeGreaterThanOrEqual(13);
+      }
+      expect(spectatorState.opponents).toHaveLength(4);
+
+      // Active seated player view
+      const playerState = room.getSanitizedState('p0');
+      expect(playerState.isSpectator).toBe(false);
+      expect(playerState.spectatorQueuePosition).toBeUndefined();
+      expect(playerState.openHands).toBeUndefined();
+      expect(playerState.mySeat).toBe(0);
+      expect(playerState.myHand!.length).toBeGreaterThanOrEqual(13);
+      expect(playerState.opponents).toHaveLength(3);
+    });
+
+    it('promotes queued spectators to bot seats on nextRound() FIFO and resets winCount', () => {
+      room.addPlayer('host-1', 'HostPlayer');
+      room.fillWithBots();
+      room.startGame();
+
+      // Bot wins in seat 1, give them some winCount
+      room.players[1]!.winCount = 3;
+
+      room.addSpectator('spec-1', 'Alice');
+      room.addSpectator('spec-2', 'Bob');
+
+      // End round
+      room.status = 'ROUND_OVER';
+      room.roundResult = { isDraw: true };
+
+      room.nextRound();
+
+      // Seat 0 was host-1 (human) -> remains host-1
+      expect(room.players[0]!.id).toBe('host-1');
+      expect(room.players[0]!.isBot).toBe(false);
+
+      // Seat 1 was a bot -> taken over by first spectator (Alice)
+      expect(room.players[1]!.id).toBe('spec-1');
+      expect(room.players[1]!.nickname).toBe('Alice');
+      expect(room.players[1]!.isBot).toBe(false);
+      expect(room.players[1]!.isConnected).toBe(true);
+      expect(room.players[1]!.winCount).toBe(0);
+
+      // Seat 2 was a bot -> taken over by second spectator (Bob)
+      expect(room.players[2]!.id).toBe('spec-2');
+      expect(room.players[2]!.nickname).toBe('Bob');
+      expect(room.players[2]!.isBot).toBe(false);
+      expect(room.players[2]!.isConnected).toBe(true);
+      expect(room.players[2]!.winCount).toBe(0);
+
+      // Seat 3 remains bot
+      expect(room.players[3]!.isBot).toBe(true);
+
+      // Both spectators removed from queue and spectators map
+      expect(room.spectators.size).toBe(0);
+      expect(room.spectatorQueue).toHaveLength(0);
+
+      // Game started new round
+      expect(room.status).toBe('PLAYING');
+    });
+
+    it('auto-advances ROUND_OVER via 8s timer when all seated players are bots and spectator is queued', () => {
+      vi.useFakeTimers();
+
+      room.fillWithBots();
+      room.startGame();
+
+      room.addSpectator('spec-1', 'Alice');
+
+      room.status = 'ROUND_OVER';
+      room.roundResult = { isDraw: true };
+      room.checkRoundOverAutoAdvance();
+
+      expect(room.status).toBe('ROUND_OVER');
+
+      // Fast-forward 8 seconds
+      vi.advanceTimersByTime(8000);
+
+      expect(room.status).toBe('PLAYING');
+      expect(room.players[0]!.id).toBe('spec-1');
+      expect(room.players[0]!.isBot).toBe(false);
+
+      vi.useRealTimers();
+    });
+
+    it('does not destroy room when human leaves if spectators are queued, and migrates host to spectator', () => {
+      room.addPlayer('host-1', 'HostPlayer');
+      room.fillWithBots();
+      room.startGame();
+
+      room.addSpectator('spec-1', 'Alice');
+
+      const result = room.handlePlayerLeave('host-1');
+      expect(result.roomDestroyed).toBe(false);
+      expect(room.hostId).toBe('spec-1');
+
+      // Removing the spectator now destroys the room as no humans remain
+      const specLeave = room.handlePlayerLeave('spec-1');
+      expect(specLeave.roomDestroyed).toBe(true);
     });
   });
 });

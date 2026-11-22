@@ -34,6 +34,9 @@ export interface UseSocketGameReturn {
   canAutoHu: boolean;
   concealedKongs: Tile[][];
   promotedKongs: { tile: Tile; meld: Meld }[];
+  isSpectator: boolean;
+  spectatorQueuePosition: number | null;
+  openHands: Record<number, Tile[]> | null;
   createRoom: (
     mode?: GameMode,
     nickname?: string
@@ -365,6 +368,10 @@ export function useSocketGame(options: SocketGameOptions = {}): UseSocketGameRet
   const concealedKongs = isPlayerTurn ? findConcealedKongs(myHand) : [];
   const promotedKongs = isPlayerTurn ? findPromotedKongs(myHand, myMelds) : [];
 
+  const isSpectator = Boolean(gameState?.isSpectator);
+  const spectatorQueuePosition = gameState?.spectatorQueuePosition ?? null;
+  const openHands = gameState?.openHands ?? null;
+
   return {
     socket: socketRef.current,
     connected,
@@ -375,6 +382,9 @@ export function useSocketGame(options: SocketGameOptions = {}): UseSocketGameRet
     canAutoHu,
     concealedKongs,
     promotedKongs,
+    isSpectator,
+    spectatorQueuePosition,
+    openHands,
     createRoom,
     joinRoom,
     fillWithBots,

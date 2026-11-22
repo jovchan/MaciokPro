@@ -12,6 +12,12 @@ export function broadcastRoomState(io: Server, room: GameRoom): void {
     }
   }
 
+  for (const spectatorId of room.spectators.keys()) {
+    seatedIds.add(spectatorId);
+    const state = room.getSanitizedState(spectatorId);
+    io.to(spectatorId).emit('ROOM_STATE', state);
+  }
+
   const spectatorState = room.getSanitizedState('__spectator__');
   io.to(room.id).except(Array.from(seatedIds)).emit('ROOM_STATE', spectatorState);
 }
@@ -66,7 +72,13 @@ export function setupSocketHandlers(
       'JOIN_ROOM',
       (
         data: { roomId: string; nickname?: string },
-        callback?: (res: { ok: boolean; roomId?: string; error?: string }) => void
+        callback?: (res: {
+          ok: boolean;
+          roomId?: string;
+          error?: string;
+          isSpectator?: boolean;
+          queuePosition?: number;
+        }) => void
       ) => {
         const { roomId, nickname } = data;
         const room = rooms.get(roomId?.toUpperCase());
@@ -78,17 +90,11 @@ export function setupSocketHandlers(
           return;
         }
 
-        if (room.isFull) {
-          const err = 'Room is full';
-          socket.emit('ERROR', { message: err });
-          callback?.({ ok: false, error: err });
-          return;
-        }
-
-        if (room.status !== 'WAITING_LOBBY') {
-          const err = 'Game already in progress';
-          socket.emit('ERROR', { message: err });
-          callback?.({ ok: false, error: err });
+        if (room.isFull || room.status !== 'WAITING_LOBBY') {
+          const queuePosition = room.addSpectator(socket.id, nickname?.trim() || 'Spectator');
+          socket.join(room.id);
+          broadcastRoomState(io, room);
+          callback?.({ ok: true, roomId: room.id, isSpectator: true, queuePosition });
           return;
         }
 
@@ -301,6 +307,17 @@ export function setupSocketHandlers(
           return;
         }
 
+        const isHost = room.hostId === socket.id;
+        const isHostBot = !room.players.some((p) => p !== null && !p.isBot && p.id === room.hostId);
+        const isFirstSpectator = room.spectatorQueue.length > 0 && socket.id === room.spectatorQueue[0];
+
+        if (!isHost && !(isHostBot && isFirstSpectator)) {
+          const err = 'Only the host or top spectator can start the next round';
+          socket.emit('ERROR', { message: err });
+          callback?.({ ok: false, error: err });
+          return;
+        }
+
         room.nextRound();
         broadcastRoomState(io, room);
         callback?.({ ok: true });
@@ -318,7 +335,7 @@ export function setupSocketHandlers(
           for (const r of rooms.values()) {
             if (
               r.players.some((p) => p !== null && p.id === socket.id) ||
-              ((r as any).spectators && (r as any).spectators.has(socket.id))
+              r.spectators.has(socket.id)
             ) {
               room = r;
               break;
@@ -335,6 +352,27 @@ export function setupSocketHandlers(
         }
 
         socket.leave(room.id);
+
+        if (room.spectators.has(socket.id)) {
+          room.removeSpectator(socket.id);
+          if (room.hostId === socket.id) {
+            room.migrateHost(socket.id);
+          }
+          const hasHumans = room.players.some((p) => Boolean(p && !p.isBot && p.isConnected));
+          const hasSpectators = room.spectators.size > 0;
+          if (!hasHumans && !hasSpectators) {
+            room.destroy();
+            if (typeof (io as any).socketsLeave === 'function') {
+              (io as any).socketsLeave(room.id);
+            }
+            rooms.delete(room.id);
+          } else {
+            broadcastRoomState(io, room);
+          }
+          callback?.({ ok: true });
+          return;
+        }
+
         const { roomDestroyed } = room.handlePlayerLeave(socket.id);
 
         if (roomDestroyed) {
@@ -353,8 +391,25 @@ export function setupSocketHandlers(
     socket.on('disconnect', () => {
       for (const [roomId, room] of rooms.entries()) {
         const isPlayer = room.players.some((p) => p !== null && p.id === socket.id);
-        const isSpectator = (room as any).spectators && (room as any).spectators.has(socket.id);
-        if (isPlayer || isSpectator) {
+        const isSpectator = room.spectators.has(socket.id);
+        if (isSpectator) {
+          socket.leave(room.id);
+          room.removeSpectator(socket.id);
+          if (room.hostId === socket.id) {
+            room.migrateHost(socket.id);
+          }
+          const hasHumans = room.players.some((p) => Boolean(p && !p.isBot && p.isConnected));
+          const hasSpectators = room.spectators.size > 0;
+          if (!hasHumans && !hasSpectators) {
+            room.destroy();
+            if (typeof (io as any).socketsLeave === 'function') {
+              (io as any).socketsLeave(room.id);
+            }
+            rooms.delete(roomId);
+          } else {
+            broadcastRoomState(io, room);
+          }
+        } else if (isPlayer) {
           socket.leave(room.id);
           const { roomDestroyed } = room.handlePlayerLeave(socket.id);
           if (roomDestroyed) {

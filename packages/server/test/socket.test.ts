@@ -62,10 +62,13 @@ class MockServer extends EventEmitter {
           }
         }
       },
-      except: (exceptId: string) => ({
+      except: (exceptTarget: string | string[]) => ({
         emit: (event: string, ...args: any[]) => {
           for (const sock of this.sockets.values()) {
-            if (sock.id !== exceptId && sock.rooms.has(target)) {
+            const isExcluded = Array.isArray(exceptTarget)
+              ? exceptTarget.includes(sock.id)
+              : sock.id === exceptTarget;
+            if (!isExcluded && sock.rooms.has(target)) {
               sock.emit(event, ...args);
             }
           }
@@ -504,5 +507,164 @@ describe('Socket Handler Suite', () => {
     expect(secondRoom.status).toBe('WAITING_LOBBY');
     expect(secondRoom.playerCount).toBe(1);
     expect(secondRoom.hostId).toBe('host-1');
+  });
+
+  it('allows joining in-progress or full game as spectator and receives spectator ROOM_STATE', () => {
+    const io = new MockServer();
+    const rooms = new Map<string, GameRoom>();
+    setupSocketHandlers(io as any, rooms);
+
+    const host = new MockSocket('host-1');
+    io.connectSocket(host);
+
+    let roomId = '';
+    host.emit('CREATE_ROOM', { mode: '4P', nickname: 'Host' }, (res: any) => {
+      roomId = res.roomId;
+    });
+
+    // Fill bots and start game so room is in progress and full
+    host.emit('FILL_BOTS', { roomId });
+    host.emit('START_GAME', { roomId });
+
+    const spectator = new MockSocket('spec-1');
+    io.connectSocket(spectator);
+
+    let joinRes: any;
+    spectator.emit('JOIN_ROOM', { roomId, nickname: 'Watcher' }, (res: any) => {
+      joinRes = res;
+    });
+
+    expect(joinRes.ok).toBe(true);
+    expect(joinRes.isSpectator).toBe(true);
+    expect(joinRes.queuePosition).toBe(1);
+    expect(spectator.rooms.has(roomId)).toBe(true);
+
+    const room = rooms.get(roomId)!;
+    expect(room.spectators.size).toBe(1);
+    expect(room.spectatorQueue).toEqual(['spec-1']);
+
+    // Check emitted ROOM_STATE on spectator
+    const roomStateEvents = spectator.emittedEvents.filter((e) => e.event === 'ROOM_STATE');
+    expect(roomStateEvents.length).toBeGreaterThanOrEqual(1);
+    const latestState = roomStateEvents[roomStateEvents.length - 1].args[0];
+    expect(latestState.isSpectator).toBe(true);
+    expect(latestState.spectatorQueuePosition).toBe(1);
+    expect(latestState.openHands).toBeDefined();
+    expect(latestState.mySeat).toBeUndefined();
+  });
+
+  it('enforces NEXT_ROUND authorization: allows host or #1 spectator when host is bot', () => {
+    const io = new MockServer();
+    const rooms = new Map<string, GameRoom>();
+    setupSocketHandlers(io as any, rooms);
+
+    const host = new MockSocket('host-1');
+    const guest = new MockSocket('guest-1');
+    const spec1 = new MockSocket('spec-1');
+    const spec2 = new MockSocket('spec-2');
+
+    io.connectSocket(host);
+    io.connectSocket(guest);
+    io.connectSocket(spec1);
+    io.connectSocket(spec2);
+
+    let roomId = '';
+    host.emit('CREATE_ROOM', { mode: '4P', nickname: 'Host' }, (res: any) => {
+      roomId = res.roomId;
+    });
+
+    guest.emit('JOIN_ROOM', { roomId, nickname: 'Guest' });
+    host.emit('FILL_BOTS', { roomId });
+    host.emit('START_GAME', { roomId });
+
+    const room = rooms.get(roomId)!;
+    room.status = 'ROUND_OVER';
+    room.roundResult = { isDraw: true };
+
+    // Guest tries to call NEXT_ROUND while host is active human -> rejected
+    let guestRes: any;
+    guest.emit('NEXT_ROUND', { roomId }, (res: any) => {
+      guestRes = res;
+    });
+    expect(guestRes?.ok).toBe(false);
+
+    // Host calls NEXT_ROUND -> accepted
+    let hostRes: any;
+    host.emit('NEXT_ROUND', { roomId }, (res: any) => {
+      hostRes = res;
+    });
+    expect(hostRes?.ok).toBe(true);
+
+    // Spectators join while game is in progress
+    spec1.emit('JOIN_ROOM', { roomId, nickname: 'Spec1' });
+    spec2.emit('JOIN_ROOM', { roomId, nickname: 'Spec2' });
+    expect(room.spectatorQueue).toEqual(['spec-1', 'spec-2']);
+
+    // End round again
+    room.status = 'ROUND_OVER';
+    room.roundResult = { isDraw: true };
+
+    // Host and guest leave -> all seated players are bots, but room survives because spectators exist
+    host.emit('LEAVE_ROOM', { roomId });
+    guest.emit('LEAVE_ROOM', { roomId });
+    expect(rooms.has(roomId)).toBe(true);
+    expect(room.players.every((p) => p!.isBot)).toBe(true);
+    expect(room.spectatorQueue).toEqual(['spec-1', 'spec-2']);
+
+    // Spec2 (#2 spectator) tries to call NEXT_ROUND -> rejected
+    let spec2Res: any;
+    spec2.emit('NEXT_ROUND', { roomId }, (res: any) => {
+      spec2Res = res;
+    });
+    expect(spec2Res?.ok).toBe(false);
+
+    // Spec1 (#1 spectator) calls NEXT_ROUND -> accepted!
+    let spec1Res: any;
+    spec1.emit('NEXT_ROUND', { roomId }, (res: any) => {
+      spec1Res = res;
+    });
+    expect(spec1Res?.ok).toBe(true);
+
+    // Spec1 was promoted to Seat 0 and Spec2 to Seat 1!
+    expect(room.players[0]!.id).toBe('spec-1');
+    expect(room.players[0]!.isBot).toBe(false);
+    expect(room.players[1]!.id).toBe('spec-2');
+    expect(room.players[1]!.isBot).toBe(false);
+  });
+
+  it('removes spectator on LEAVE_ROOM and disconnects room when 0 humans remain', () => {
+    const io = new MockServer();
+    const rooms = new Map<string, GameRoom>();
+    setupSocketHandlers(io as any, rooms);
+
+    const host = new MockSocket('host-1');
+    io.connectSocket(host);
+
+    let roomId = '';
+    host.emit('CREATE_ROOM', { mode: '4P', nickname: 'Host' }, (res: any) => {
+      roomId = res.roomId;
+    });
+
+    host.emit('FILL_BOTS', { roomId });
+    host.emit('START_GAME', { roomId });
+
+    const spec = new MockSocket('spec-1');
+    io.connectSocket(spec);
+    spec.emit('JOIN_ROOM', { roomId, nickname: 'Spec' });
+
+    const room = rooms.get(roomId)!;
+    expect(room.spectators.size).toBe(1);
+
+    // Host leaves -> bot takeover, room still has spectator so it stays alive
+    host.emit('LEAVE_ROOM', { roomId });
+    expect(rooms.has(roomId)).toBe(true);
+
+    // Spectator leaves -> 0 humans remain -> room destroyed
+    let specLeaveRes: any;
+    spec.emit('LEAVE_ROOM', { roomId }, (res: any) => {
+      specLeaveRes = res;
+    });
+    expect(specLeaveRes?.ok).toBe(true);
+    expect(rooms.has(roomId)).toBe(false);
   });
 });
