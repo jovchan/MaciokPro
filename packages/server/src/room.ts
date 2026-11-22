@@ -34,6 +34,7 @@ export class GameRoom {
   public readonly mode: GameMode;
   public readonly capacity: number;
   public hostId: string | null = null;
+  public hostSeat: number = 0;
   public status: GameStatus = 'WAITING_LOBBY';
   public dealerSeat: PlayerSeat = 0;
   public currentTurnSeat: PlayerSeat = 0;
@@ -83,6 +84,7 @@ export class GameRoom {
 
     if (this.hostId === null) {
       this.hostId = socketId;
+      this.hostSeat = seat;
     }
 
     this.players[seat] = {
@@ -791,8 +793,8 @@ export class GameRoom {
     this.startGame();
   }
 
-  public getSanitizedState(socketId: string): PublicTableState {
-    const me = this.players.find((p) => p !== null && p.id === socketId);
+  public getSanitizedState(socketId?: string): PublicTableState {
+    const me = socketId ? this.players.find((p) => p !== null && p.id === socketId) : undefined;
     const mySeat = me ? me.seat : undefined;
     const myHand = me ? [...me.hand] : undefined;
     const myMelds = me ? [...me.melds] : undefined;
@@ -819,6 +821,7 @@ export class GameRoom {
       mode: this.mode,
       status: this.status,
       dealerSeat: this.dealerSeat,
+      hostSeat: this.hostSeat,
       currentTurnSeat: this.currentTurnSeat,
       tableWind: this.tableWind,
       wallCount: this.wall.length,

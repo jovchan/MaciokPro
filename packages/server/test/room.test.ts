@@ -339,6 +339,8 @@ describe('Authoritative GameRoom Lifecycle', () => {
 
     const t = (suit: any, val: any, idx = 0) => createTile(suit, val, idx);
     // Give Seat 2 only a pair (eligible for Pong, but NOT Kong)
+    room.players[1]!.hand = [];
+    room.players[3]!.hand = [];
     room.players[2]!.hand = [
       t('dragon', 'green', 0),
       t('dragon', 'green', 1),
@@ -434,5 +436,16 @@ describe('Authoritative GameRoom Lifecycle', () => {
 
     const sanitized = room.getSanitizedState('host-123');
     expect(sanitized.turnSecondsLeft).toBe(30);
+  });
+
+  it('initializes hostSeat to 0 and includes hostSeat in getSanitizedState decoupled from dealerSeat', () => {
+    expect(room.hostSeat).toBe(0);
+    room.addPlayer('host-123', 'HostPlayer');
+    room.fillWithBots();
+    room.dealerSeat = 2; // Dealer can change independently of host
+
+    const sanitized = room.getSanitizedState('host-123');
+    expect(sanitized.hostSeat).toBe(0);
+    expect(sanitized.dealerSeat).toBe(2);
   });
 });

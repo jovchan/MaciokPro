@@ -69,6 +69,12 @@ export interface PublicPlayerState {
   isConnected?: boolean;
 }
 
+export interface SpectatorInfo {
+  id: string;
+  nickname: string;
+  joinedAt: number;
+}
+
 export interface TaiItem {
   name: string;
   tai: number;
@@ -94,6 +100,7 @@ export interface PublicTableState {
   mode: GameMode;
   status: GameStatus;
   dealerSeat: PlayerSeat;
+  hostSeat?: number;
   currentTurnSeat: PlayerSeat;
   tableWind: Wind;
   wallCount: number;
@@ -108,6 +115,9 @@ export interface PublicTableState {
   turnSecondsLeft?: number;
   claimOptions?: ClaimOptions | null;
   roundResult?: RoundResult | null;
+  isSpectator?: boolean;
+  spectatorQueuePosition?: number;
+  openHands?: Record<number, Tile[]>;
 }
 
 export interface ScoringParams {

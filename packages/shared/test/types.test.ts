@@ -7,6 +7,9 @@ import {
   NUMERIC_SUITS,
   WINDS,
   DRAGONS,
+  SpectatorInfo,
+  PublicTableState,
+  Tile,
 } from '../src/types';
 
 describe('Tile Types and Helpers', () => {
@@ -117,5 +120,43 @@ describe('Tile Types and Helpers', () => {
     expect(NUMERIC_SUITS).toEqual(['tong', 'tiao', 'wan']);
     expect(WINDS).toEqual(['east', 'south', 'west', 'north']);
     expect(DRAGONS).toEqual(['red', 'green', 'white']);
+  });
+
+  it('supports SpectatorInfo and extended PublicTableState fields', () => {
+    const spectator: SpectatorInfo = {
+      id: 'spec-1',
+      nickname: 'Watcher',
+      joinedAt: 1700000000000,
+    };
+    expect(spectator.id).toBe('spec-1');
+    expect(spectator.nickname).toBe('Watcher');
+    expect(spectator.joinedAt).toBe(1700000000000);
+
+    const openHandsSample: Record<number, Tile[]> = {
+      0: [createTile('tong', 1, 0)],
+    };
+
+    const state: PublicTableState = {
+      roomId: 'ROOM-1',
+      mode: '4P',
+      status: 'PLAYING',
+      dealerSeat: 1,
+      hostSeat: 0,
+      currentTurnSeat: 0,
+      tableWind: 'east',
+      wallCount: 70,
+      lastDiscard: null,
+      lastDiscardSeat: null,
+      opponents: [],
+      isSpectator: true,
+      spectatorQueuePosition: 1,
+      openHands: openHandsSample,
+    };
+
+    expect(state.hostSeat).toBe(0);
+    expect(state.dealerSeat).toBe(1); // decoupled from hostSeat
+    expect(state.isSpectator).toBe(true);
+    expect(state.spectatorQueuePosition).toBe(1);
+    expect(state.openHands).toEqual(openHandsSample);
   });
 });
