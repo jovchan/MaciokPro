@@ -167,6 +167,8 @@ export function useSocketGame(options: SocketGameOptions = {}): UseSocketGameRet
         }
 
         hasLeftRef.current = false;
+        gameStateRef.current = null;
+        setGameState(null);
         setHostLeft(false);
 
         socket.emit('CREATE_ROOM', { mode, nickname }, (res: { ok: boolean; roomId?: string; error?: string }) => {
@@ -190,6 +192,8 @@ export function useSocketGame(options: SocketGameOptions = {}): UseSocketGameRet
         }
 
         hasLeftRef.current = false;
+        gameStateRef.current = null;
+        setGameState(null);
         setHostLeft(false);
 
         socket.emit('JOIN_ROOM', { roomId: roomId.trim().toUpperCase(), nickname }, (res: { ok: boolean; roomId?: string; error?: string }) => {
@@ -327,15 +331,16 @@ export function useSocketGame(options: SocketGameOptions = {}): UseSocketGameRet
   }, []);
 
   const leaveRoom = useCallback(() => {
-    hasLeftRef.current = true;
     const socket = socketRef.current;
     const roomId = gameStateRef.current?.roomId;
-    if (socket && roomId) {
-      socket.emit('LEAVE_ROOM', { roomId }, () => {});
-    }
+    gameStateRef.current = null;
     setGameState(null);
     setError(null);
     setHostLeft(false);
+    hasLeftRef.current = true;
+    if (socket && roomId) {
+      socket.emit('LEAVE_ROOM', { roomId }, () => {});
+    }
   }, []);
 
   const isPlayerTurn = Boolean(

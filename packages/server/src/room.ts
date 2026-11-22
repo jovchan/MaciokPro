@@ -685,6 +685,12 @@ export class GameRoom {
       return true;
     }
 
+    if (player.isBot) {
+      this.triggerBotTurn(seat);
+    } else {
+      this.startTurnTimer();
+    }
+
     this.notifyStateChange();
     return true;
   }
@@ -726,6 +732,12 @@ export class GameRoom {
       this.endRoundWithWin(seat, undefined, replacement, true);
       this.notifyStateChange();
       return true;
+    }
+
+    if (player.isBot) {
+      this.triggerBotTurn(seat);
+    } else {
+      this.startTurnTimer();
     }
 
     this.notifyStateChange();

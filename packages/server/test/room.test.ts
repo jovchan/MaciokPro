@@ -448,4 +448,48 @@ describe('Authoritative GameRoom Lifecycle', () => {
     expect(sanitized.hostSeat).toBe(0);
     expect(sanitized.dealerSeat).toBe(2);
   });
+
+  it('resets turn timer to 30s on concealed kong and promoted kong for human player', () => {
+    const t = (suit: any, val: any, idx = 0) => createTile(suit, val, idx);
+    room.addPlayer('s1', 'P1');
+    room.addPlayer('s2', 'P2');
+    room.fillWithBots();
+    room.startGame();
+
+    // Force seat 0 turn and mutate turnSecondsLeft
+    room.currentTurnSeat = 0;
+    room.turnSecondsLeft = 10;
+
+    // Give player 0 four dragons for concealed kong
+    room.players[0]!.hand = [
+      t('dragon', 'red', 0),
+      t('dragon', 'red', 1),
+      t('dragon', 'red', 2),
+      t('dragon', 'red', 3),
+      t('wan', 1, 0),
+    ];
+    room.wall = [t('wan', 2, 0)];
+
+    const declared = room.declareConcealedKong(0, t('dragon', 'red', 0));
+    expect(declared).toBe(true);
+    expect(room.turnSecondsLeft).toBe(30);
+
+    // Now test promoted kong resetting turnSecondsLeft
+    room.turnSecondsLeft = 5;
+    room.players[0]!.melds = [
+      {
+        type: 'pong',
+        tiles: [t('tong', 1, 0), t('tong', 1, 1), t('tong', 1, 2)],
+        sourceSeat: 1,
+        isConcealed: false,
+      },
+    ];
+    const fourthTong = t('tong', 1, 3);
+    room.players[0]!.hand = [fourthTong, t('wan', 1, 0)];
+    room.wall = [t('wan', 3, 0)];
+
+    const promoted = room.declarePromotedKong(0, fourthTong.id);
+    expect(promoted).toBe(true);
+    expect(room.turnSecondsLeft).toBe(30);
+  });
 });

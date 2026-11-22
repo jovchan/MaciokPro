@@ -47,4 +47,18 @@ describe('TableCenter Component', () => {
     expect(lastDiscardBtn).toBeDefined();
     expect(lastDiscardBtn.className).toContain('tile-last-discard');
   });
+
+  it('renders default maxTurnSeconds 30 when turnSecondsLeft is 30', () => {
+    render(
+      <TableCenter
+        tableWind="east"
+        wallCount={60}
+        currentTurnSeat={0}
+        mySeat={0}
+        turnSecondsLeft={30}
+      />
+    );
+
+    expect(screen.getByText('30')).toBeDefined();
+  });
 });

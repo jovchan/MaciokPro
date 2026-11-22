@@ -323,12 +323,18 @@ export function setupSocketHandlers(
         }
 
         if (!room) {
+          if (data?.roomId) {
+            socket.leave(data.roomId.toUpperCase());
+          }
           callback?.({ ok: false, error: 'Room not found' });
           return;
         }
 
         const player = room.players.find((p) => p !== null && p.id === socket.id);
         const isHost = room.hostId === socket.id || player?.seat === 0;
+
+        // Always execute socket.leave(room.id)
+        socket.leave(room.id);
 
         if (isHost) {
           const payload = {
@@ -343,7 +349,6 @@ export function setupSocketHandlers(
           if (typeof (io as any).socketsLeave === 'function') {
             (io as any).socketsLeave(room.id);
           }
-          socket.leave(room.id);
 
           room.destroy();
           rooms.delete(room.id);
@@ -351,13 +356,15 @@ export function setupSocketHandlers(
           callback?.({ ok: true });
         } else {
           room.removePlayer(socket.id);
-          socket.leave(room.id);
           broadcastRoomState(io, room);
 
           const hasConnectedHumans = room.players.some(
             (p) => p !== null && !p.isBot && p.isConnected
           );
           if (!hasConnectedHumans) {
+            if (typeof (io as any).socketsLeave === 'function') {
+              (io as any).socketsLeave(room.id);
+            }
             room.destroy();
             rooms.delete(room.id);
           }

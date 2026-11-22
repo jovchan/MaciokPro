@@ -287,4 +287,46 @@ describe('useSocketGame Hook', () => {
     // Must remain null
     expect(result.current.gameState).toBeNull();
   });
+
+  it('resets gameStateRef immediately on leaveRoom and prevents stale startGame', async () => {
+    const { result } = renderHook(() => useSocketGame({ autoConnect: true }));
+    const roomStateHandler = mockSocket.on.mock.calls.find((c) => c[0] === 'ROOM_STATE')?.[1];
+
+    act(() => {
+      roomStateHandler({ roomId: 'ROOM123', status: 'PLAYING' });
+    });
+    expect(result.current.gameState?.roomId).toBe('ROOM123');
+
+    act(() => {
+      result.current.leaveRoom();
+    });
+    expect(result.current.gameState).toBeNull();
+
+    // Trying to startGame without a roomId rejects immediately with an error
+    let startRes: any;
+    await act(async () => {
+      startRes = await result.current.startGame();
+    });
+    expect(startRes).toEqual({ ok: false, error: 'Missing socket or roomId' });
+    expect(mockSocket.emit).not.toHaveBeenCalledWith('START_GAME', expect.anything(), expect.anything());
+
+    // Creating a fresh room resets hasLeftRef and gameState
+    mockSocket.emit.mockImplementation((event, data, callback) => {
+      if (event === 'CREATE_ROOM') {
+        callback({ ok: true, roomId: 'ROOM999' });
+      }
+    });
+
+    let createRes: any;
+    await act(async () => {
+      createRes = await result.current.createRoom('4P', 'HostPlayer');
+    });
+    expect(createRes).toEqual({ ok: true, roomId: 'ROOM999' });
+
+    // New ROOM_STATE for ROOM999 is accepted
+    act(() => {
+      roomStateHandler({ roomId: 'ROOM999', status: 'WAITING_LOBBY' });
+    });
+    expect(result.current.gameState?.roomId).toBe('ROOM999');
+  });
 });

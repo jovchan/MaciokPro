@@ -392,4 +392,54 @@ describe('Socket Handler Suite', () => {
       'Host has left the table. The game session has ended.'
     );
   });
+
+  it('allows host to leave room and create a completely fresh, isolated room', () => {
+    const io = new MockServer();
+    const rooms = new Map<string, GameRoom>();
+    setupSocketHandlers(io as any, rooms);
+
+    const host = new MockSocket('host-1');
+    io.connectSocket(host);
+
+    let firstRoomId = '';
+    host.emit('CREATE_ROOM', { mode: '4P', nickname: 'TheHost' }, (res: any) => {
+      firstRoomId = res.roomId;
+    });
+
+    expect(rooms.has(firstRoomId)).toBe(true);
+    expect(host.rooms.has(firstRoomId)).toBe(true);
+
+    // Host fills bots and starts game
+    host.emit('FILL_BOTS', { roomId: firstRoomId });
+    host.emit('START_GAME', { roomId: firstRoomId });
+    expect(rooms.get(firstRoomId)!.status).toBe('PLAYING');
+
+    // Host leaves room
+    let leaveRes: any;
+    host.emit('LEAVE_ROOM', { roomId: firstRoomId }, (res: any) => {
+      leaveRes = res;
+    });
+    expect(leaveRes?.ok).toBe(true);
+    expect(rooms.has(firstRoomId)).toBe(false);
+    expect(host.rooms.has(firstRoomId)).toBe(false);
+
+    // Host creates a new room
+    let secondRoomId = '';
+    host.emit('CREATE_ROOM', { mode: '4P', nickname: 'TheHost' }, (res: any) => {
+      expect(res.ok).toBe(true);
+      secondRoomId = res.roomId;
+    });
+
+    expect(secondRoomId).toBeDefined();
+    expect(secondRoomId).not.toBe(firstRoomId);
+    expect(rooms.has(secondRoomId)).toBe(true);
+    expect(rooms.has(firstRoomId)).toBe(false);
+    expect(host.rooms.has(secondRoomId)).toBe(true);
+    expect(host.rooms.has(firstRoomId)).toBe(false);
+
+    const secondRoom = rooms.get(secondRoomId)!;
+    expect(secondRoom.status).toBe('WAITING_LOBBY');
+    expect(secondRoom.playerCount).toBe(1);
+    expect(secondRoom.hostId).toBe('host-1');
+  });
 });
