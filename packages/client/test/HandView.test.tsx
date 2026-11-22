@@ -425,4 +425,153 @@ describe('HandView Component', () => {
       expect(onReorder).not.toHaveBeenCalled();
     });
   });
+
+  describe('Live Drag-and-Drop Ghost Placeholder & 14th Tile Universal Movement', () => {
+    it('renders ghost placeholder with dashed golden border when dragging over hand rack', () => {
+      const tiles = [t('tong', 1), t('tong', 2), t('tong', 3)];
+      const onReorder = vi.fn();
+
+      render(<HandView tiles={tiles} onReorderTiles={onReorder} />);
+
+      const tile1 = screen.getByTestId(`hand-tile-${tiles[0].id}`);
+      const tile3 = screen.getByTestId(`hand-tile-${tiles[2].id}`);
+
+      // Start drag
+      fireEvent.dragStart(tile1, {
+        dataTransfer: { setData: vi.fn(), getData: () => tiles[0].id },
+      });
+
+      // Drag over tile 3
+      fireEvent.dragOver(tile3);
+
+      // Ghost placeholder should be rendered
+      const placeholder = screen.getByTestId('hand-tile-placeholder');
+      expect(placeholder).toBeDefined();
+      expect(placeholder.className).toContain('hand-tile-placeholder');
+      expect(placeholder.style.border).toMatch(/#facc15|rgb\(250,\s*204,\s*21\)/);
+
+      // Drop on tile 3
+      fireEvent.drop(tile3, {
+        dataTransfer: { getData: () => tiles[0].id },
+      });
+
+      expect(onReorder).toHaveBeenCalledWith([tiles[1], tiles[2], tiles[0]]);
+      expect(screen.queryByTestId('hand-tile-placeholder')).toBeNull();
+    });
+
+    it('allows 14th tile to be dragged to index 0 and reordered into the hand rack', () => {
+      const tiles = [
+        t('tong', 1), t('tong', 2), t('tong', 3),
+        t('tong', 4), t('tong', 5), t('tong', 6),
+        t('tong', 7), t('tong', 8), t('tong', 9),
+        t('tiao', 1), t('tiao', 2), t('tiao', 3),
+        t('wan', 1),
+        t('wan', 2), // 14th drawn tile
+      ];
+      const onReorder = vi.fn();
+
+      render(
+        <HandView
+          tiles={tiles}
+          drawnTileId={tiles[13].id}
+          isPlayerTurn={true}
+          onReorderTiles={onReorder}
+        />
+      );
+
+      // Initially 14th tile is in drawn slot
+      const drawnSlot = screen.getByTestId('drawn-tile-slot');
+      expect(drawnSlot).toBeDefined();
+      expect(drawnSlot.querySelector(`[data-tile-id="${tiles[13].id}"]`)).not.toBeNull();
+
+      const tile14 = screen.getByTestId(`hand-tile-${tiles[13].id}`);
+      const tile0 = screen.getByTestId(`hand-tile-${tiles[0].id}`);
+
+      // Drag tile 14 to index 0
+      fireEvent.dragStart(tile14, {
+        dataTransfer: { setData: vi.fn(), getData: () => tiles[13].id },
+      });
+
+      fireEvent.dragOver(tile0);
+
+      // Placeholder rendered at index 0
+      const placeholder = screen.getByTestId('hand-tile-placeholder');
+      expect(placeholder).toBeDefined();
+
+      // Drop at index 0
+      fireEvent.drop(tile0, {
+        dataTransfer: { getData: () => tiles[13].id },
+      });
+
+      // onReorder should be called with 14th tile at index 0
+      expect(onReorder).toHaveBeenCalledWith([
+        tiles[13],
+        tiles[0], tiles[1], tiles[2],
+        tiles[3], tiles[4], tiles[5],
+        tiles[6], tiles[7], tiles[8],
+        tiles[9], tiles[10], tiles[11],
+        tiles[12],
+      ]);
+
+      // DOM now reflects 14th tile at index 0 and drawn-tile-slot is removed
+      const allTileWrappers = document.querySelectorAll('.hand-tile-wrapper');
+      expect(allTileWrappers[0].getAttribute('data-tile-id')).toBe(tiles[13].id);
+      expect(screen.queryByTestId('drawn-tile-slot')).toBeNull();
+    });
+
+    it('supports touch drag with ghost placeholder and reorders tile after 10px dead-zone', () => {
+      const tiles = [t('tong', 1), t('tong', 2), t('tong', 3)];
+      const onReorder = vi.fn();
+
+      render(<HandView tiles={tiles} onReorderTiles={onReorder} isPlayerTurn={true} />);
+
+      const tile1 = screen.getByTestId(`hand-tile-${tiles[0].id}`);
+      const tile3 = screen.getByTestId(`hand-tile-${tiles[2].id}`);
+
+      const origElementFromPoint = document.elementFromPoint;
+      document.elementFromPoint = vi.fn().mockReturnValue(tile3);
+
+      // TouchStart
+      fireEvent.touchStart(tile1, { touches: [{ clientX: 10, clientY: 100 }] });
+
+      // Move < 10px -> dead zone, no drag
+      fireEvent.touchMove(tile1, { touches: [{ clientX: 15, clientY: 100 }] });
+      expect(screen.queryByTestId('hand-tile-placeholder')).toBeNull();
+
+      // Move > 10px -> dragging begins, placeholder appears
+      fireEvent.touchMove(tile1, { touches: [{ clientX: 60, clientY: 100 }] });
+      const placeholder = screen.getByTestId('hand-tile-placeholder');
+      expect(placeholder).toBeDefined();
+
+      // TouchEnd on tile 3
+      fireEvent.touchEnd(tile1, { changedTouches: [{ clientX: 60, clientY: 100 }] });
+
+      expect(onReorder).toHaveBeenCalledWith([tiles[1], tiles[2], tiles[0]]);
+      expect(screen.queryByTestId('hand-tile-placeholder')).toBeNull();
+
+      document.elementFromPoint = origElementFromPoint;
+    });
+
+    it('removes placeholder when drag leaves hand rack or ends without drop', () => {
+      const tiles = [t('tong', 1), t('tong', 2), t('tong', 3)];
+      render(<HandView tiles={tiles} />);
+
+      const tile1 = screen.getByTestId(`hand-tile-${tiles[0].id}`);
+      const tile2 = screen.getByTestId(`hand-tile-${tiles[1].id}`);
+
+      fireEvent.dragStart(tile1, {
+        dataTransfer: { setData: vi.fn(), getData: () => tiles[0].id },
+      });
+      fireEvent.dragOver(tile2);
+
+      expect(screen.getByTestId('hand-tile-placeholder')).toBeDefined();
+
+      // Drag cancelled / ended
+      fireEvent.dragEnd(tile1, {
+        dataTransfer: { dropEffect: 'none' },
+      });
+
+      expect(screen.queryByTestId('hand-tile-placeholder')).toBeNull();
+    });
+  });
 });

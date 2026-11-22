@@ -119,6 +119,7 @@ export const App: React.FC = () => {
       if (!isPlayerTurn) return;
       setSelectedTileId(null);
       playTileDiscard();
+      setCustomHandOrder((prev) => (prev ? prev.filter((t) => t.id !== tileId) : null));
       if (isSingleplayer) {
         localGame.discardTile(tileId);
       } else if (isMultiplayer) {

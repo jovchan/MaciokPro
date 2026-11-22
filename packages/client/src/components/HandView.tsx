@@ -41,6 +41,16 @@ const ArrangeIcon: React.FC<{ size?: number; className?: string }> = ({ size = 1
   </svg>
 );
 
+function getReorderedTiles(tiles: Tile[], sourceId: string, targetIdx: number): Tile[] {
+  const sourceIdx = tiles.findIndex((t) => t.id === sourceId);
+  if (sourceIdx === -1) return tiles;
+  const next = [...tiles];
+  const [moved] = next.splice(sourceIdx, 1);
+  const clampedTargetIdx = Math.max(0, Math.min(targetIdx, next.length));
+  next.splice(clampedTargetIdx, 0, moved);
+  return next;
+}
+
 export const HandView: React.FC<HandViewProps> = ({
   tiles = [],
   melds = [],
@@ -58,6 +68,7 @@ export const HandView: React.FC<HandViewProps> = ({
   const isEffectiveDisabled = disabled || isSpectator;
   const [orderedTiles, setOrderedTiles] = useState<Tile[]>(tiles);
   const [draggedTileId, setDraggedTileId] = useState<string | null>(null);
+  const [hoverIndex, setHoverIndex] = useState<number | null>(null);
   const prevPropTilesRef = useRef<Tile[]>(tiles);
   const handRackRef = useRef<HTMLDivElement | null>(null);
   const dragDropHandledRef = useRef(false);
@@ -142,31 +153,52 @@ export const HandView: React.FC<HandViewProps> = ({
     setDraggedTileId(tile.id);
   };
 
-  const handleDragOver = (e: React.DragEvent, tile: Tile) => {
+  const handleDragOver = (e: React.DragEvent, tile: Tile, index: number) => {
     if (isEffectiveDisabled) return;
     e.preventDefault();
     if (e.dataTransfer) {
       e.dataTransfer.dropEffect = 'move';
     }
+    if (draggedTileId && draggedTileId !== tile.id) {
+      setHoverIndex(index);
+    }
   };
 
-  const handleDrop = (e: React.DragEvent, targetTile: Tile) => {
+  const handleDrop = (e: React.DragEvent, targetTile?: Tile, targetIndex?: number) => {
     e.preventDefault();
     e.stopPropagation();
     dragDropHandledRef.current = true;
     const sourceId = e.dataTransfer?.getData('text/plain') || draggedTileId;
-    if (sourceId && sourceId !== targetTile.id) {
-      reorderTiles(sourceId, targetTile.id);
+
+    if (sourceId) {
+      let targetIdx = hoverIndex;
+      if (targetIdx === null && targetTile) {
+        targetIdx = orderedTiles.findIndex((t) => t.id === targetTile.id);
+      }
+      if (targetIdx === null && typeof targetIndex === 'number') {
+        targetIdx = targetIndex;
+      }
+
+      if (targetIdx !== null && targetIdx !== -1) {
+        const sourceIdx = orderedTiles.findIndex((t) => t.id === sourceId);
+        if (sourceIdx !== -1 && sourceIdx !== targetIdx) {
+          const next = getReorderedTiles(orderedTiles, sourceId, targetIdx);
+          setOrderedTiles(next);
+          onReorderTiles?.(next);
+        }
+      }
     }
+
     setDraggedTileId(null);
+    setHoverIndex(null);
   };
 
   const handleDragEnd = (e: React.DragEvent, tile: Tile) => {
     setDraggedTileId(null);
+    setHoverIndex(null);
     if (isEffectiveDisabled) return;
 
     // Guard against duplicate discard: if a drop target (like table center dropzone or tile) already handled it
-    // In HTML5, when a drop zone handles the drop, dropEffect is 'move' (or not 'none')
     if (dragDropHandledRef.current) return;
     if (e.dataTransfer && e.dataTransfer.dropEffect !== 'none') return;
 
@@ -212,16 +244,35 @@ export const HandView: React.FC<HandViewProps> = ({
         isTouchDraggingRef.current = true;
         setDraggedTileId(touchTileRef.current.id);
       }
+
+      const elem =
+        typeof document.elementFromPoint === 'function'
+          ? document.elementFromPoint(touch.clientX, touch.clientY)
+          : null;
+      if (elem) {
+        const tileWrapper = elem.closest('[data-tile-id]') as HTMLElement | null;
+        if (tileWrapper) {
+          const hoveredId = tileWrapper.getAttribute('data-tile-id');
+          if (hoveredId && hoveredId !== touchTileRef.current.id) {
+            const idx = orderedTiles.findIndex((t) => t.id === hoveredId);
+            if (idx !== -1) {
+              setHoverIndex(idx);
+            }
+          }
+        }
+      }
     }
   };
 
   const handleTouchEnd = (e: React.TouchEvent) => {
     const startTile = touchTileRef.current;
     const wasDragging = isTouchDraggingRef.current;
+    const currentHoverIdx = hoverIndex;
     touchStartPos.current = null;
     touchTileRef.current = null;
     isTouchDraggingRef.current = false;
     setDraggedTileId(null);
+    setHoverIndex(null);
 
     if (!wasDragging || !startTile || isEffectiveDisabled) {
       return;
@@ -236,12 +287,23 @@ export const HandView: React.FC<HandViewProps> = ({
 
     if (!targetElement) return;
 
-    // Drop on another hand tile for reordering
+    // Check if dropped on a hand tile
     const tileWrapper = targetElement.closest('[data-tile-id]') as HTMLElement | null;
     if (tileWrapper) {
       const targetTileId = tileWrapper.getAttribute('data-tile-id');
       if (targetTileId && targetTileId !== startTile.id) {
         reorderTiles(startTile.id, targetTileId);
+        return;
+      }
+    }
+
+    // Check if dropped on placeholder or had active hoverIndex
+    if (currentHoverIdx !== null) {
+      const sourceIdx = orderedTiles.findIndex((t) => t.id === startTile.id);
+      if (sourceIdx !== -1 && sourceIdx !== currentHoverIdx) {
+        const next = getReorderedTiles(orderedTiles, startTile.id, currentHoverIdx);
+        setOrderedTiles(next);
+        onReorderTiles?.(next);
         return;
       }
     }
@@ -255,38 +317,102 @@ export const HandView: React.FC<HandViewProps> = ({
     }
   };
 
-  // Separate newly drawn tile if applicable
-  let baseTiles = [...orderedTiles];
-  let drawnTile: Tile | null = null;
+  // Newly drawn tile logic:
+  // Only isolate into drawn-tile-slot if it is currently at the end of orderedTiles
+  // and no active drag-and-drop preview is occurring
+  const effectiveDrawnTileId =
+    drawnTileId ||
+    (isPlayerTurn && orderedTiles.length % 3 === 2 && orderedTiles.length > 0
+      ? orderedTiles[orderedTiles.length - 1]?.id
+      : null);
 
-  if (drawnTileId) {
-    const idx = baseTiles.findIndex((t) => t.id === drawnTileId);
-    if (idx !== -1) {
-      drawnTile = baseTiles[idx];
-      baseTiles.splice(idx, 1);
-    }
-  } else if (isPlayerTurn && orderedTiles.length % 3 === 2 && orderedTiles.length > 0) {
-    drawnTile = baseTiles[baseTiles.length - 1];
-    baseTiles = baseTiles.slice(0, baseTiles.length - 1);
-  }
+  const isDrawnTileAtEnd = Boolean(
+    effectiveDrawnTileId &&
+      orderedTiles.length > 0 &&
+      orderedTiles[orderedTiles.length - 1].id === effectiveDrawnTileId &&
+      draggedTileId === null
+  );
 
   const handleArrange = () => {
     if (isEffectiveDisabled) return;
-    const sortedBase = sortTiles(baseTiles);
-    const nextOrder = drawnTile ? [...sortedBase, drawnTile] : sortedBase;
-    setOrderedTiles(nextOrder);
-    onReorderTiles?.(nextOrder);
+    if (isDrawnTileAtEnd && orderedTiles.length > 1) {
+      const base = orderedTiles.slice(0, -1);
+      const sortedBase = sortTiles(base);
+      const nextOrder = [...sortedBase, orderedTiles[orderedTiles.length - 1]];
+      setOrderedTiles(nextOrder);
+      onReorderTiles?.(nextOrder);
+    } else {
+      const nextOrder = sortTiles(orderedTiles);
+      setOrderedTiles(nextOrder);
+      onReorderTiles?.(nextOrder);
+    }
     onArrangeHand?.();
   };
 
-  // Split concealed tiles into 2 balanced rows for responsive mobile stacking
-  const totalConcealed = baseTiles.length + (drawnTile ? 1 : 0);
-  const row1Count = Math.ceil(totalConcealed / 2);
-  const row1Tiles = baseTiles.slice(0, row1Count);
-  const row2Tiles = baseTiles.slice(row1Count);
+  // Preview tiles when dragging
+  const displayTiles =
+    draggedTileId && hoverIndex !== null
+      ? getReorderedTiles(orderedTiles, draggedTileId, hoverIndex)
+      : orderedTiles;
 
-  const renderTileItem = (tile: Tile) => {
+  let row1Tiles: Tile[] = [];
+  let row2Tiles: Tile[] = [];
+  let drawnTile: Tile | null = null;
+
+  if (isDrawnTileAtEnd) {
+    const baseTiles = displayTiles.slice(0, -1);
+    drawnTile = displayTiles[displayTiles.length - 1];
+
+    const row1Count = displayTiles.length <= 8 ? baseTiles.length : Math.ceil(displayTiles.length / 2);
+    row1Tiles = baseTiles.slice(0, row1Count);
+    row2Tiles = baseTiles.slice(row1Count);
+  } else {
+    const row1Count = displayTiles.length <= 8 ? displayTiles.length : Math.ceil(displayTiles.length / 2);
+    row1Tiles = displayTiles.slice(0, row1Count);
+    row2Tiles = displayTiles.slice(row1Count);
+  }
+
+  const renderTileItem = (tile: Tile, index: number) => {
     const isDragging = draggedTileId === tile.id;
+    const isPlaceholderSlot = isDragging && hoverIndex !== null;
+
+    if (isPlaceholderSlot) {
+      return (
+        <div
+          key={tile.id}
+          data-testid={`hand-tile-${tile.id}`}
+          data-tile-id={tile.id}
+          draggable={!isEffectiveDisabled}
+          onDragStart={(e) => handleDragStart(e, tile)}
+          onDragOver={(e) => handleDragOver(e, tile, index)}
+          onDrop={(e) => handleDrop(e, tile, index)}
+          onDragEnd={(e) => handleDragEnd(e, tile)}
+          onTouchStart={(e) => handleTouchStart(e, tile)}
+          onTouchMove={handleTouchMove}
+          onTouchEnd={handleTouchEnd}
+          className="hand-tile-wrapper"
+          style={{
+            display: 'inline-flex',
+            alignItems: 'flex-end',
+            cursor: isEffectiveDisabled ? 'default' : 'grab',
+            touchAction: 'none',
+            userSelect: 'none',
+          }}
+        >
+          <div
+            data-testid="hand-tile-placeholder"
+            className="hand-tile-placeholder"
+            style={{
+              border: '2px dashed #facc15',
+              backgroundColor: 'rgba(250, 204, 21, 0.15)',
+              borderRadius: '6px',
+              boxSizing: 'border-box',
+            }}
+          />
+        </div>
+      );
+    }
+
     return (
       <div
         key={tile.id}
@@ -294,8 +420,8 @@ export const HandView: React.FC<HandViewProps> = ({
         data-tile-id={tile.id}
         draggable={!isEffectiveDisabled}
         onDragStart={(e) => handleDragStart(e, tile)}
-        onDragOver={(e) => handleDragOver(e, tile)}
-        onDrop={(e) => handleDrop(e, tile)}
+        onDragOver={(e) => handleDragOver(e, tile, index)}
+        onDrop={(e) => handleDrop(e, tile, index)}
         onDragEnd={(e) => handleDragEnd(e, tile)}
         onTouchStart={(e) => handleTouchStart(e, tile)}
         onTouchMove={handleTouchMove}
@@ -338,7 +464,15 @@ export const HandView: React.FC<HandViewProps> = ({
       }}
     >
       {/* Rack Container containing Exposed Melds and Concealed Tiles */}
-      <div ref={handRackRef} className="hand-rack-wrapper">
+      <div
+        ref={handRackRef}
+        className="hand-rack-wrapper"
+        onDragLeave={(e) => {
+          if (!handRackRef.current?.contains(e.relatedTarget as Node)) {
+            setHoverIndex(null);
+          }
+        }}
+      >
         {/* Exposed Melds (Grouped) */}
         {melds.length > 0 && (
           <div className="hand-melds-group">
@@ -374,17 +508,17 @@ export const HandView: React.FC<HandViewProps> = ({
           <div className="hand-concealed-rows">
             {/* Row 1 (Top Row on mobile) */}
             <div className="hand-tiles-row hand-tiles-row-1">
-              {row1Tiles.map(renderTileItem)}
+              {row1Tiles.map((tile, idx) => renderTileItem(tile, idx))}
             </div>
 
             {/* Row 2 (Bottom Row on mobile) */}
             <div className="hand-tiles-row hand-tiles-row-2">
-              {row2Tiles.map(renderTileItem)}
+              {row2Tiles.map((tile, idx) => renderTileItem(tile, row1Tiles.length + idx))}
 
               {/* Newly Drawn Tile (Separated) */}
               {drawnTile && (
                 <div data-testid="drawn-tile-slot" className="hand-drawn-tile-slot">
-                  {renderTileItem(drawnTile)}
+                  {renderTileItem(drawnTile, orderedTiles.length - 1)}
                 </div>
               )}
             </div>
