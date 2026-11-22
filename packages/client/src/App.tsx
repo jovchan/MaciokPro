@@ -347,12 +347,13 @@ export const App: React.FC = () => {
       {/* Top Header Bar */}
       <header
         role="banner"
+        className="app-header"
         style={{
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
-          padding: '4px 16px',
-          height: '46px',
+          padding: '4px 12px',
+          minHeight: '44px',
           flexShrink: 0,
           backgroundColor: '#07150e',
           borderBottom: '1px solid rgba(255, 255, 255, 0.1)',
@@ -360,39 +361,53 @@ export const App: React.FC = () => {
           zIndex: 40,
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          <span style={{ fontSize: '22px' }}>🀄</span>
-          <div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
+          <span style={{ fontSize: '20px', flexShrink: 0 }}>🀄</span>
+          <div style={{ minWidth: 0 }}>
             <h1
+              className="app-header-title"
               style={{
-                fontSize: '16px',
+                fontSize: '15px',
                 fontWeight: 900,
-                letterSpacing: '0.05em',
+                letterSpacing: '0.04em',
                 color: '#facc15',
                 margin: 0,
                 lineHeight: 1.1,
+                whiteSpace: 'nowrap',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
               }}
             >
-              Mahcok - Indonesian Mahjong
+              <span className="title-full">Mahcok - Indonesian Mahjong</span>
+              <span className="title-short">Mahcok</span>
             </h1>
-            <span style={{ fontSize: '11px', color: '#94a3b8' }}>
+            <span
+              style={{
+                fontSize: '10px',
+                color: '#94a3b8',
+                display: 'block',
+                whiteSpace: 'nowrap',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+              }}
+            >
               {isInGame
                 ? isSingleplayer
-                  ? 'Singleplayer (Offline)'
-                  : `Online Room ${currentGameState?.roomId}`
-                : 'Main Lobby'}
+                  ? 'Singleplayer'
+                  : `Room ${currentGameState?.roomId}`
+                : 'Lobby'}
             </span>
           </div>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
           {/* Audio Mute/Unmute Toggle */}
           <button
             type="button"
             onClick={handleToggleAudio}
             aria-label={audioMuted ? 'Mute Audio: Off' : 'Audio Sound: On'}
             style={{
-              padding: '5px 9px',
+              padding: '4px 8px',
               borderRadius: '6px',
               backgroundColor: audioMuted ? 'rgba(239, 68, 68, 0.2)' : 'rgba(34, 197, 94, 0.2)',
               border: audioMuted ? '1px solid #ef4444' : '1px solid #22c55e',
@@ -406,29 +421,36 @@ export const App: React.FC = () => {
             }}
           >
             <span>{audioMuted ? '🔇' : '🔊'}</span>
-            <span>{audioMuted ? 'Mute' : 'Audio'}</span>
+            <span className="header-audio-text">{audioMuted ? 'Mute' : 'Audio'}</span>
           </button>
 
           {/* Nickname / Change Name Button */}
           {profile.hasProfile && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <span style={{ fontSize: '13px', fontWeight: 700, color: '#e2e8f0' }}>
-                👤 {profile.nickname}
-              </span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
               <button
                 type="button"
                 onClick={() => profile.setIsEditing(true)}
+                title="Click to change nickname"
                 style={{
                   padding: '4px 8px',
-                  borderRadius: '4px',
+                  borderRadius: '6px',
                   backgroundColor: '#1e293b',
-                  color: '#94a3b8',
-                  fontSize: '11px',
                   border: '1px solid #475569',
+                  color: '#e2e8f0',
+                  fontSize: '12px',
+                  fontWeight: 700,
                   cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '4px',
+                  maxWidth: '100px',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  whiteSpace: 'nowrap',
                 }}
               >
-                Change Name
+                <span>👤</span>
+                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{profile.nickname}</span>
               </button>
             </div>
           )}
@@ -439,7 +461,7 @@ export const App: React.FC = () => {
               type="button"
               onClick={handleLeaveGame}
               style={{
-                padding: '5px 10px',
+                padding: '4px 10px',
                 borderRadius: '6px',
                 backgroundColor: '#dc2626',
                 color: '#ffffff',
@@ -448,6 +470,7 @@ export const App: React.FC = () => {
                 border: 'none',
                 cursor: 'pointer',
                 boxShadow: '0 2px 6px rgba(220, 38, 38, 0.4)',
+                whiteSpace: 'nowrap',
               }}
             >
               🚪 Leave Table
@@ -533,11 +556,15 @@ export const App: React.FC = () => {
                 justifyContent: 'space-between',
                 width: '100%',
                 flex: 1,
-                gap: '8px',
+                gap: '4px',
+                minHeight: 0,
               }}
             >
               {/* Left Opponent */}
-              <div style={{ width: '130px', display: 'flex', justifyContent: 'flex-start' }}>
+              <div
+                className="opponent-slot opponent-slot-left"
+                style={{ display: 'flex', justifyContent: 'flex-start' }}
+              >
                 {positionedOpponents
                   .filter((o) => o.position === 'left')
                   .map((o) => (
@@ -552,7 +579,7 @@ export const App: React.FC = () => {
               </div>
 
               {/* Table Center */}
-              <div style={{ flex: 1, display: 'flex', justifyContent: 'center' }}>
+              <div style={{ flex: 1, minWidth: 0, display: 'flex', justifyContent: 'center' }}>
                 <TableCenter
                   tableWind={currentGameState.tableWind}
                   wallCount={currentGameState.wallCount}
@@ -567,7 +594,10 @@ export const App: React.FC = () => {
               </div>
 
               {/* Right Opponent */}
-              <div style={{ width: '130px', display: 'flex', justifyContent: 'flex-end' }}>
+              <div
+                className="opponent-slot opponent-slot-right"
+                style={{ display: 'flex', justifyContent: 'flex-end' }}
+              >
                 {positionedOpponents
                   .filter((o) => o.position === 'right')
                   .map((o) => (

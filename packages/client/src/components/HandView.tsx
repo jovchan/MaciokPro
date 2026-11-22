@@ -56,6 +56,13 @@ export const HandView: React.FC<HandViewProps> = ({
 
   const selectedTile = tiles.find((t) => t.id === selectedTileId);
 
+  // Split concealed tiles into 2 balanced rows for responsive mobile stacking
+  // (In desktop CSS they remain in 1 continuous row; on mobile <= 640px they stack into 2 rows)
+  const totalConcealed = baseTiles.length + (drawnTile ? 1 : 0);
+  const row1Count = Math.ceil(totalConcealed / 2);
+  const row1Tiles = baseTiles.slice(0, row1Count);
+  const row2Tiles = baseTiles.slice(row1Count);
+
   return (
     <div
       role="region"
@@ -65,61 +72,20 @@ export const HandView: React.FC<HandViewProps> = ({
         display: 'flex',
         flexDirection: 'column',
         alignItems: 'center',
-        gap: '6px',
+        gap: '4px',
         width: '100%',
         maxWidth: '100%',
-        padding: '4px 8px',
+        padding: '2px 6px',
       }}
     >
-      {/* Rack Row containing Exposed Melds and Concealed Tiles */}
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'flex-end',
-          justifyContent: 'center',
-          flexWrap: 'nowrap',
-          overflow: 'hidden',
-          maxWidth: '100%',
-          paddingTop: '10px',
-          paddingBottom: '2px',
-        }}
-      >
+      {/* Rack Container containing Exposed Melds and Concealed Tiles */}
+      <div className="hand-rack-wrapper">
         {/* Exposed Melds (Grouped) */}
         {melds.length > 0 && (
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'flex-end',
-              gap: '8px',
-              marginRight: '16px',
-              paddingRight: '12px',
-              borderRight: '2px dashed rgba(255, 255, 255, 0.2)',
-            }}
-          >
+          <div className="hand-melds-group">
             {melds.map((meld, meldIdx) => (
-              <div
-                key={meldIdx}
-                style={{
-                  display: 'flex',
-                  flexDirection: 'column',
-                  alignItems: 'center',
-                  backgroundColor: 'rgba(0, 0, 0, 0.25)',
-                  padding: '3px 4px',
-                  borderRadius: '6px',
-                }}
-              >
-                <span
-                  style={{
-                    fontSize: '9px',
-                    fontWeight: 800,
-                    textTransform: 'uppercase',
-                    color: '#94a3b8',
-                    letterSpacing: '0.05em',
-                    marginBottom: '2px',
-                  }}
-                >
-                  {meld.type}
-                </span>
+              <div key={meldIdx} className="hand-meld-item">
+                <span className="hand-meld-label">{meld.type}</span>
                 <div style={{ display: 'flex', gap: '1px' }}>
                   {meld.tiles.map((tile) => (
                     <TileView key={tile.id} tile={tile} size="sm" asDiv={true} />
@@ -130,48 +96,52 @@ export const HandView: React.FC<HandViewProps> = ({
           </div>
         )}
 
-        {/* Concealed Tiles */}
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'flex-end',
-            gap: '3px',
-          }}
-        >
-          {baseTiles.map((tile) => (
-            <TileView
-              key={tile.id}
-              tile={tile}
-              isSelected={selectedTileId === tile.id}
-              onClick={() => handleTileClick(tile)}
-              disabled={disabled}
-              size="md"
-              className="hand-rack-tile"
-            />
-          ))}
-
-          {/* Newly Drawn Tile (Separated) */}
-          {drawnTile && (
-            <div
-              data-testid="drawn-tile-slot"
-              style={{
-                marginLeft: '12px',
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'center',
-              }}
-            >
+        {/* Concealed Tiles (2 Stacked Rows on Mobile, 1 Row on Desktop) */}
+        <div className="hand-concealed-rows">
+          {/* Row 1 (Top Row on mobile) */}
+          <div className="hand-tiles-row hand-tiles-row-1">
+            {row1Tiles.map((tile) => (
               <TileView
-                key={drawnTile.id}
-                tile={drawnTile}
-                isSelected={selectedTileId === drawnTile.id}
-                onClick={() => handleTileClick(drawnTile)}
+                key={tile.id}
+                tile={tile}
+                isSelected={selectedTileId === tile.id}
+                onClick={() => handleTileClick(tile)}
                 disabled={disabled}
                 size="md"
                 className="hand-rack-tile"
               />
-            </div>
-          )}
+            ))}
+          </div>
+
+          {/* Row 2 (Bottom Row on mobile) */}
+          <div className="hand-tiles-row hand-tiles-row-2">
+            {row2Tiles.map((tile) => (
+              <TileView
+                key={tile.id}
+                tile={tile}
+                isSelected={selectedTileId === tile.id}
+                onClick={() => handleTileClick(tile)}
+                disabled={disabled}
+                size="md"
+                className="hand-rack-tile"
+              />
+            ))}
+
+            {/* Newly Drawn Tile (Separated) */}
+            {drawnTile && (
+              <div data-testid="drawn-tile-slot" className="hand-drawn-tile-slot">
+                <TileView
+                  key={drawnTile.id}
+                  tile={drawnTile}
+                  isSelected={selectedTileId === drawnTile.id}
+                  onClick={() => handleTileClick(drawnTile)}
+                  disabled={disabled}
+                  size="md"
+                  className="hand-rack-tile"
+                />
+              </div>
+            )}
+          </div>
         </div>
       </div>
     </div>

@@ -56,18 +56,21 @@ export const ClaimOverlay: React.FC<ClaimOverlayProps> = ({
     <div
       role="region"
       aria-label="Claim Action"
-      className={`fixed bottom-24 left-1/2 transform -translate-x-1/2 z-50 animate-fade-in max-w-[calc(100vw-24px)] w-max ${className}`}
+      className={`claim-overlay-container animate-fade-in ${className}`}
       style={{
         position: 'fixed',
-        bottom: '80px',
-        left: '50%',
-        transform: 'translateX(-50%)',
-        zIndex: 50,
-        maxWidth: 'calc(100vw - 24px)',
+        bottom: 'clamp(90px, 20vh, 140px)',
+        left: 0,
+        right: 0,
+        marginLeft: 'auto',
+        marginRight: 'auto',
+        width: 'max-content',
+        maxWidth: 'calc(100vw - 20px)',
+        zIndex: 60,
       }}
     >
       <div
-        className="flex flex-wrap items-center justify-center gap-2"
+        className="claim-overlay-card flex flex-wrap items-center justify-center gap-2"
         style={{
           display: 'flex',
           flexWrap: 'wrap',

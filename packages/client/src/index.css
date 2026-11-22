@@ -96,14 +96,210 @@ body {
   animation: pulse-border 1.5s infinite alternate;
 }
 
-/* Responsive tile scaling in hand rack to maintain 3:4 aspect ratio without overflow */
+/* Hand Rack Layout & Responsive 2-Row Stacking */
+.hand-rack-wrapper {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  flex-wrap: nowrap;
+  max-width: 100%;
+  padding-top: 6px;
+  padding-bottom: 2px;
+}
+
+.hand-melds-group {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  margin-right: 14px;
+  padding-right: 10px;
+  border-right: 2px dashed rgba(255, 255, 255, 0.2);
+}
+
+.hand-meld-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  background-color: rgba(0, 0, 0, 0.25);
+  padding: 3px 4px;
+  border-radius: 6px;
+}
+
+.hand-meld-label {
+  font-size: 9px;
+  font-weight: 800;
+  text-transform: uppercase;
+  color: #94a3b8;
+  letter-spacing: 0.05em;
+  margin-bottom: 2px;
+}
+
+.hand-concealed-rows {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+}
+
+.hand-tiles-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+}
+
+.hand-drawn-tile-slot {
+  margin-left: 10px;
+  display: flex;
+  align-items: flex-end;
+}
+
+/* Default / Desktop tile scaling in hand rack */
 .hand-rack-tile {
-  width: clamp(24px, 5.2vw, 42px) !important;
-  height: clamp(32px, 6.9vw, 56px) !important;
+  width: clamp(28px, 4.5vw, 44px) !important;
+  height: clamp(38px, 6vw, 58px) !important;
 }
 
 .hand-rack-tile .tile-graphic {
-  font-size: clamp(11px, 2.2vw, 17px) !important;
+  font-size: clamp(12px, 2vw, 17px) !important;
+}
+
+/* Header Responsive Typography */
+.title-short {
+  display: none;
+}
+.title-full {
+  display: inline;
+}
+
+/* Middle row opponent slots (Desktop defaults) */
+.opponent-slot-left,
+.opponent-slot-right {
+  width: 130px;
+  flex-shrink: 0;
+}
+
+/* =========================================================================
+   MOBILE PORTRAIT RESPONSIVE RULES (<= 640px)
+   ========================================================================= */
+@media (max-width: 640px) {
+  /* Header adjustments */
+  .title-short {
+    display: inline;
+  }
+  .title-full {
+    display: none;
+  }
+  .header-audio-text {
+    display: none;
+  }
+
+  /* Compact Left/Right Opponents on Mobile */
+  .opponent-slot-left,
+  .opponent-slot-right {
+    width: auto !important;
+    max-width: 58px !important;
+    min-width: 44px !important;
+    flex-shrink: 0 !important;
+  }
+
+  .opponent-view.opponent-left,
+  .opponent-view.opponent-right {
+    padding: 4px 4px !important;
+    gap: 3px !important;
+    max-width: 58px !important;
+    min-width: 44px !important;
+    border-radius: 8px !important;
+  }
+
+  .opponent-view.opponent-left .opponent-facedown-strip,
+  .opponent-view.opponent-right .opponent-facedown-strip {
+    display: none !important;
+  }
+
+  .opponent-view.opponent-left .opponent-name,
+  .opponent-view.opponent-right .opponent-name {
+    max-width: 46px !important;
+    font-size: 10px !important;
+    text-align: center !important;
+  }
+
+  .opponent-view.opponent-left .opponent-avatar,
+  .opponent-view.opponent-right .opponent-avatar {
+    width: 24px !important;
+    height: 24px !important;
+    font-size: 13px !important;
+  }
+
+  .opponent-view.opponent-left .opponent-tiles-count,
+  .opponent-view.opponent-right .opponent-tiles-count {
+    font-size: 9px !important;
+  }
+
+  /* Table Center compact styling */
+  .table-center {
+    padding: 2px !important;
+    gap: 4px !important;
+  }
+  .table-center-info {
+    padding: 4px 8px !important;
+  }
+  .discard-pool {
+    padding: 4px !important;
+    gap: 3px !important;
+    grid-template-columns: repeat(auto-fill, minmax(24px, 1fr)) !important;
+    max-height: min(130px, 20vh) !important;
+  }
+  .discard-pool .mahjong-tile {
+    width: 24px !important;
+    height: 32px !important;
+  }
+  .discard-pool .tile-graphic {
+    font-size: 11px !important;
+  }
+
+  /* Mobile Hand Rack: 2 Tumpuk Tiles (2 Stacked Rows) & Melds Above */
+  .hand-rack-wrapper {
+    flex-direction: column !important;
+    align-items: center !important;
+    gap: 6px !important;
+    width: 100% !important;
+  }
+
+  .hand-melds-group {
+    margin-right: 0 !important;
+    padding-right: 0 !important;
+    border-right: none !important;
+    border-bottom: 1px dashed rgba(255, 255, 255, 0.2) !important;
+    padding-bottom: 4px !important;
+    width: auto !important;
+    justify-content: center !important;
+  }
+
+  .hand-concealed-rows {
+    flex-direction: column !important;
+    align-items: center !important;
+    gap: 4px !important;
+    width: 100% !important;
+  }
+
+  .hand-tiles-row {
+    justify-content: center !important;
+    gap: 3px !important;
+    width: 100% !important;
+  }
+
+  .hand-drawn-tile-slot {
+    margin-left: 8px !important;
+  }
+
+  /* ENLARGED TILES: 2 rows -> ~7 tiles per row -> each tile gets comfortable ~38-46px! */
+  .hand-rack-tile {
+    width: clamp(34px, 10.5vw, 46px) !important;
+    height: clamp(46px, 14vw, 62px) !important;
+  }
+
+  .hand-rack-tile .tile-graphic {
+    font-size: clamp(14px, 4vw, 19px) !important;
+  }
 }
 
 @keyframes pulse-border {
@@ -128,10 +324,10 @@ body {
   border-radius: 8px;
 }
 
-/* Utility Animations */
+/* Utility Animations - Animate opacity only so it does not override element transforms */
 @keyframes fadeIn {
-  from { opacity: 0; transform: scale(0.96); }
-  to { opacity: 1; transform: scale(1); }
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
 .animate-fade-in {

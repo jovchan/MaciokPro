@@ -59,6 +59,7 @@ export const OpponentView: React.FC<OpponentViewProps> = ({
       >
         {/* Avatar */}
         <div
+          className="opponent-avatar"
           style={{
             position: 'relative',
             width: 36,
@@ -70,6 +71,7 @@ export const OpponentView: React.FC<OpponentViewProps> = ({
             alignItems: 'center',
             justifyContent: 'center',
             fontSize: '18px',
+            flexShrink: 0,
           }}
         >
           {isBot ? '🤖' : '👤'}
@@ -94,8 +96,9 @@ export const OpponentView: React.FC<OpponentViewProps> = ({
         </div>
 
         {/* Name and Badges */}
-        <div style={{ textAlign: isVertical ? 'left' : 'center', minWidth: 60 }}>
+        <div style={{ textAlign: isVertical ? 'left' : 'center', minWidth: 40 }}>
           <div
+            className="opponent-name"
             style={{
               fontSize: '12px',
               fontWeight: 700,
@@ -148,6 +151,7 @@ export const OpponentView: React.FC<OpponentViewProps> = ({
 
       {/* Opponent Concealed Hand Representation */}
       <div
+        className="opponent-tiles-wrapper"
         style={{
           display: 'flex',
           flexDirection: 'column',
@@ -155,10 +159,14 @@ export const OpponentView: React.FC<OpponentViewProps> = ({
           gap: '4px',
         }}
       >
-        <span style={{ fontSize: '10px', color: '#94a3b8', fontWeight: 600 }}>
+        <span
+          className="opponent-tiles-count"
+          style={{ fontSize: '10px', color: '#94a3b8', fontWeight: 600, whiteSpace: 'nowrap' }}
+        >
           {tileCount} Tiles
         </span>
         <div
+          className="opponent-facedown-strip"
           style={{
             display: 'flex',
             flexDirection: isVertical ? 'column' : 'row',
