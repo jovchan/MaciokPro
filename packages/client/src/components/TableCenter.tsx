@@ -201,7 +201,6 @@ export const TableCenter: React.FC<TableCenterProps> = ({
           overflowY: 'auto',
           padding: '8px',
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fill, minmax(32px, 1fr))',
           gap: '4px',
           alignContent: 'start',
           justifyItems: 'center',

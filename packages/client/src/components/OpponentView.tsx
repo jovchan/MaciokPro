@@ -194,6 +194,7 @@ export const OpponentView: React.FC<OpponentViewProps> = ({
       {/* Exposed Melds */}
       {melds.length > 0 && (
         <div
+          className={`opponent-melds-container opponent-melds-${position}`}
           style={{
             display: 'flex',
             flexDirection: isVertical ? 'column' : 'row',
@@ -204,6 +205,7 @@ export const OpponentView: React.FC<OpponentViewProps> = ({
           {melds.map((meld, meldIdx) => (
             <div
               key={meldIdx}
+              className={`opponent-meld-item opponent-meld-${position}`}
               style={{
                 display: 'flex',
                 flexDirection: 'column',
@@ -223,9 +225,23 @@ export const OpponentView: React.FC<OpponentViewProps> = ({
               >
                 {meld.type}
               </span>
-              <div style={{ display: 'flex', gap: '1px' }}>
+              <div
+                className={`opponent-meld-tiles opponent-meld-tiles-${position}`}
+                style={{
+                  display: 'flex',
+                  flexDirection: isVertical ? 'column' : 'row',
+                  gap: isVertical ? '3px' : '1px',
+                  alignItems: 'center',
+                }}
+              >
                 {meld.tiles.map((t) => (
-                  <TileView key={t.id} tile={t} size="sm" asDiv={true} />
+                  <TileView
+                    key={t.id}
+                    tile={t}
+                    size="sm"
+                    asDiv={true}
+                    className={`opponent-meld-tile opponent-meld-tile-${position}`}
+                  />
                 ))}
               </div>
             </div>

@@ -242,18 +242,62 @@ body {
   .table-center-info {
     padding: 4px 8px !important;
   }
+
+  /* Discard Pool on Mobile: Strictly 5 columns (5 menyamping), enlarged tiles, no offside */
   .discard-pool {
-    padding: 4px !important;
-    gap: 3px !important;
-    grid-template-columns: repeat(auto-fill, minmax(24px, 1fr)) !important;
-    max-height: min(130px, 20vh) !important;
+    padding: 6px !important;
+    gap: 4px !important;
+    grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+    max-height: min(160px, 24vh) !important;
+    justify-items: center !important;
+    overflow-y: auto !important;
   }
   .discard-pool .mahjong-tile {
-    width: 24px !important;
-    height: 32px !important;
+    width: clamp(30px, 7.2vw, 36px) !important;
+    height: clamp(40px, 9.6vw, 48px) !important;
   }
   .discard-pool .tile-graphic {
-    font-size: 11px !important;
+    font-size: clamp(12px, 3vw, 15px) !important;
+  }
+
+  /* Left and Right Opponent Melds on Mobile: vertically stacked & rotated 90deg */
+  .opponent-meld-item.opponent-meld-left,
+  .opponent-meld-item.opponent-meld-right {
+    padding: 2px !important;
+    background-color: rgba(0, 0, 0, 0.35) !important;
+    width: auto !important;
+    max-width: 48px !important;
+  }
+
+  .opponent-meld-tiles-left,
+  .opponent-meld-tiles-right {
+    flex-direction: column !important;
+    align-items: center !important;
+    gap: 3px !important;
+    padding: 2px 0 !important;
+  }
+
+  /* Left Opponent: rotated 90 degrees CLOCKWISE */
+  .opponent-meld-tile-left {
+    width: 18px !important;
+    height: 24px !important;
+    margin: 3px 0 !important;
+    transform: rotate(90deg) !important;
+    transform-origin: center center !important;
+  }
+
+  /* Right Opponent: rotated 90 degrees COUNTER-CLOCKWISE */
+  .opponent-meld-tile-right {
+    width: 18px !important;
+    height: 24px !important;
+    margin: 3px 0 !important;
+    transform: rotate(-90deg) !important;
+    transform-origin: center center !important;
+  }
+
+  .opponent-meld-tile-left .tile-graphic,
+  .opponent-meld-tile-right .tile-graphic {
+    font-size: 8px !important;
   }
 
   /* Mobile Hand Rack: 2 Tumpuk Tiles (2 Stacked Rows) & Melds Above */
@@ -322,6 +366,9 @@ body {
   background: rgba(0, 0, 0, 0.18);
   border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: 8px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(32px, 1fr));
+  gap: 4px;
 }
 
 /* Utility Animations - Animate opacity only so it does not override element transforms */
