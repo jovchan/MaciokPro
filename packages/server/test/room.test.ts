@@ -810,7 +810,8 @@ describe('Authoritative GameRoom Lifecycle', () => {
       // Fast-forward 8 seconds
       vi.advanceTimersByTime(8000);
 
-      expect(room.status).toBe('PLAYING');
+      // Game started new round (either PLAYING on next turn or CLAIM_PHASE if seat 0 can claim discard)
+      expect(['PLAYING', 'CLAIM_PHASE']).toContain(room.status);
       expect(room.players[0]!.id).toBe('spec-1');
       expect(room.players[0]!.isBot).toBe(false);
 
