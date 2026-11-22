@@ -98,14 +98,14 @@ function isAllPong(melds: Meld[], fullHand: Tile[]): boolean {
  * Calculates Indonesian Tai / Fa points and returns the itemized breakdown.
  *
  * Scoring rules:
- * 1. Base Win (Dasar Menang): 1 Tai.
- * 2. Tsumo (Ambil Sendiri): +1 Tai if isTsumo === true.
- * 3. Seat Wind Pong/Kong (Pong Angin Duduk): +1 Tai if player holds Pong/Kong matching their seatWind.
- * 4. Table Wind Pong/Kong (Pong Angin Meja): +1 Tai if player holds Pong/Kong matching the tableWind.
+ * 1. Base Win: 1 Tai.
+ * 2. Tsumo (Self-Draw): +1 Tai if isTsumo === true.
+ * 3. Seat Wind Pong/Kong: +1 Tai if player holds Pong/Kong matching their seatWind.
+ * 4. Table Wind Pong/Kong: +1 Tai if player holds Pong/Kong matching the tableWind.
  *    (If seatWind === tableWind, both trigger, each awarding +1 Tai).
- * 5. Dragon Pong/Kong: +1 Tai for each dragon Pong/Kong ('red' -> 'Pong Naga Merah',
- *    'green' -> 'Pong Naga Hijau', 'white' -> 'Pong Naga Putih').
- * 6. All Pong (Peng-Peng-Hu): +2 Tai if all 4 melds in the hand (exposed + concealed) are Pong or Kong.
+ * 5. Dragon Pong/Kong: +1 Tai for each dragon Pong/Kong ('red' -> 'Red Dragon Pong',
+ *    'green' -> 'Green Dragon Pong', 'white' -> 'White Dragon Pong').
+ * 6. All Pong: +2 Tai if all 4 melds in the hand (exposed + concealed) are Pong or Kong.
  * 7. Clean Suit / Full Color (Qing Yi Se): +4 Tai if all tiles across hand and melds
  *    belong to exactly one numeric suit ('tong', 'tiao', or 'wan'), with no honor tiles.
  * 8. Semi-Clean / Half Color (Ban Yi Se): +2 Tai if tiles consist of exactly one numeric suit
@@ -118,30 +118,30 @@ export function calculateTai(params: ScoringParams): TaiBreakdown {
   const fullHand = getFullHand(hand, melds, winningTile);
   const items: TaiItem[] = [];
 
-  // 1. Base Win (Dasar Menang): 1 Tai
-  items.push({ name: 'Dasar Menang', tai: 1 });
+  // 1. Base Win: 1 Tai
+  items.push({ name: 'Base Win', tai: 1 });
 
-  // 2. Tsumo (Ambil Sendiri): +1 Tai if isTsumo === true
+  // 2. Tsumo (Self-Draw): +1 Tai if isTsumo === true
   if (isTsumo) {
-    items.push({ name: 'Tsumo (Ambil Sendiri)', tai: 1 });
+    items.push({ name: 'Self-Draw (Tsumo)', tai: 1 });
   }
 
-  // 3. Seat Wind Pong/Kong (Pong Angin Duduk): +1 Tai if holding seatWind Pong/Kong
+  // 3. Seat Wind Pong/Kong: +1 Tai if holding seatWind Pong/Kong
   if (hasPongOrKong(melds, fullHand, 'wind', seatWind)) {
-    items.push({ name: 'Pong Angin Duduk', tai: 1 });
+    items.push({ name: 'Seat Wind Pong', tai: 1 });
   }
 
-  // 4. Table Wind Pong/Kong (Pong Angin Meja): +1 Tai if holding tableWind Pong/Kong
+  // 4. Table Wind Pong/Kong: +1 Tai if holding tableWind Pong/Kong
   // If seatWind === tableWind, both trigger, each awarding +1 Tai.
   if (hasPongOrKong(melds, fullHand, 'wind', tableWind)) {
-    items.push({ name: 'Pong Angin Meja', tai: 1 });
+    items.push({ name: 'Table Wind Pong', tai: 1 });
   }
 
   // 5. Dragon Pong/Kong: +1 Tai for each dragon Pong/Kong
   const dragonNames: Record<Dragon, string> = {
-    red: 'Pong Naga Merah',
-    green: 'Pong Naga Hijau',
-    white: 'Pong Naga Putih',
+    red: 'Red Dragon Pong',
+    green: 'Green Dragon Pong',
+    white: 'White Dragon Pong',
   };
 
   for (const dragon of DRAGONS) {
@@ -152,7 +152,7 @@ export function calculateTai(params: ScoringParams): TaiBreakdown {
 
   // 6. All Pong (Peng-Peng-Hu): +2 Tai if all 4 melds are Pong or Kong
   if (isAllPong(melds, fullHand)) {
-    items.push({ name: 'All Pong (Peng-Peng-Hu)', tai: 2 });
+    items.push({ name: 'All Pong', tai: 2 });
   }
 
   // 7. Clean Suit (Qing Yi Se) / Semi-Clean (Ban Yi Se)

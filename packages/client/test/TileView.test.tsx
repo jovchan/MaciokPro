@@ -9,7 +9,7 @@ describe('TileView Component', () => {
   it('renders tile with appropriate accessible labels and suit icons', () => {
     const tile = createTile('tong', 3, 0);
     render(<TileView tile={tile} isSelected={false} onClick={() => {}} />);
-    expect(screen.getByRole('button', { name: /tong 3/i })).toBeDefined();
+    expect(screen.getByRole('button', { name: /dots 3|tong 3/i })).toBeDefined();
   });
 
   it('renders face-down tile properly', () => {
@@ -20,7 +20,7 @@ describe('TileView Component', () => {
   it('reflects selected state visually with lifted transform / aria-pressed', () => {
     const tile = createTile('wan', 8, 0);
     const { rerender } = render(<TileView tile={tile} isSelected={false} />);
-    const btn = screen.getByRole('button', { name: /wan 8/i });
+    const btn = screen.getByRole('button', { name: /characters 8|wan 8/i });
     expect(btn.getAttribute('aria-pressed')).toBe('false');
 
     rerender(<TileView tile={tile} isSelected={true} />);

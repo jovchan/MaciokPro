@@ -22,8 +22,8 @@ describe('Indonesian Tai Calculator', () => {
       tableWind: 'east'
     });
     expect(score.totalTai).toBe(2); // Base Win (1) + Tsumo (1)
-    expect(score.items).toContainEqual({ name: 'Dasar Menang', tai: 1 });
-    expect(score.items).toContainEqual({ name: 'Tsumo (Ambil Sendiri)', tai: 1 });
+    expect(score.items).toContainEqual({ name: 'Base Win', tai: 1 });
+    expect(score.items).toContainEqual({ name: 'Self-Draw (Tsumo)', tai: 1 });
   });
 
   it('awards bonuses for Seat Wind, Table Wind, and Dragons', () => {
@@ -46,9 +46,9 @@ describe('Indonesian Tai Calculator', () => {
     });
     // Base(1) + Seat Wind East(1) + Table Wind East(1) + Red Dragon(1) = 4 Tai
     expect(score.totalTai).toBe(4);
-    expect(score.items.map(i => i.name)).toContain('Pong Angin Duduk');
-    expect(score.items.map(i => i.name)).toContain('Pong Angin Meja');
-    expect(score.items.map(i => i.name)).toContain('Pong Naga Merah');
+    expect(score.items.map(i => i.name)).toContain('Seat Wind Pong');
+    expect(score.items.map(i => i.name)).toContain('Table Wind Pong');
+    expect(score.items.map(i => i.name)).toContain('Red Dragon Pong');
   });
 
   it('awards +2 Tai for All Pong (Peng-peng-hu)', () => {
@@ -69,7 +69,7 @@ describe('Indonesian Tai Calculator', () => {
       seatWind: 'west',
       tableWind: 'east'
     });
-    expect(score.items).toContainEqual({ name: 'All Pong (Peng-Peng-Hu)', tai: 2 });
+    expect(score.items).toContainEqual({ name: 'All Pong', tai: 2 });
   });
 
   it('awards +4 Tai for Clean Suit (Qing Yi Se) when all tiles are one numeric suit with no honors', () => {
@@ -113,8 +113,8 @@ describe('Indonesian Tai Calculator', () => {
     });
     expect(score.items).toContainEqual({ name: 'Semi-Clean (Ban Yi Se)', tai: 2 });
     expect(score.items).not.toContainEqual(expect.objectContaining({ name: 'Clean Suit (Qing Yi Se)' }));
-    expect(score.items).toContainEqual({ name: 'Pong Angin Duduk', tai: 1 });
-    expect(score.items).not.toContainEqual(expect.objectContaining({ name: 'Pong Angin Meja' }));
+    expect(score.items).toContainEqual({ name: 'Seat Wind Pong', tai: 1 });
+    expect(score.items).not.toContainEqual(expect.objectContaining({ name: 'Table Wind Pong' }));
     expect(score.totalTai).toBe(4); // Base (1) + Semi-Clean (2) + Seat Wind South (1)
   });
 
@@ -136,8 +136,8 @@ describe('Indonesian Tai Calculator', () => {
       seatWind: 'south',
       tableWind: 'east'
     });
-    expect(score.items).toContainEqual({ name: 'Pong Angin Duduk', tai: 1 });
-    expect(score.items).toContainEqual({ name: 'Pong Angin Meja', tai: 1 });
+    expect(score.items).toContainEqual({ name: 'Seat Wind Pong', tai: 1 });
+    expect(score.items).toContainEqual({ name: 'Table Wind Pong', tai: 1 });
     expect(score.items).toContainEqual({ name: 'Semi-Clean (Ban Yi Se)', tai: 2 });
     expect(score.totalTai).toBe(5); // Base (1) + Seat (1) + Table (1) + Semi-Clean (2)
   });
@@ -160,9 +160,9 @@ describe('Indonesian Tai Calculator', () => {
       seatWind: 'west',
       tableWind: 'north'
     });
-    expect(score.items).toContainEqual({ name: 'Pong Naga Hijau', tai: 1 });
-    expect(score.items).toContainEqual({ name: 'Pong Naga Putih', tai: 1 });
-    expect(score.items).toContainEqual({ name: 'Tsumo (Ambil Sendiri)', tai: 1 });
+    expect(score.items).toContainEqual({ name: 'Green Dragon Pong', tai: 1 });
+    expect(score.items).toContainEqual({ name: 'White Dragon Pong', tai: 1 });
+    expect(score.items).toContainEqual({ name: 'Self-Draw (Tsumo)', tai: 1 });
     expect(score.items).toContainEqual({ name: 'Semi-Clean (Ban Yi Se)', tai: 2 });
     expect(score.totalTai).toBe(6); // Base(1) + Tsumo(1) + Green(1) + White(1) + Semi-Clean(2)
   });
@@ -183,9 +183,9 @@ describe('Indonesian Tai Calculator', () => {
       seatWind: 'east',
       tableWind: 'east'
     });
-    expect(score.items.map(i => i.name)).not.toContain('Pong Naga Merah');
-    expect(score.items.map(i => i.name)).not.toContain('Pong Angin Duduk');
-    expect(score.items.map(i => i.name)).not.toContain('Pong Angin Meja');
+    expect(score.items.map(i => i.name)).not.toContain('Red Dragon Pong');
+    expect(score.items.map(i => i.name)).not.toContain('Seat Wind Pong');
+    expect(score.items.map(i => i.name)).not.toContain('Table Wind Pong');
     expect(score.totalTai).toBe(1); // Only Base Win
   });
 
@@ -206,9 +206,9 @@ describe('Indonesian Tai Calculator', () => {
       tableWind: 'west'
     });
     // Base(1) + Tsumo(1) + All Pong(2) + Clean Suit(4) = 8 Tai
-    expect(score.items).toContainEqual({ name: 'Dasar Menang', tai: 1 });
-    expect(score.items).toContainEqual({ name: 'Tsumo (Ambil Sendiri)', tai: 1 });
-    expect(score.items).toContainEqual({ name: 'All Pong (Peng-Peng-Hu)', tai: 2 });
+    expect(score.items).toContainEqual({ name: 'Base Win', tai: 1 });
+    expect(score.items).toContainEqual({ name: 'Self-Draw (Tsumo)', tai: 1 });
+    expect(score.items).toContainEqual({ name: 'All Pong', tai: 2 });
     expect(score.items).toContainEqual({ name: 'Clean Suit (Qing Yi Se)', tai: 4 });
     expect(score.totalTai).toBe(8);
   });
@@ -233,8 +233,8 @@ describe('Indonesian Tai Calculator', () => {
       seatWind: 'east',
       tableWind: 'south'
     });
-    expect(score.items).toContainEqual({ name: 'Dasar Menang', tai: 1 });
-    expect(score.items).toContainEqual({ name: 'Pong Angin Duduk', tai: 1 });
+    expect(score.items).toContainEqual({ name: 'Base Win', tai: 1 });
+    expect(score.items).toContainEqual({ name: 'Seat Wind Pong', tai: 1 });
     expect(score.items).toContainEqual({ name: 'Semi-Clean (Ban Yi Se)', tai: 2 });
     expect(score.totalTai).toBe(4);
   });
@@ -267,9 +267,9 @@ describe('Indonesian Tai Calculator', () => {
     });
     // Base(1) + Seat North Kong(1) + Table North Kong(1) + Red Dragon Kong(1) + Semi-Clean(2) = 6 Tai
     expect(score.totalTai).toBe(6);
-    expect(score.items).toContainEqual({ name: 'Pong Angin Duduk', tai: 1 });
-    expect(score.items).toContainEqual({ name: 'Pong Angin Meja', tai: 1 });
-    expect(score.items).toContainEqual({ name: 'Pong Naga Merah', tai: 1 });
+    expect(score.items).toContainEqual({ name: 'Seat Wind Pong', tai: 1 });
+    expect(score.items).toContainEqual({ name: 'Table Wind Pong', tai: 1 });
+    expect(score.items).toContainEqual({ name: 'Red Dragon Pong', tai: 1 });
     expect(score.items).toContainEqual({ name: 'Semi-Clean (Ban Yi Se)', tai: 2 });
   });
 
@@ -290,7 +290,7 @@ describe('Indonesian Tai Calculator', () => {
       tableWind: 'west'
     });
     // Base(1) + All Pong(2) + Clean Suit(4) = 7 Tai
-    expect(score.items).toContainEqual({ name: 'All Pong (Peng-Peng-Hu)', tai: 2 });
+    expect(score.items).toContainEqual({ name: 'All Pong', tai: 2 });
     expect(score.items).toContainEqual({ name: 'Clean Suit (Qing Yi Se)', tai: 4 });
     expect(score.totalTai).toBe(7);
   });
@@ -313,7 +313,7 @@ describe('Indonesian Tai Calculator', () => {
       seatWind: 'south',
       tableWind: 'west'
     });
-    expect(score.items.map(i => i.name)).not.toContain('All Pong (Peng-Peng-Hu)');
+    expect(score.items.map(i => i.name)).not.toContain('All Pong');
     expect(score.items).toContainEqual({ name: 'Clean Suit (Qing Yi Se)', tai: 4 });
   });
 

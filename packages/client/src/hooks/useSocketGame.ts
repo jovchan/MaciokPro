@@ -71,7 +71,12 @@ export function useSocketGame(options: SocketGameOptions = {}): UseSocketGameRet
   gameStateRef.current = gameState;
 
   useEffect(() => {
-    const socket = url ? io(url, { autoConnect }) : io({ autoConnect });
+    const targetUrl =
+      url ||
+      (typeof window !== 'undefined' && window.location.port === '5173'
+        ? `http://${window.location.hostname}:3001`
+        : undefined);
+    const socket = targetUrl ? io(targetUrl, { autoConnect }) : io({ autoConnect });
     socketRef.current = socket;
 
     socket.on('connect', () => {

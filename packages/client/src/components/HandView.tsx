@@ -59,31 +59,31 @@ export const HandView: React.FC<HandViewProps> = ({
   return (
     <div
       role="region"
-      aria-label="Tangan Pemain"
+      aria-label="Player Hand"
       className={`hand-container flex flex-col items-center select-none ${className}`}
       style={{
         display: 'flex',
         flexDirection: 'column',
         alignItems: 'center',
-        gap: '8px',
+        gap: '6px',
         width: '100%',
         maxWidth: '100%',
-        padding: '8px 12px',
+        padding: '4px 8px',
       }}
     >
       {/* Action Prompt / Discard Button if a tile is selected */}
       {isPlayerTurn && selectedTile && onDiscardTile && (
-        <div style={{ marginBottom: 4 }} className="animate-fade-in">
+        <div style={{ marginBottom: 2 }} className="animate-fade-in">
           <button
             type="button"
-            aria-label={`Buang ${selectedTile.suit} ${selectedTile.value}`}
+            aria-label={`Discard ${selectedTile.suit} ${selectedTile.value}`}
             onClick={() => onDiscardTile(selectedTile)}
             style={{
-              padding: '6px 16px',
+              padding: '4px 14px',
               borderRadius: '20px',
               backgroundColor: '#dc2626',
               color: '#ffffff',
-              fontSize: '13px',
+              fontSize: '12px',
               fontWeight: 800,
               border: '2px solid #fca5a5',
               boxShadow: '0 4px 10px rgba(220, 38, 38, 0.4)',
@@ -93,7 +93,7 @@ export const HandView: React.FC<HandViewProps> = ({
               gap: '6px',
             }}
           >
-            <span>🗑️ Buang</span>
+            <span>🗑️ Discard</span>
             <span style={{ opacity: 0.9 }}>
               ({selectedTile.suit} {String(selectedTile.value)})
             </span>
@@ -108,9 +108,10 @@ export const HandView: React.FC<HandViewProps> = ({
           alignItems: 'flex-end',
           justifyContent: 'center',
           flexWrap: 'nowrap',
-          overflowX: 'auto',
+          overflow: 'hidden',
           maxWidth: '100%',
-          paddingBottom: '4px',
+          paddingTop: '10px',
+          paddingBottom: '2px',
         }}
       >
         {/* Exposed Melds (Grouped) */}
@@ -175,6 +176,7 @@ export const HandView: React.FC<HandViewProps> = ({
               onClick={() => handleTileClick(tile)}
               disabled={disabled}
               size="md"
+              className="hand-rack-tile"
             />
           ))}
 
@@ -183,7 +185,7 @@ export const HandView: React.FC<HandViewProps> = ({
             <div
               data-testid="drawn-tile-slot"
               style={{
-                marginLeft: '14px',
+                marginLeft: '12px',
                 display: 'flex',
                 flexDirection: 'column',
                 alignItems: 'center',
@@ -196,6 +198,7 @@ export const HandView: React.FC<HandViewProps> = ({
                 onClick={() => handleTileClick(drawnTile)}
                 disabled={disabled}
                 size="md"
+                className="hand-rack-tile"
               />
             </div>
           )}

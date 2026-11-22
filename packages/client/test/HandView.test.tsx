@@ -57,7 +57,7 @@ describe('HandView Component', () => {
     expect(onDiscard).toHaveBeenCalledWith(tiles[0]);
   });
 
-  it('renders Buang button when a tile is selected on player turn', () => {
+  it('renders Discard button when a tile is selected on player turn', () => {
     const tiles = [t('tong', 1), t('tong', 2)];
     const onDiscard = vi.fn();
 
@@ -70,7 +70,7 @@ describe('HandView Component', () => {
       />
     );
 
-    const discardBtn = screen.getByRole('button', { name: /buang/i });
+    const discardBtn = screen.getByRole('button', { name: /discard|buang/i });
     expect(discardBtn).toBeDefined();
 
     fireEvent.click(discardBtn);

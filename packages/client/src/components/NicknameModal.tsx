@@ -33,11 +33,11 @@ export const NicknameModal: React.FC<NicknameModalProps> = ({
     if (e) e.preventDefault();
     const trimmed = nickname.trim();
     if (!trimmed) {
-      setError('Nama panggilan tidak boleh kosong.');
+      setError('Nickname cannot be empty.');
       return;
     }
     if (trimmed.length > 16) {
-      setError('Nama maksimal 16 karakter.');
+      setError('Nickname maximum 16 characters.');
       return;
     }
     setError(null);
@@ -48,7 +48,7 @@ export const NicknameModal: React.FC<NicknameModalProps> = ({
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Atur Nama Panggilan"
+      aria-label="Set Nickname"
       className={`fixed inset-0 z-50 flex items-center justify-center animate-fade-in ${className}`}
       style={{
         position: 'fixed',
@@ -77,12 +77,12 @@ export const NicknameModal: React.FC<NicknameModalProps> = ({
         <div style={{ textAlign: 'center', marginBottom: '16px' }}>
           <span style={{ fontSize: '32px' }}>🀄</span>
           <h2 style={{ fontSize: '20px', fontWeight: 800, margin: '6px 0 2px 0' }}>
-            {isInitial ? 'Masukkan Nama Panggilan' : 'Ubah Nama Panggilan'}
+            {isInitial ? 'Enter Nickname' : 'Change Nickname'}
           </h2>
           <p style={{ fontSize: '13px', color: '#94a3b8', margin: 0 }}>
             {isInitial
-              ? 'Tentukan nama panggilan Anda sebelum mulai bermain.'
-              : 'Pilih nama baru yang akan dilihat pemain lain.'}
+              ? 'Set your display nickname before playing.'
+              : 'Choose a new nickname visible to other players.'}
           </p>
         </div>
 
@@ -92,7 +92,7 @@ export const NicknameModal: React.FC<NicknameModalProps> = ({
               htmlFor="nickname-input"
               style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#cbd5e1', marginBottom: '4px' }}
             >
-              Nama Panggilan (Maks. 16 Karakter)
+              Nickname (Max 16 Characters)
             </label>
             <input
               id="nickname-input"
@@ -102,7 +102,7 @@ export const NicknameModal: React.FC<NicknameModalProps> = ({
                 setNickname(e.target.value);
                 if (error) setError(null);
               }}
-              placeholder="Nama kamu (nama panggilan)..."
+              placeholder="Your nickname..."
               maxLength={16}
               autoFocus
               style={{
@@ -140,7 +140,7 @@ export const NicknameModal: React.FC<NicknameModalProps> = ({
                   cursor: 'pointer',
                 }}
               >
-                Batal
+                Cancel
               </button>
             )}
             <button
@@ -157,7 +157,7 @@ export const NicknameModal: React.FC<NicknameModalProps> = ({
                 cursor: 'pointer',
               }}
             >
-              {isInitial ? 'Simpan & Mulai' : 'Simpan'}
+              {isInitial ? 'Save & Play' : 'Save'}
             </button>
           </div>
         </form>

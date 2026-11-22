@@ -25,34 +25,34 @@ const CHINESE_NUMBERS: Record<number, string> = {
   9: '九',
 };
 
-const WIND_LABELS: Record<Wind, { kanji: string; indonesian: string }> = {
-  east: { kanji: '東', indonesian: 'Timur' },
-  south: { kanji: '南', indonesian: 'Selatan' },
-  west: { kanji: '西', indonesian: 'Barat' },
-  north: { kanji: '北', indonesian: 'Utara' },
+const WIND_LABELS: Record<Wind, { kanji: string; english: string; indonesian: string }> = {
+  east: { kanji: '東', english: 'East', indonesian: 'East' },
+  south: { kanji: '南', english: 'South', indonesian: 'South' },
+  west: { kanji: '西', english: 'West', indonesian: 'West' },
+  north: { kanji: '北', english: 'North', indonesian: 'North' },
 };
 
-const DRAGON_LABELS: Record<Dragon, { kanji: string; indonesian: string; color: string }> = {
-  red: { kanji: '中', indonesian: 'Merah', color: '#dc2626' },
-  green: { kanji: '發', indonesian: 'Hijau', color: '#16a34a' },
-  white: { kanji: '白', indonesian: 'Putih', color: '#2563eb' },
+const DRAGON_LABELS: Record<Dragon, { kanji: string; english: string; indonesian: string; color: string }> = {
+  red: { kanji: '中', english: 'Red', indonesian: 'Red', color: '#dc2626' },
+  green: { kanji: '發', english: 'Green', indonesian: 'Green', color: '#16a34a' },
+  white: { kanji: '白', english: 'White', indonesian: 'White', color: '#2563eb' },
 };
 
 export function getTileAriaLabel(tile?: Tile | null, faceDown?: boolean): string {
   if (faceDown || !tile) {
-    return 'Tutup (Face-down tile)';
+    return 'Face-down tile';
   }
   const { suit, value } = tile;
-  if (suit === 'tong') return `Tong ${value}`;
-  if (suit === 'tiao') return `Tiao ${value}`;
-  if (suit === 'wan') return `Wan ${value}`;
+  if (suit === 'tong') return `Dots ${value} (Tong ${value})`;
+  if (suit === 'tiao') return `Bamboo ${value} (Tiao ${value})`;
+  if (suit === 'wan') return `Characters ${value} (Wan ${value})`;
   if (suit === 'wind') {
     const wind = value as Wind;
-    return `Wind ${wind} (Angin ${WIND_LABELS[wind]?.indonesian || wind})`;
+    return `Wind ${WIND_LABELS[wind]?.english || wind}`;
   }
   if (suit === 'dragon') {
     const dragon = value as Dragon;
-    return `Dragon ${dragon} (Naga ${DRAGON_LABELS[dragon]?.indonesian || dragon})`;
+    return `Dragon ${DRAGON_LABELS[dragon]?.english || dragon}`;
   }
   return `${suit} ${value}`;
 }
@@ -146,6 +146,7 @@ export const TileView: React.FC<TileViewProps> = ({
       {/* Corner Arabic number indicator for fast glance */}
       {typeof value === 'number' && (
         <span
+          className="tile-arabic-corner"
           style={{
             position: 'absolute',
             top: 2,
@@ -163,6 +164,7 @@ export const TileView: React.FC<TileViewProps> = ({
 
       {/* Main Tile Graphic */}
       <div
+        className="tile-graphic"
         style={{
           width: '100%',
           height: '100%',
@@ -583,7 +585,7 @@ function renderWindGraphic(wind: Wind, fontSize: number): React.ReactNode {
           marginTop: 2,
         }}
       >
-        {item.indonesian.substring(0, 3)}
+        {(item.english || item.indonesian || '').substring(0, 3)}
       </span>
     </div>
   );

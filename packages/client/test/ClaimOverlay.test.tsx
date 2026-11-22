@@ -17,7 +17,7 @@ describe('ClaimOverlay Component', () => {
     );
     expect(screen.getByText(/PONG/i)).toBeDefined();
     expect(screen.getByText(/CHOW/i)).toBeDefined();
-    expect(screen.getByText(/LEWAT/i)).toBeDefined();
+    expect(screen.getByText(/PASS|LEWAT/i)).toBeDefined();
 
     fireEvent.click(screen.getByText(/PONG/i));
     expect(onAction).toHaveBeenCalledWith('pong');
@@ -56,7 +56,7 @@ describe('ClaimOverlay Component', () => {
     fireEvent.click(screen.getByText(/CHOW/i));
 
     // Multiple chow options should appear
-    const chowOptions = screen.getAllByRole('button', { name: /pilih chow/i });
+    const chowOptions = screen.getAllByRole('button', { name: /select chow|pilih chow/i });
     expect(chowOptions.length).toBe(2);
 
     fireEvent.click(chowOptions[0]);
@@ -78,7 +78,7 @@ describe('ClaimOverlay Component', () => {
 
     // Open chow selector
     fireEvent.click(screen.getByText(/CHOW/i));
-    expect(screen.getByText(/Pilih Chow:/i)).toBeDefined();
+    expect(screen.getByText(/Select Chow:|Pilih Chow:/i)).toBeDefined();
 
     // Rerender with new options (e.g. next discard / action state)
     rerender(
@@ -90,7 +90,7 @@ describe('ClaimOverlay Component', () => {
     );
 
     // Selecting chow mode should have reset; normal Pong/Lewat buttons appear
-    expect(screen.queryByText(/Pilih Chow:/i)).toBeNull();
+    expect(screen.queryByText(/Select Chow:|Pilih Chow:/i)).toBeNull();
     expect(screen.getByText(/PONG/i)).toBeDefined();
   });
 });

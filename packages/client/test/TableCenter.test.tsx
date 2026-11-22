@@ -19,10 +19,10 @@ describe('TableCenter Component', () => {
       />
     );
 
-    expect(screen.getByText('Timur')).toBeDefined();
+    expect(screen.getByText('East')).toBeDefined();
     expect(screen.getByText('東')).toBeDefined();
     expect(screen.getByText(/64/)).toBeDefined();
-    expect(screen.getByText(/Giliran Anda|Anda/i)).toBeDefined();
+    expect(screen.getByText(/Your Turn/i)).toBeDefined();
     expect(screen.getByText(/12/)).toBeDefined();
   });
 
@@ -42,8 +42,8 @@ describe('TableCenter Component', () => {
       />
     );
 
-    expect(screen.getByRole('button', { name: /tong 1/i })).toBeDefined();
-    const lastDiscardBtn = screen.getByRole('button', { name: /wan 9/i });
+    expect(screen.getByRole('button', { name: /dots 1|tong 1/i })).toBeDefined();
+    const lastDiscardBtn = screen.getByRole('button', { name: /characters 9|wan 9/i });
     expect(lastDiscardBtn).toBeDefined();
     expect(lastDiscardBtn.className).toContain('tile-last-discard');
   });

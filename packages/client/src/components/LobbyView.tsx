@@ -71,18 +71,22 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
   return (
     <div
       role="region"
-      aria-label="Lobby Permainan"
-      className={`lobby-container flex flex-col items-center justify-center min-h-screen p-4 text-white ${className}`}
+      aria-label="Game Lobby"
+      className={`lobby-container flex flex-col items-center justify-center p-4 text-white ${className}`}
       style={{
         display: 'flex',
         flexDirection: 'column',
         alignItems: 'center',
         justifyContent: 'center',
-        minHeight: '100vh',
+        height: '100%',
+        maxHeight: '100%',
+        overflowY: 'auto',
         padding: '16px',
         color: '#f8fafc',
         maxWidth: '640px',
         margin: '0 auto',
+        width: '100%',
+        boxSizing: 'border-box',
       }}
     >
       {/* Top Profile Bar */}
@@ -96,7 +100,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
           border: '1px solid rgba(255, 255, 255, 0.12)',
           borderRadius: '12px',
           padding: '10px 16px',
-          marginBottom: '24px',
+          marginBottom: '20px',
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
@@ -116,7 +120,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
           </div>
           <div>
             <span style={{ fontSize: '11px', color: '#94a3b8', display: 'block', lineHeight: 1 }}>
-              Pemain
+              Player
             </span>
             <span style={{ fontSize: '16px', fontWeight: 800, color: '#f8fafc' }}>{nickname}</span>
           </div>
@@ -136,7 +140,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
             cursor: 'pointer',
           }}
         >
-          ✏️ Ganti Nama
+          ✏️ Change Name
         </button>
       </div>
 
@@ -179,7 +183,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
         >
           <div style={{ textAlign: 'center' }}>
             <span style={{ fontSize: '12px', color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-              Ruang Tunggu ({waitingRoomState.mode})
+              Waiting Room ({waitingRoomState.mode})
             </span>
             <div
               style={{
@@ -207,7 +211,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                   cursor: 'pointer',
                 }}
               >
-                {copied ? '✓ Tersalin!' : '📋 Salin Kode'}
+                {copied ? '✓ Copied!' : '📋 Copy Code'}
               </button>
             </div>
           </div>
@@ -215,7 +219,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
           {/* Seat List */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
             <span style={{ fontSize: '13px', fontWeight: 700, color: '#94a3b8' }}>
-              Daftar Kursi Pemain ({waitingRoomState.players.length} /{' '}
+              Player Seats ({waitingRoomState.players.length} /{' '}
               {waitingRoomState.mode === '3P' ? 3 : 4}):
             </span>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
@@ -249,11 +253,11 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                           overflow: 'hidden',
                         }}
                       >
-                        {player ? player.nickname : `Kursi ${seatIdx + 1} (Kosong)`}
+                        {player ? player.nickname : `Seat ${seatIdx + 1} (Empty)`}
                       </span>
                       {player && (
                         <span style={{ fontSize: '10px', color: player.isHost ? '#f59e0b' : '#94a3b8' }}>
-                          {player.isHost ? '👑 Host' : player.isBot ? 'Bot AI' : 'Pemain'}
+                          {player.isHost ? '👑 Host' : player.isBot ? 'AI Bot' : 'Player'}
                         </span>
                       )}
                     </div>
@@ -283,7 +287,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                       cursor: 'pointer',
                     }}
                   >
-                    🤖 + Tambah Bot AI
+                    🤖 + Add AI Bot
                   </button>
                 )}
                 {onStartGame && (() => {
@@ -311,7 +315,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                         opacity: canStartGame ? 1 : 0.5,
                       }}
                     >
-                      ▶️ Mulai Game
+                      ▶️ Start Game
                     </button>
                   );
                 })()}
@@ -333,7 +337,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                   cursor: 'pointer',
                 }}
               >
-                🚪 Keluar Room
+                🚪 Leave Room
               </button>
             )}
           </div>
@@ -342,7 +346,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
         // Main Lobby Menu
         <div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: '16px' }}>
           {/* Title Header */}
-          <div style={{ textAlign: 'center', marginBottom: '12px' }}>
+          <div style={{ textAlign: 'center', marginBottom: '8px' }}>
             <h1
               style={{
                 fontSize: '44px',
@@ -356,7 +360,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
               MAHCOK
             </h1>
             <p style={{ fontSize: '14px', color: '#cbd5e1', margin: 0 }}>
-              Permainan Mahjong Tradisional Indonesia
+              Traditional Indonesian Mahjong
             </p>
           </div>
 
@@ -387,10 +391,10 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
             >
               <div style={{ textAlign: 'left' }}>
                 <span style={{ fontSize: '18px', fontWeight: 800, display: 'block' }}>
-                  🎮 Main Sendiri
+                  🎮 Singleplayer
                 </span>
                 <span style={{ fontSize: '12px', color: '#a7f3d0' }}>
-                  Latihan cepat offline melawan Bot AI
+                  Fast offline practice against AI Bots
                 </span>
               </div>
               <span style={{ fontSize: '24px' }}>➡️</span>
@@ -415,10 +419,10 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
             >
               <div style={{ textAlign: 'left' }}>
                 <span style={{ fontSize: '18px', fontWeight: 800, display: 'block' }}>
-                  🌐 Buat Room
+                  🌐 Create Room
                 </span>
                 <span style={{ fontSize: '12px', color: '#bfdbfe' }}>
-                  Undang teman main bersama secara online
+                  Invite friends to play together online
                 </span>
               </div>
               <span style={{ fontSize: '24px' }}>➡️</span>
@@ -434,12 +438,12 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
               }}
             >
               <span style={{ fontSize: '14px', fontWeight: 700, color: '#e2e8f0', display: 'block', marginBottom: '8px' }}>
-                🔗 Gabung Room Teman
+                🔗 Join Friend Room
               </span>
               <form onSubmit={handleJoinSubmit} style={{ display: 'flex', gap: '8px' }}>
                 <input
                   type="text"
-                  placeholder="Kode Room (misal: ROOM12)"
+                  placeholder="Room Code (e.g. ROOM12)"
                   value={roomCodeInput}
                   onChange={(e) => setRoomCodeInput(e.target.value)}
                   style={{
@@ -466,7 +470,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                     cursor: 'pointer',
                   }}
                 >
-                  Gabung Room
+                  Join Room
                 </button>
               </form>
             </div>
@@ -502,7 +506,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
             }}
           >
             <h3 style={{ fontSize: '18px', fontWeight: 800, marginBottom: '14px' }}>
-              Pilih Mode Main Sendiri
+              Select Singleplayer Mode
             </h3>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
               <button
@@ -522,7 +526,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                   cursor: 'pointer',
                 }}
               >
-                4 Pemain (4P) - Standar
+                4 Players (4P) - Standard
               </button>
               <button
                 type="button"
@@ -541,7 +545,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                   cursor: 'pointer',
                 }}
               >
-                3 Pemain (3P) - Cepat
+                3 Players (3P) - Fast
               </button>
               <button
                 type="button"
@@ -558,7 +562,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                   marginTop: '6px',
                 }}
               >
-                Batal
+                Cancel
               </button>
             </div>
           </div>
@@ -593,7 +597,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
             }}
           >
             <h3 style={{ fontSize: '18px', fontWeight: 800, marginBottom: '14px' }}>
-              Pilih Mode Buat Room
+              Select Room Mode
             </h3>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
               <button
@@ -613,7 +617,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                   cursor: 'pointer',
                 }}
               >
-                4 Pemain (4P) - Standar
+                4 Players (4P) - Standard
               </button>
               <button
                 type="button"
@@ -632,7 +636,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                   cursor: 'pointer',
                 }}
               >
-                3 Pemain (3P) - Cepat
+                3 Players (3P) - Fast
               </button>
               <button
                 type="button"
@@ -649,7 +653,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                   marginTop: '6px',
                 }}
               >
-                Batal
+                Cancel
               </button>
             </div>
           </div>

@@ -28,8 +28,8 @@ describe('OpponentView Component', () => {
     render(<OpponentView opponent={mockOpponent} position="top" />);
 
     expect(screen.getByText('BudiBot')).toBeDefined();
-    expect(screen.getByText(/2 Menang|2 Win/i)).toBeDefined();
-    expect(screen.getByText(/13 Batu/i)).toBeDefined();
+    expect(screen.getByText(/2 Wins|2 Win|2 Menang/i)).toBeDefined();
+    expect(screen.getByText(/13 Tiles|13 Batu/i)).toBeDefined();
     expect(screen.getByText(/PONG/i)).toBeDefined();
   });
 
@@ -37,6 +37,6 @@ describe('OpponentView Component', () => {
     const { container } = render(
       <OpponentView opponent={mockOpponent} position="left" isCurrentTurn={true} />
     );
-    expect(screen.getByText(/Giliran/i)).toBeDefined();
+    expect(screen.getByText(/Turn|Giliran/i)).toBeDefined();
   });
 });

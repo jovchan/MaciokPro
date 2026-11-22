@@ -55,7 +55,7 @@ export const ClaimOverlay: React.FC<ClaimOverlayProps> = ({
   return (
     <div
       role="region"
-      aria-label="Klaim Giliran"
+      aria-label="Claim Action"
       className={`fixed bottom-24 left-1/2 transform -translate-x-1/2 z-50 animate-fade-in max-w-[calc(100vw-24px)] w-max ${className}`}
       style={{
         position: 'fixed',
@@ -95,7 +95,7 @@ export const ClaimOverlay: React.FC<ClaimOverlayProps> = ({
             justifyContent: 'center',
             flexShrink: 0,
           }}
-          aria-label={`${secondsLeft} detik tersisa`}
+          aria-label={`${secondsLeft} seconds left`}
         >
           <svg width="44" height="44" style={{ transform: 'rotate(-90deg)' }}>
             <circle
@@ -137,12 +137,12 @@ export const ClaimOverlay: React.FC<ClaimOverlayProps> = ({
             className="flex flex-wrap items-center gap-2"
             style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px' }}
           >
-            <span style={{ fontSize: '13px', fontWeight: 600, color: '#93c5fd' }}>Pilih Chow:</span>
+            <span style={{ fontSize: '13px', fontWeight: 600, color: '#93c5fd' }}>Select Chow:</span>
             {validChows.map((chowPair, idx) => (
               <button
                 key={idx}
                 type="button"
-                aria-label={`Pilih Chow kombinasi ${idx + 1}`}
+                aria-label={`Select Chow combination ${idx + 1}`}
                 onClick={() => handleSelectChowOption(chowPair)}
                 style={{
                   display: 'flex',
@@ -174,7 +174,7 @@ export const ClaimOverlay: React.FC<ClaimOverlayProps> = ({
                 cursor: 'pointer',
               }}
             >
-              Batal
+              Cancel
             </button>
           </div>
         ) : (
@@ -280,7 +280,7 @@ export const ClaimOverlay: React.FC<ClaimOverlayProps> = ({
                 cursor: 'pointer',
               }}
             >
-              LEWAT
+              PASS
             </button>
           </div>
         )}

@@ -14,8 +14,8 @@ describe('VictoryModal Component', () => {
     };
 
     render(<VictoryModal isOpen={true} roundResult={roundResult} onNextRound={() => {}} />);
-    expect(screen.getByText(/Seri|Huang Zhuang/i)).toBeDefined();
-    expect(screen.getByRole('button', { name: /ronde berikutnya/i })).toBeDefined();
+    expect(screen.getByText(/Draw|Seri|Huang Zhuang/i)).toBeDefined();
+    expect(screen.getByRole('button', { name: /next round|ronde berikutnya/i })).toBeDefined();
   });
 
   it('renders winner announcement, tai breakdown table, and next round button', () => {
@@ -29,9 +29,9 @@ describe('VictoryModal Component', () => {
       taiBreakdown: {
         totalTai: 3,
         items: [
-          { name: 'Dasar Menang', tai: 1 },
-          { name: 'Naga Merah', tai: 1 },
-          { name: 'Tembak Discard', tai: 1 },
+          { name: 'Base Win', tai: 1 },
+          { name: 'Red Dragon Pong', tai: 1 },
+          { name: 'Discard Win', tai: 1 },
         ],
       },
     };
@@ -48,11 +48,11 @@ describe('VictoryModal Component', () => {
     );
 
     expect(screen.getByText(/Jovia HU!/i)).toBeDefined();
-    expect(screen.getByText('Dasar Menang')).toBeDefined();
-    expect(screen.getByText('Naga Merah')).toBeDefined();
+    expect(screen.getByText('Base Win')).toBeDefined();
+    expect(screen.getByText('Red Dragon Pong')).toBeDefined();
     expect(screen.getByText(/3 Tai/i)).toBeDefined();
 
-    const nextBtn = screen.getByRole('button', { name: /ronde berikutnya/i });
+    const nextBtn = screen.getByRole('button', { name: /next round|ronde berikutnya/i });
     fireEvent.click(nextBtn);
     expect(onNextRound).toHaveBeenCalledTimes(1);
   });

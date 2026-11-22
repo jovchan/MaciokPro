@@ -30,7 +30,7 @@ export const OpponentView: React.FC<OpponentViewProps> = ({
   return (
     <div
       role="region"
-      aria-label={`Lawan ${nickname}`}
+      aria-label={`Opponent ${nickname}`}
       className={`opponent-view opponent-${position} ${className}`}
       style={{
         display: 'flex',
@@ -119,7 +119,7 @@ export const OpponentView: React.FC<OpponentViewProps> = ({
             }}
           >
             <span style={{ fontSize: '10px', color: '#fbbf24', fontWeight: 600 }}>
-              🏆 {winCount} Menang
+              🏆 {winCount} {winCount === 1 ? 'Win' : 'Wins'}
             </span>
           </div>
 
@@ -134,13 +134,13 @@ export const OpponentView: React.FC<OpponentViewProps> = ({
                 letterSpacing: '0.05em',
               }}
             >
-              • Giliran
+              • Turn
             </span>
           )}
 
           {!isConnected && (
             <span style={{ fontSize: '9px', color: '#ef4444', fontWeight: 600, display: 'block' }}>
-              Terputus
+              Disconnected
             </span>
           )}
         </div>
@@ -156,7 +156,7 @@ export const OpponentView: React.FC<OpponentViewProps> = ({
         }}
       >
         <span style={{ fontSize: '10px', color: '#94a3b8', fontWeight: 600 }}>
-          {tileCount} Batu
+          {tileCount} Tiles
         </span>
         <div
           style={{

@@ -28,19 +28,19 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
   const { isDraw, winnerSeat, discarderSeat, winningTile, isTsumo, taiBreakdown } = roundResult;
   const winnerName =
     winnerSeat !== undefined
-      ? playerNames[winnerSeat] || `Pemain ${winnerSeat + 1}`
-      : 'Pemain';
+      ? playerNames[winnerSeat] || `Player ${winnerSeat + 1}`
+      : 'Player';
 
   const discarderName =
     discarderSeat !== undefined
-      ? playerNames[discarderSeat] || `Pemain ${discarderSeat + 1}`
+      ? playerNames[discarderSeat] || `Player ${discarderSeat + 1}`
       : undefined;
 
   return (
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Hasil Ronde"
+      aria-label="Round Results"
       className={`victory-modal-overlay fixed inset-0 z-50 flex items-center justify-center animate-fade-in ${className}`}
       style={{
         position: 'fixed',
@@ -85,10 +85,10 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
                   margin: '4px 0 0 0',
                 }}
               >
-                Ronde Berakhir Seri (Huang Zhuang)
+                Round Draw (Huang Zhuang)
               </h2>
               <p style={{ fontSize: '13px', color: '#94a3b8', margin: '4px 0 0 0' }}>
-                Batu di tembok telah habis tanpa ada pemain yang mencapai Hu.
+                The wall tiles have been exhausted without any player reaching Hu.
               </p>
             </div>
           ) : (
@@ -107,10 +107,10 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
               </h2>
               <p style={{ fontSize: '14px', color: '#cbd5e1', margin: '4px 0 0 0' }}>
                 {isTsumo
-                  ? 'Menang Tsumo (Ambil Sendiri)'
+                  ? 'Self-Draw Win (Tsumo)'
                   : discarderName
-                  ? `Tembak Discard dari ${discarderName}`
-                  : 'Menang Tembak Discard'}
+                  ? `Discard Win off ${discarderName}`
+                  : 'Discard Win'}
               </p>
             </div>
           )}
@@ -130,7 +130,7 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
             }}
           >
             <span style={{ fontSize: '12px', fontWeight: 700, color: '#94a3b8' }}>
-              Susunan Batu Menang:
+              Winning Tiles:
             </span>
             <div
               style={{
@@ -174,7 +174,7 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
               }}
             >
               <span style={{ fontSize: '13px', fontWeight: 800, color: '#fef08a' }}>
-                Rincian Poin Tai (Fa)
+                Tai (Fa) Points Breakdown
               </span>
               <span style={{ fontSize: '14px', fontWeight: 900, color: '#facc15' }}>
                 {taiBreakdown.totalTai} Tai
@@ -228,12 +228,12 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
                 marginBottom: '6px',
               }}
             >
-              Statistik Sesi (Total Kemenangan)
+              Session Stats (Total Wins)
             </span>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
               {Object.entries(winStats).map(([seatStr, wins]) => {
                 const s = Number(seatStr);
-                const name = playerNames[s] || `Pemain ${s + 1}`;
+                const name = playerNames[s] || `Player ${s + 1}`;
                 return (
                   <div
                     key={s}
@@ -275,7 +275,7 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
               letterSpacing: '0.05em',
             }}
           >
-            Ronde Berikutnya ➡️
+            Next Round ➡️
           </button>
         </div>
       </div>

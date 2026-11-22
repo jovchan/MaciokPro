@@ -331,13 +331,17 @@ export const App: React.FC = () => {
 
   return (
     <div
-      className="app-container min-h-screen bg-[#0b1d14] text-white flex flex-col font-sans select-none"
+      className="app-container h-[100dvh] max-h-[100dvh] overflow-hidden bg-[#0b1d14] text-white flex flex-col font-sans select-none"
       style={{
-        minHeight: '100vh',
+        height: '100dvh',
+        maxHeight: '100dvh',
+        overflow: 'hidden',
         backgroundColor: '#0b1d14',
         color: '#f8fafc',
         display: 'flex',
         flexDirection: 'column',
+        margin: 0,
+        padding: 0,
       }}
     >
       {/* Top Header Bar */}
@@ -347,7 +351,9 @@ export const App: React.FC = () => {
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
-          padding: '8px 16px',
+          padding: '4px 16px',
+          height: '46px',
+          flexShrink: 0,
           backgroundColor: '#07150e',
           borderBottom: '1px solid rgba(255, 255, 255, 0.1)',
           boxShadow: '0 2px 8px rgba(0,0,0,0.4)',
@@ -355,26 +361,26 @@ export const App: React.FC = () => {
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          <span style={{ fontSize: '24px' }}>🀄</span>
+          <span style={{ fontSize: '22px' }}>🀄</span>
           <div>
             <h1
               style={{
-                fontSize: '17px',
+                fontSize: '16px',
                 fontWeight: 900,
                 letterSpacing: '0.05em',
                 color: '#facc15',
                 margin: 0,
-                lineHeight: 1.2,
+                lineHeight: 1.1,
               }}
             >
-              Mahcok - Mahjong Indonesia
+              Mahcok - Indonesian Mahjong
             </h1>
             <span style={{ fontSize: '11px', color: '#94a3b8' }}>
               {isInGame
                 ? isSingleplayer
-                  ? 'Main Sendiri (Offline)'
+                  ? 'Singleplayer (Offline)'
                   : `Online Room ${currentGameState?.roomId}`
-                : 'Lobby Utama'}
+                : 'Main Lobby'}
             </span>
           </div>
         </div>
@@ -384,9 +390,9 @@ export const App: React.FC = () => {
           <button
             type="button"
             onClick={handleToggleAudio}
-            aria-label={audioMuted ? 'Mute Suara: Nonaktif' : 'Suara Audio: Aktif'}
+            aria-label={audioMuted ? 'Mute Audio: Off' : 'Audio Sound: On'}
             style={{
-              padding: '6px 10px',
+              padding: '5px 9px',
               borderRadius: '6px',
               backgroundColor: audioMuted ? 'rgba(239, 68, 68, 0.2)' : 'rgba(34, 197, 94, 0.2)',
               border: audioMuted ? '1px solid #ef4444' : '1px solid #22c55e',
@@ -422,18 +428,18 @@ export const App: React.FC = () => {
                   cursor: 'pointer',
                 }}
               >
-                Ganti Nama
+                Change Name
               </button>
             </div>
           )}
 
-          {/* Keluar Meja / Leave Game Button */}
+          {/* Leave Game Button */}
           {isInGame && (
             <button
               type="button"
               onClick={handleLeaveGame}
               style={{
-                padding: '6px 12px',
+                padding: '5px 10px',
                 borderRadius: '6px',
                 backgroundColor: '#dc2626',
                 color: '#ffffff',
@@ -444,14 +450,14 @@ export const App: React.FC = () => {
                 boxShadow: '0 2px 6px rgba(220, 38, 38, 0.4)',
               }}
             >
-              🚪 Keluar Meja
+              🚪 Leave Table
             </button>
           )}
         </div>
       </header>
 
       {/* Main Content Area */}
-      <main style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
+      <main style={{ flex: 1, minHeight: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
         {/* Onboarding / Change Nickname Modal */}
         <NicknameModal
           isOpen={profile.isEditing || !profile.hasProfile}
@@ -471,7 +477,7 @@ export const App: React.FC = () => {
         {/* View 1: Lobby */}
         {!isInGame && (
           <LobbyView
-            nickname={profile.nickname || 'Pemain'}
+            nickname={profile.nickname || 'Player'}
             onChangeNickname={() => profile.setIsEditing(true)}
             onStartSingleplayer={handleStartSingleplayer}
             onCreateRoom={handleCreateRoom}
@@ -488,21 +494,24 @@ export const App: React.FC = () => {
         {isInGame && currentGameState && (
           <div
             role="region"
-            aria-label="Meja Permainan Mahjong"
+            aria-label="Mahjong Game Table"
             className="mahjong-table"
             style={{
               flex: 1,
+              height: '100%',
+              maxHeight: '100%',
+              minHeight: 0,
               display: 'flex',
               flexDirection: 'column',
               justifyContent: 'space-between',
-              padding: '12px',
+              padding: '6px 10px',
               position: 'relative',
               overflow: 'hidden',
-              minHeight: 'calc(100vh - 54px)',
+              boxSizing: 'border-box',
             }}
           >
             {/* Top Area: Top Opponent */}
-            <div style={{ display: 'flex', justifyContent: 'center', width: '100%', minHeight: '60px' }}>
+            <div style={{ display: 'flex', justifyContent: 'center', width: '100%', flexShrink: 0 }}>
               {positionedOpponents
                 .filter((o) => o.position === 'top')
                 .map((o) => (
@@ -579,8 +588,9 @@ export const App: React.FC = () => {
                 display: 'flex',
                 flexDirection: 'column',
                 alignItems: 'center',
-                gap: '8px',
+                gap: '4px',
                 width: '100%',
+                flexShrink: 0,
               }}
             >
               {/* Action Bar: Discard Button, Kongs, Auto-Hu */}
@@ -591,7 +601,7 @@ export const App: React.FC = () => {
                   gap: '8px',
                   flexWrap: 'wrap',
                   justifyContent: 'center',
-                  minHeight: '36px',
+                  minHeight: '32px',
                 }}
               >
                 {/* Discard Selected Tile Button */}
@@ -600,18 +610,18 @@ export const App: React.FC = () => {
                     type="button"
                     onClick={handleDiscardSelected}
                     style={{
-                      padding: '8px 18px',
+                      padding: '6px 16px',
                       borderRadius: '8px',
                       backgroundColor: '#dc2626',
                       color: '#ffffff',
-                      fontSize: '14px',
+                      fontSize: '13px',
                       fontWeight: 800,
                       border: 'none',
                       boxShadow: '0 4px 10px rgba(220, 38, 38, 0.5)',
                       cursor: 'pointer',
                     }}
                   >
-                    🗑️ Buang: {selectedTile.suit} {selectedTile.value}
+                    🗑️ Discard: {selectedTile.suit} {selectedTile.value}
                   </button>
                 )}
 
@@ -622,17 +632,17 @@ export const App: React.FC = () => {
                     type="button"
                     onClick={() => handleDeclareConcealedKong(kongTiles[0])}
                     style={{
-                      padding: '8px 14px',
+                      padding: '6px 12px',
                       borderRadius: '8px',
                       backgroundColor: '#7c3aed',
                       color: '#ffffff',
-                      fontSize: '13px',
+                      fontSize: '12px',
                       fontWeight: 700,
                       border: 'none',
                       cursor: 'pointer',
                     }}
                   >
-                    📦 Kong Tertutup ({kongTiles[0].suit} {kongTiles[0].value})
+                    📦 Concealed Kong ({kongTiles[0].suit} {kongTiles[0].value})
                   </button>
                 ))}
 
@@ -643,17 +653,17 @@ export const App: React.FC = () => {
                     type="button"
                     onClick={() => handleDeclarePromotedKong(tile)}
                     style={{
-                      padding: '8px 14px',
+                      padding: '6px 12px',
                       borderRadius: '8px',
                       backgroundColor: '#9333ea',
                       color: '#ffffff',
-                      fontSize: '13px',
+                      fontSize: '12px',
                       fontWeight: 700,
                       border: 'none',
                       cursor: 'pointer',
                     }}
                   >
-                    ➕ Kong Terbuka ({tile.suit} {tile.value})
+                    ➕ Promoted Kong ({tile.suit} {tile.value})
                   </button>
                 ))}
 
@@ -663,11 +673,11 @@ export const App: React.FC = () => {
                     type="button"
                     onClick={handleTriggerHu}
                     style={{
-                      padding: '10px 24px',
+                      padding: '8px 22px',
                       borderRadius: '10px',
                       backgroundColor: '#f59e0b',
                       color: '#78350f',
-                      fontSize: '16px',
+                      fontSize: '15px',
                       fontWeight: 900,
                       border: '2px solid #fbbf24',
                       boxShadow: '0 0 20px rgba(245, 158, 11, 0.8)',
@@ -675,7 +685,7 @@ export const App: React.FC = () => {
                       animation: 'pulse-border 1.2s infinite alternate',
                     }}
                   >
-                    🀄 HU! (MENANG)
+                    🀄 HU! (WIN)
                   </button>
                 )}
               </div>

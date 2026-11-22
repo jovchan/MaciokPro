@@ -9,11 +9,11 @@ describe('NicknameModal Component', () => {
     const onSave = vi.fn();
     render(<NicknameModal isOpen={true} initialNickname="Budi" onSave={onSave} />);
 
-    const input = screen.getByPlaceholderText(/nama panggilan/i) as HTMLInputElement;
+    const input = screen.getByPlaceholderText(/nickname/i) as HTMLInputElement;
     expect(input.value).toBe('Budi');
 
     fireEvent.change(input, { target: { value: '  Jovia Mahjong  ' } });
-    const saveBtn = screen.getByRole('button', { name: /simpan|mulai/i });
+    const saveBtn = screen.getByRole('button', { name: /save|play/i });
     fireEvent.click(saveBtn);
 
     expect(onSave).toHaveBeenCalledWith('Jovia Mahjong');
@@ -23,7 +23,7 @@ describe('NicknameModal Component', () => {
     const onSave = vi.fn();
     render(<NicknameModal isOpen={true} initialNickname="" onSave={onSave} />);
 
-    const saveBtn = screen.getByRole('button', { name: /simpan|mulai/i });
+    const saveBtn = screen.getByRole('button', { name: /save|play/i });
     fireEvent.click(saveBtn);
     expect(onSave).not.toHaveBeenCalled();
   });
@@ -40,7 +40,7 @@ describe('NicknameModal Component', () => {
       />
     );
 
-    const cancelBtn = screen.getByRole('button', { name: /batal/i });
+    const cancelBtn = screen.getByRole('button', { name: /cancel|batal/i });
     fireEvent.click(cancelBtn);
     expect(onClose).toHaveBeenCalled();
   });

@@ -17,10 +17,10 @@ export interface TableCenterProps {
 }
 
 const WIND_LABELS: Record<Wind, { kanji: string; label: string }> = {
-  east: { kanji: '東', label: 'Timur' },
-  south: { kanji: '南', label: 'Selatan' },
-  west: { kanji: '西', label: 'Barat' },
-  north: { kanji: '北', label: 'Utara' },
+  east: { kanji: '東', label: 'East' },
+  south: { kanji: '南', label: 'South' },
+  west: { kanji: '西', label: 'West' },
+  north: { kanji: '北', label: 'North' },
 };
 
 export const TableCenter: React.FC<TableCenterProps> = ({
@@ -47,10 +47,10 @@ export const TableCenter: React.FC<TableCenterProps> = ({
   const isMyTurn = mySeat !== undefined && currentTurnSeat === mySeat;
   const currentTurnName =
     isMyTurn
-      ? 'Giliran Anda'
-      : playerNames[currentTurnSeat] || `Pemain ${currentTurnSeat + 1}`;
+      ? 'Your Turn'
+      : playerNames[currentTurnSeat] || `Player ${currentTurnSeat + 1}`;
 
-  const currentWindInfo = WIND_LABELS[tableWind] || { kanji: '東', label: 'Timur' };
+  const currentWindInfo = WIND_LABELS[tableWind] || { kanji: '東', label: 'East' };
 
   // Timer ring calculations
   const timerRadius = 16;
@@ -62,7 +62,7 @@ export const TableCenter: React.FC<TableCenterProps> = ({
   return (
     <div
       role="region"
-      aria-label="Pusat Meja Mahjong"
+      aria-label="Mahjong Table Center"
       className={`table-center flex flex-col items-center justify-center select-none ${className}`}
       style={{
         display: 'flex',
@@ -111,7 +111,7 @@ export const TableCenter: React.FC<TableCenterProps> = ({
             {currentWindInfo.kanji}
           </div>
           <div style={{ display: 'flex', flexDirection: 'column' }}>
-            <span style={{ fontSize: '11px', color: '#94a3b8', lineHeight: 1 }}>Ronde</span>
+            <span style={{ fontSize: '11px', color: '#94a3b8', lineHeight: 1 }}>Round</span>
             <span style={{ fontSize: '13px', fontWeight: 800, color: '#f3f4f6' }}>
               {currentWindInfo.label}
             </span>
@@ -122,7 +122,7 @@ export const TableCenter: React.FC<TableCenterProps> = ({
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
           <div style={{ textAlign: 'right' }}>
             <span style={{ fontSize: '10px', color: '#94a3b8', display: 'block', lineHeight: 1 }}>
-              Giliran
+              Turn
             </span>
             <span
               style={{
@@ -185,7 +185,7 @@ export const TableCenter: React.FC<TableCenterProps> = ({
         <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
           <span style={{ fontSize: '16px' }}>🧱</span>
           <div style={{ display: 'flex', flexDirection: 'column' }}>
-            <span style={{ fontSize: '10px', color: '#94a3b8', lineHeight: 1 }}>Dinding: Sisa Batu</span>
+            <span style={{ fontSize: '10px', color: '#94a3b8', lineHeight: 1 }}>Wall: Remaining</span>
             <span style={{ fontSize: '14px', fontWeight: 800, color: '#f3f4f6' }}>{wallCount}</span>
           </div>
         </div>
@@ -196,8 +196,8 @@ export const TableCenter: React.FC<TableCenterProps> = ({
         className="discard-pool"
         style={{
           width: '100%',
-          minHeight: '130px',
-          maxHeight: '190px',
+          minHeight: '100px',
+          maxHeight: 'min(170px, 24vh)',
           overflowY: 'auto',
           padding: '8px',
           display: 'grid',
@@ -211,7 +211,7 @@ export const TableCenter: React.FC<TableCenterProps> = ({
           <div
             style={{
               gridColumn: '1 / -1',
-              height: '100px',
+              height: '80px',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
@@ -220,7 +220,7 @@ export const TableCenter: React.FC<TableCenterProps> = ({
               fontStyle: 'italic',
             }}
           >
-            Belum ada batu buangan
+            No discards yet
           </div>
         ) : (
           flattenedDiscards.map((tile, idx) => {

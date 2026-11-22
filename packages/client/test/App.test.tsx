@@ -12,14 +12,14 @@ describe('App Integration', () => {
 
   it('opens Nickname modal if first time, then transitions to Lobby', () => {
     render(<App />);
-    expect(screen.getByText(/Masukkan Nama Panggilan/i)).toBeDefined();
+    expect(screen.getByRole('heading', { name: /enter nickname|masukkan nama panggilan/i })).toBeDefined();
 
-    const input = screen.getByPlaceholderText(/Nama kamu/i);
+    const input = screen.getByPlaceholderText(/nickname|nama kamu/i);
     fireEvent.change(input, { target: { value: 'TestPlayer' } });
-    fireEvent.click(screen.getByRole('button', { name: /Simpan/i }));
+    fireEvent.click(screen.getByRole('button', { name: /^save/i }));
 
-    expect(screen.getByText(/Main Sendiri/i)).toBeDefined();
-    expect(screen.getByText(/Buat Room/i)).toBeDefined();
+    expect(screen.getByText(/Singleplayer|Main Sendiri/i)).toBeDefined();
+    expect(screen.getByText(/Create Room|Buat Room/i)).toBeDefined();
   });
 
   it('starts singleplayer game and renders game table components', () => {
@@ -27,23 +27,23 @@ describe('App Integration', () => {
     render(<App />);
 
     // In Lobby
-    expect(screen.getByText(/Main Sendiri/i)).toBeDefined();
-    fireEvent.click(screen.getByText(/Main Sendiri/i));
+    expect(screen.getByText(/Singleplayer|Main Sendiri/i)).toBeDefined();
+    fireEvent.click(screen.getByText(/Singleplayer|Main Sendiri/i));
 
     // Mode selection modal
-    expect(screen.getByText(/Pilih Mode Main Sendiri/i)).toBeDefined();
-    const mode4pBtn = screen.getByRole('button', { name: /4 Pemain \(4P\)/i });
+    expect(screen.getByText(/Select Singleplayer Mode|Pilih Mode Main Sendiri/i)).toBeDefined();
+    const mode4pBtn = screen.getByRole('button', { name: /4 players|4 pemain/i });
     fireEvent.click(mode4pBtn);
 
     // Now on game table
-    expect(screen.getByText(/Keluar Meja/i)).toBeDefined();
-    expect(screen.getByText(/Dinding:/i)).toBeDefined();
+    expect(screen.getByText(/Leave Table|Keluar Meja/i)).toBeDefined();
+    expect(screen.getByText(/Wall:|Dinding:/i)).toBeDefined();
     // Opponents should be rendered
     expect(screen.getByText('Bot Alpha')).toBeDefined();
 
     // Leave game returns to lobby
-    fireEvent.click(screen.getByRole('button', { name: /Keluar Meja/i }));
-    expect(screen.getByText(/Main Sendiri/i)).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: /Leave Table|Keluar Meja/i }));
+    expect(screen.getByText(/Singleplayer|Main Sendiri/i)).toBeDefined();
   });
 
   it('allows toggling audio mute in header', () => {
@@ -59,22 +59,22 @@ describe('App Integration', () => {
     localStorage.setItem('mahcok_nickname', 'BudiPro');
     render(<App />);
 
-    const changeNameBtns = screen.getAllByRole('button', { name: /Ganti Nama/i });
+    const changeNameBtns = screen.getAllByRole('button', { name: /Change Name|Ganti Nama/i });
     fireEvent.click(changeNameBtns[0]);
 
-    expect(screen.getByRole('dialog', { name: /Atur Nama Panggilan/i })).toBeDefined();
+    expect(screen.getByRole('dialog', { name: /Set Nickname|Atur Nama Panggilan/i })).toBeDefined();
   });
 
   it('starts 3P singleplayer game and allows tile selection and discard', () => {
     localStorage.setItem('mahcok_nickname', 'BudiPro');
     render(<App />);
 
-    fireEvent.click(screen.getByText(/Main Sendiri/i));
-    const mode3pBtn = screen.getByRole('button', { name: /3 Pemain \(3P\)/i });
+    fireEvent.click(screen.getByText(/Singleplayer|Main Sendiri/i));
+    const mode3pBtn = screen.getByRole('button', { name: /3 players|3 pemain/i });
     fireEvent.click(mode3pBtn);
 
     // On table in 3P mode
-    expect(screen.getByText(/Keluar Meja/i)).toBeDefined();
+    expect(screen.getByText(/Leave Table|Keluar Meja/i)).toBeDefined();
     expect(screen.getByText('Bot Alpha')).toBeDefined();
     expect(screen.getByText('Bot Beta')).toBeDefined();
     // Bot Gamma shouldn't exist in 3P
@@ -88,7 +88,7 @@ describe('App Integration', () => {
     fireEvent.click(tileButtons[0]);
 
     // Discard button should appear
-    const discardBtn = screen.getByRole('button', { name: /Buang:/i });
+    const discardBtn = screen.getByRole('button', { name: /Discard:|Buang:/i });
     expect(discardBtn).toBeDefined();
     fireEvent.click(discardBtn);
   });
