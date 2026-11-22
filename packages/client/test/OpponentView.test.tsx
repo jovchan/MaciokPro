@@ -134,7 +134,7 @@ describe('OpponentView Component', () => {
       expect(bottomContainer.className).toContain('opponent-open-grid-2row');
     });
 
-    it('renders open hand tiles in column rotated 90deg clockwise for left player', () => {
+    it('renders open hand tiles in column with opponent-open-tile-left class for left player', () => {
       render(<OpponentView opponent={mockOpponent} position="left" openHand={openHandTiles} />);
 
       const openHandContainer = screen.getByTestId('open-hand-1');
@@ -142,10 +142,9 @@ describe('OpponentView Component', () => {
 
       const firstTile = screen.getByLabelText(/dots 1/i);
       expect(firstTile.className).toContain('opponent-open-tile-left');
-      expect(firstTile.style.transform).toBe('rotate(90deg)');
     });
 
-    it('renders open hand tiles in column rotated 90deg counter-clockwise for right player', () => {
+    it('renders open hand tiles in column with opponent-open-tile-right class for right player', () => {
       render(<OpponentView opponent={mockOpponent} position="right" openHand={openHandTiles} />);
 
       const openHandContainer = screen.getByTestId('open-hand-1');
@@ -153,7 +152,6 @@ describe('OpponentView Component', () => {
 
       const firstTile = screen.getByLabelText(/dots 1/i);
       expect(firstTile.className).toContain('opponent-open-tile-right');
-      expect(firstTile.style.transform).toBe('rotate(-90deg)');
     });
   });
 });

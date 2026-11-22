@@ -75,4 +75,25 @@ describe('VictoryModal Component', () => {
     fireEvent.click(exitBtn);
     expect(onExit).toHaveBeenCalledTimes(1);
   });
+
+  it('renders disabled "Waiting for Host..." button when canNextRound is false', () => {
+    const onNextRound = vi.fn();
+    const roundResult: RoundResult = { isDraw: true };
+
+    render(
+      <VictoryModal
+        isOpen={true}
+        roundResult={roundResult}
+        onNextRound={onNextRound}
+        canNextRound={false}
+      />
+    );
+
+    const btn = screen.getByRole('button', { name: /waiting for host/i }) as HTMLButtonElement;
+    expect(btn).toBeDefined();
+    expect(btn.disabled).toBe(true);
+
+    fireEvent.click(btn);
+    expect(onNextRound).not.toHaveBeenCalled();
+  });
 });

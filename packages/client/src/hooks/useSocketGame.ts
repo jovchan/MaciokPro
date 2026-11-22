@@ -341,8 +341,8 @@ export function useSocketGame(options: SocketGameOptions = {}): UseSocketGameRet
     setError(null);
     setHostLeft(false);
     hasLeftRef.current = true;
-    if (socket && roomId) {
-      socket.emit('LEAVE_ROOM', { roomId }, () => {});
+    if (socket) {
+      socket.emit('LEAVE_ROOM', roomId ? { roomId } : {}, () => {});
     }
   }, []);
 

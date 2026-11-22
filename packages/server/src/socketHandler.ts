@@ -353,26 +353,6 @@ export function setupSocketHandlers(
 
         socket.leave(room.id);
 
-        if (room.spectators.has(socket.id)) {
-          room.removeSpectator(socket.id);
-          if (room.hostId === socket.id) {
-            room.migrateHost(socket.id);
-          }
-          const hasHumans = room.players.some((p) => Boolean(p && !p.isBot && p.isConnected));
-          const hasSpectators = room.spectators.size > 0;
-          if (!hasHumans && !hasSpectators) {
-            room.destroy();
-            if (typeof (io as any).socketsLeave === 'function') {
-              (io as any).socketsLeave(room.id);
-            }
-            rooms.delete(room.id);
-          } else {
-            broadcastRoomState(io, room);
-          }
-          callback?.({ ok: true });
-          return;
-        }
-
         const { roomDestroyed } = room.handlePlayerLeave(socket.id);
 
         if (roomDestroyed) {
@@ -392,24 +372,7 @@ export function setupSocketHandlers(
       for (const [roomId, room] of rooms.entries()) {
         const isPlayer = room.players.some((p) => p !== null && p.id === socket.id);
         const isSpectator = room.spectators.has(socket.id);
-        if (isSpectator) {
-          socket.leave(room.id);
-          room.removeSpectator(socket.id);
-          if (room.hostId === socket.id) {
-            room.migrateHost(socket.id);
-          }
-          const hasHumans = room.players.some((p) => Boolean(p && !p.isBot && p.isConnected));
-          const hasSpectators = room.spectators.size > 0;
-          if (!hasHumans && !hasSpectators) {
-            room.destroy();
-            if (typeof (io as any).socketsLeave === 'function') {
-              (io as any).socketsLeave(room.id);
-            }
-            rooms.delete(roomId);
-          } else {
-            broadcastRoomState(io, room);
-          }
-        } else if (isPlayer) {
+        if (isPlayer || isSpectator) {
           socket.leave(room.id);
           const { roomDestroyed } = room.handlePlayerLeave(socket.id);
           if (roomDestroyed) {

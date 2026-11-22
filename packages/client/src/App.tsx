@@ -244,6 +244,8 @@ export const App: React.FC = () => {
       return null;
     }
     const mySeat = socketGame.gameState.mySeat ?? 0;
+    const effectiveHostSeat =
+      socketGame.gameState.hostSeat ?? socketGame.gameState.dealerSeat;
     const requiredSeats = socketGame.gameState.mode === '3P' ? 3 : 4;
     const allPlayers = [
       ...(socketGame.gameState.mySeat !== undefined
@@ -252,7 +254,7 @@ export const App: React.FC = () => {
               seat: mySeat,
               nickname: profile.nickname || 'Anda',
               isBot: false,
-              isHost: socketGame.gameState.dealerSeat === mySeat,
+              isHost: effectiveHostSeat === mySeat,
             },
           ]
         : []),
@@ -260,7 +262,7 @@ export const App: React.FC = () => {
         seat: opp.seat,
         nickname: opp.nickname,
         isBot: opp.isBot,
-        isHost: opp.seat === socketGame.gameState?.dealerSeat,
+        isHost: opp.seat === effectiveHostSeat,
       })),
     ].sort((a, b) => a.seat - b.seat);
 
@@ -268,7 +270,7 @@ export const App: React.FC = () => {
       roomId: socketGame.gameState.roomId,
       mode: socketGame.gameState.mode,
       players: allPlayers,
-      isHost: socketGame.gameState.dealerSeat === mySeat,
+      isHost: effectiveHostSeat === mySeat,
       canStart: allPlayers.length >= requiredSeats,
     };
   }, [socketGame.gameState, profile.nickname]);
@@ -952,6 +954,13 @@ export const App: React.FC = () => {
               onExit={handleLeaveGame}
               playerNames={playerNames}
               winStats={isSingleplayer ? localGame.winStats : {}}
+              canNextRound={
+                isSingleplayer ||
+                (isMultiplayer &&
+                  (socketGame.gameState?.hostSeat === socketGame.gameState?.mySeat ||
+                    (socketGame.gameState?.isSpectator &&
+                      socketGame.gameState?.spectatorQueuePosition === 1)))
+              }
               winningHand={
                 currentGameState.roundResult?.winnerSeat !== undefined &&
                 currentGameState.openHands?.[currentGameState.roundResult.winnerSeat]

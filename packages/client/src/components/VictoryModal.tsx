@@ -11,6 +11,7 @@ export interface VictoryModalProps {
   winStats?: Record<number, number>;
   winningHand?: Tile[];
   className?: string;
+  canNextRound?: boolean;
 }
 
 export const VictoryModal: React.FC<VictoryModalProps> = ({
@@ -22,6 +23,7 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
   winStats = {},
   winningHand = [],
   className = '',
+  canNextRound = true,
 }) => {
   if (!isOpen || !roundResult) {
     return null;
@@ -301,28 +303,34 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
 
           <button
             type="button"
-            onClick={onNextRound}
+            onClick={canNextRound ? onNextRound : undefined}
+            disabled={!canNextRound}
             style={{
               padding: '12px 32px',
               borderRadius: '10px',
-              backgroundColor: '#16a34a',
-              color: '#ffffff',
+              backgroundColor: canNextRound ? '#16a34a' : '#475569',
+              color: canNextRound ? '#ffffff' : '#94a3b8',
               fontSize: '15px',
               fontWeight: 800,
               border: 'none',
-              boxShadow: '0 4px 14px rgba(22, 163, 74, 0.4)',
-              cursor: 'pointer',
+              boxShadow: canNextRound ? '0 4px 14px rgba(22, 163, 74, 0.4)' : 'none',
+              cursor: canNextRound ? 'pointer' : 'not-allowed',
               letterSpacing: '0.03em',
               transition: 'all 0.15s ease',
+              opacity: canNextRound ? 1 : 0.7,
             }}
             onMouseEnter={(e) => {
-              e.currentTarget.style.backgroundColor = '#15803d';
+              if (canNextRound) {
+                e.currentTarget.style.backgroundColor = '#15803d';
+              }
             }}
             onMouseLeave={(e) => {
-              e.currentTarget.style.backgroundColor = '#16a34a';
+              if (canNextRound) {
+                e.currentTarget.style.backgroundColor = '#16a34a';
+              }
             }}
           >
-            Next Round ➡️
+            {canNextRound ? 'Next Round ➡️' : 'Waiting for Host...'}
           </button>
         </div>
       </div>

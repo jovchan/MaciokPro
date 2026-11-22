@@ -160,6 +160,7 @@ export class GameRoom {
     if (this.spectatorQueue.length > 0) {
       const nextSpectatorId = this.spectatorQueue[0];
       this.hostId = nextSpectatorId;
+      this.hostSeat = -1;
       return nextSpectatorId;
     }
     this.hostId = null;
@@ -1063,7 +1064,6 @@ export class GameRoom {
     if (allBots && this.spectatorQueue.length > 0) {
       this.roundOverTimer = setTimeout(() => {
         this.nextRound();
-        this.notifyStateChange();
       }, 8000);
     }
   }

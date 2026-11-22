@@ -197,10 +197,6 @@ export const OpponentView: React.FC<OpponentViewProps> = ({
                   size="sm"
                   asDiv={true}
                   className={`opponent-open-tile opponent-open-tile-${position}`}
-                  style={{
-                    transform: position === 'left' ? 'rotate(90deg)' : 'rotate(-90deg)',
-                    transformOrigin: 'center center',
-                  }}
                 />
               ))}
             </div>
