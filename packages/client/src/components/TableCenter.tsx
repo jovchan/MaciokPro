@@ -223,9 +223,9 @@ export const TableCenter: React.FC<TableCenterProps> = ({
           </div>
         ) : (
           flattenedDiscards.map((tile, idx) => {
-            const isLatest =
-              (lastDiscard ? lastDiscard.id === tile.id : false) ||
-              idx === flattenedDiscards.length - 1;
+            const isLatest = lastDiscard
+              ? lastDiscard.id === tile.id
+              : idx === flattenedDiscards.length - 1;
             return (
               <TileView
                 key={`${tile.id}-${idx}`}

@@ -73,6 +73,31 @@ describe('TableCenter Component', () => {
     expect(lastBtn.className).toContain('last-discard-pulse');
   });
 
+  it('only pulses explicit lastDiscard when it is not the last item in discards array', () => {
+    const discard1 = t('tong', 1, 0);
+    const discard2 = t('wan', 5, 0);
+    const discard3 = t('tiao', 9, 0);
+
+    render(
+      <TableCenter
+        tableWind="east"
+        wallCount={40}
+        currentTurnSeat={1}
+        mySeat={0}
+        discards={[discard1, discard2, discard3]}
+        lastDiscard={discard2}
+      />
+    );
+
+    const btn1 = screen.getByRole('button', { name: /dots 1|tong 1/i });
+    const btn2 = screen.getByRole('button', { name: /characters 5|wan 5/i });
+    const btn3 = screen.getByRole('button', { name: /bamboo 9|tiao 9/i });
+
+    expect(btn1.className).not.toContain('last-discard-pulse');
+    expect(btn2.className).toContain('last-discard-pulse');
+    expect(btn3.className).not.toContain('last-discard-pulse');
+  });
+
   it('renders default maxTurnSeconds 60 when turnSecondsLeft is 60 or fallback', () => {
     render(
       <TableCenter
