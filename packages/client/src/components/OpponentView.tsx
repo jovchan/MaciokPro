@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { PublicPlayerState, Wind, Meld, Tile } from '@mahcok/shared';
 import { TileView } from './TileView.js';
+import { UserIcon, BotIcon, TrophyIcon, CloseIcon } from './icons.js';
 
 export function getMeldRepresentativeTile(meld: Meld): Tile {
   if (meld.type === 'chow' && meld.tiles.length > 0) {
@@ -54,15 +55,13 @@ export const OpponentView: React.FC<OpponentViewProps> = ({
         display: 'flex',
         flexDirection: isVertical ? 'column' : 'row',
         alignItems: 'center',
-        gap: '10px',
-        padding: '8px 12px',
-        backgroundColor: isCurrentTurn ? 'rgba(16, 185, 129, 0.18)' : 'rgba(15, 23, 42, 0.65)',
-        border: isCurrentTurn ? '2px solid #10b981' : '1px solid rgba(255, 255, 255, 0.1)',
-        borderRadius: '12px',
-        boxShadow: isCurrentTurn
-          ? '0 0 16px rgba(16, 185, 129, 0.4)'
-          : '0 4px 6px -1px rgba(0, 0, 0, 0.2)',
-        transition: 'all 0.2s ease-in-out',
+        gap: '8px',
+        padding: '6px 10px',
+        backgroundColor: isCurrentTurn ? 'rgba(16, 185, 129, 0.1)' : 'rgba(15, 26, 20, 0.75)',
+        border: isCurrentTurn ? '1.5px solid #10b981' : '1px solid rgba(255, 255, 255, 0.08)',
+        borderRadius: '10px',
+        boxShadow: '0 2px 6px rgba(0, 0, 0, 0.25)',
+        transition: 'border-color 0.15s ease, background-color 0.15s ease',
         maxWidth: isVertical ? '160px' : '420px',
         position: 'relative',
       }}
@@ -81,19 +80,19 @@ export const OpponentView: React.FC<OpponentViewProps> = ({
           className="opponent-avatar"
           style={{
             position: 'relative',
-            width: 36,
-            height: 36,
-            borderRadius: '50%',
-            backgroundColor: isBot ? '#1e293b' : '#312e81',
-            border: '2px solid rgba(255, 255, 255, 0.2)',
+            width: 32,
+            height: 32,
+            borderRadius: '6px',
+            backgroundColor: isBot ? 'rgba(255, 255, 255, 0.06)' : 'rgba(59, 130, 246, 0.15)',
+            border: '1px solid rgba(255, 255, 255, 0.1)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            fontSize: '18px',
+            color: isBot ? '#94a3b8' : '#60a5fa',
             flexShrink: 0,
           }}
         >
-          {isBot ? '🤖' : '👤'}
+          {isBot ? <BotIcon size={16} /> : <UserIcon size={16} />}
           {isDealer && (
             <span
               style={{
@@ -103,9 +102,9 @@ export const OpponentView: React.FC<OpponentViewProps> = ({
                 backgroundColor: '#b45309',
                 color: '#fff',
                 fontSize: '9px',
-                fontWeight: 900,
+                fontWeight: 600,
                 padding: '1px 3px',
-                borderRadius: '4px',
+                borderRadius: '3px',
                 lineHeight: 1,
               }}
             >
@@ -119,13 +118,13 @@ export const OpponentView: React.FC<OpponentViewProps> = ({
           <div
             className="opponent-name"
             style={{
-              fontSize: '12px',
-              fontWeight: 700,
+              fontSize: '11px',
+              fontWeight: 600,
               color: '#f8fafc',
               overflow: 'hidden',
               textOverflow: 'ellipsis',
               whiteSpace: 'nowrap',
-              maxWidth: '90px',
+              maxWidth: '85px',
             }}
             title={nickname}
           >
@@ -136,12 +135,13 @@ export const OpponentView: React.FC<OpponentViewProps> = ({
             style={{
               display: 'flex',
               alignItems: 'center',
-              gap: '4px',
+              gap: '3px',
               justifyContent: isVertical ? 'flex-start' : 'center',
             }}
           >
-            <span style={{ fontSize: '10px', color: '#fbbf24', fontWeight: 600 }}>
-              🏆 {winCount} {winCount === 1 ? 'Win' : 'Wins'}
+            <TrophyIcon size={10} color="#f59e0b" />
+            <span style={{ fontSize: '10px', color: '#fbbf24', fontWeight: 500, fontVariantNumeric: 'tabular-nums' }}>
+              {winCount} {winCount === 1 ? 'Win' : 'Wins'}
             </span>
           </div>
 
@@ -149,11 +149,11 @@ export const OpponentView: React.FC<OpponentViewProps> = ({
             <span
               style={{
                 fontSize: '9px',
-                fontWeight: 800,
+                fontWeight: 600,
                 color: '#34d399',
                 textTransform: 'uppercase',
                 display: 'block',
-                letterSpacing: '0.05em',
+                letterSpacing: '0.04em',
               }}
             >
               • Turn
@@ -161,7 +161,7 @@ export const OpponentView: React.FC<OpponentViewProps> = ({
           )}
 
           {!isConnected && (
-            <span style={{ fontSize: '9px', color: '#ef4444', fontWeight: 600, display: 'block' }}>
+            <span style={{ fontSize: '9px', color: '#ef4444', fontWeight: 500, display: 'block' }}>
               Disconnected
             </span>
           )}
@@ -347,8 +347,9 @@ export const OpponentView: React.FC<OpponentViewProps> = ({
               className="meld-preview-close"
               aria-label="Close"
               onClick={() => setPreviewMeld(null)}
+              style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
             >
-              ✕
+              <CloseIcon size={13} />
             </button>
           </div>
           <div className="meld-preview-tiles">

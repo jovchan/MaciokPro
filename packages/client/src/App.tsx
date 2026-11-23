@@ -19,6 +19,16 @@ import { HandView } from './components/HandView.js';
 import { ClaimOverlay } from './components/ClaimOverlay.js';
 import { VictoryModal } from './components/VictoryModal.js';
 import {
+  UserIcon,
+  VolumeIcon,
+  VolumeXIcon,
+  LogOutIcon,
+  TrashIcon,
+  BoxIcon,
+  PlusIcon,
+  MahjongTileIcon,
+} from './components/icons.js';
+import {
   playTileClick,
   playTileDiscard,
   playDiceRoll,
@@ -441,27 +451,30 @@ export const App: React.FC = () => {
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
-          padding: '4px 12px',
+          padding: '0 16px',
+          height: '44px',
           minHeight: '44px',
           flexShrink: 0,
-          backgroundColor: '#07150e',
-          borderBottom: '1px solid rgba(255, 255, 255, 0.1)',
-          boxShadow: '0 2px 8px rgba(0,0,0,0.4)',
+          backgroundColor: '#0a1610',
+          borderBottom: '1px solid rgba(255, 255, 255, 0.08)',
+          boxShadow: '0 1px 4px rgba(0,0,0,0.3)',
           zIndex: 40,
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
-          <span style={{ fontSize: '20px', flexShrink: 0 }}>🀄</span>
+          <span style={{ color: '#f59e0b', display: 'flex', alignItems: 'center', flexShrink: 0 }}>
+            <MahjongTileIcon size={18} />
+          </span>
           <div style={{ minWidth: 0 }}>
             <h1
               className="app-header-title"
               style={{
-                fontSize: '15px',
-                fontWeight: 900,
-                letterSpacing: '0.04em',
-                color: '#facc15',
+                fontSize: '14px',
+                fontWeight: 600,
+                letterSpacing: '0.02em',
+                color: '#f8fafc',
                 margin: 0,
-                lineHeight: 1.1,
+                lineHeight: 1.2,
                 whiteSpace: 'nowrap',
                 overflow: 'hidden',
                 textOverflow: 'ellipsis',
@@ -473,7 +486,7 @@ export const App: React.FC = () => {
             <span
               style={{
                 fontSize: '10px',
-                color: '#94a3b8',
+                color: '#64748b',
                 display: 'block',
                 whiteSpace: 'nowrap',
                 overflow: 'hidden',
@@ -496,20 +509,20 @@ export const App: React.FC = () => {
             onClick={handleToggleAudio}
             aria-label={audioMuted ? 'Mute Audio: Off' : 'Audio Sound: On'}
             style={{
-              padding: '4px 8px',
+              padding: '5px 9px',
               borderRadius: '6px',
-              backgroundColor: audioMuted ? 'rgba(239, 68, 68, 0.2)' : 'rgba(34, 197, 94, 0.2)',
-              border: audioMuted ? '1px solid #ef4444' : '1px solid #22c55e',
-              color: audioMuted ? '#fca5a5' : '#86efac',
-              fontSize: '12px',
-              fontWeight: 700,
+              backgroundColor: 'rgba(255, 255, 255, 0.05)',
+              border: '1px solid rgba(255, 255, 255, 0.1)',
+              color: audioMuted ? '#94a3b8' : '#e2e8f0',
+              fontSize: '11px',
+              fontWeight: 500,
               cursor: 'pointer',
               display: 'flex',
               alignItems: 'center',
-              gap: '4px',
+              gap: '5px',
             }}
           >
-            <span>{audioMuted ? '🔇' : '🔊'}</span>
+            {audioMuted ? <VolumeXIcon size={13} /> : <VolumeIcon size={13} />}
             <span className="header-audio-text">{audioMuted ? 'Mute' : 'Audio'}</span>
           </button>
 
@@ -521,24 +534,24 @@ export const App: React.FC = () => {
                 onClick={() => profile.setIsEditing(true)}
                 title="Click to change nickname"
                 style={{
-                  padding: '4px 8px',
+                  padding: '5px 9px',
                   borderRadius: '6px',
-                  backgroundColor: '#1e293b',
-                  border: '1px solid #475569',
+                  backgroundColor: 'rgba(255, 255, 255, 0.05)',
+                  border: '1px solid rgba(255, 255, 255, 0.1)',
                   color: '#e2e8f0',
-                  fontSize: '12px',
-                  fontWeight: 700,
+                  fontSize: '11px',
+                  fontWeight: 500,
                   cursor: 'pointer',
                   display: 'flex',
                   alignItems: 'center',
-                  gap: '4px',
-                  maxWidth: '100px',
+                  gap: '5px',
+                  maxWidth: '120px',
                   overflow: 'hidden',
                   textOverflow: 'ellipsis',
                   whiteSpace: 'nowrap',
                 }}
               >
-                <span>👤</span>
+                <UserIcon size={12} color="#94a3b8" />
                 <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{profile.nickname}</span>
               </button>
             </div>
@@ -550,19 +563,23 @@ export const App: React.FC = () => {
               type="button"
               onClick={handleLeaveGame}
               style={{
-                padding: '4px 10px',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '5px',
+                padding: '5px 10px',
                 borderRadius: '6px',
-                backgroundColor: '#dc2626',
-                color: '#ffffff',
-                fontSize: '12px',
-                fontWeight: 700,
-                border: 'none',
+                backgroundColor: 'rgba(220, 38, 38, 0.15)',
+                border: '1px solid rgba(220, 38, 38, 0.35)',
+                color: '#fca5a5',
+                fontSize: '11px',
+                fontWeight: 500,
                 cursor: 'pointer',
-                boxShadow: '0 2px 6px rgba(220, 38, 38, 0.4)',
                 whiteSpace: 'nowrap',
+                transition: 'background 0.15s ease',
               }}
             >
-              🚪 Leave Table
+              <LogOutIcon size={12} />
+              <span>Leave Table</span>
             </button>
           )}
         </div>
@@ -595,8 +612,8 @@ export const App: React.FC = () => {
             style={{
               position: 'fixed',
               inset: 0,
-              backgroundColor: 'rgba(0, 0, 0, 0.75)',
-              backdropFilter: 'blur(6px)',
+              backgroundColor: 'rgba(0, 0, 0, 0.65)',
+              backdropFilter: 'blur(4px)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
@@ -607,19 +624,21 @@ export const App: React.FC = () => {
             <div
               style={{
                 width: '100%',
-                maxWidth: '400px',
-                backgroundColor: '#0f172a',
-                border: '1px solid rgba(255, 255, 255, 0.15)',
-                borderRadius: '16px',
-                boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.5)',
+                maxWidth: '380px',
+                backgroundColor: '#112018',
+                border: '1px solid rgba(255, 255, 255, 0.12)',
+                borderRadius: '12px',
+                boxShadow: '0 16px 32px rgba(0, 0, 0, 0.5)',
                 padding: '24px',
                 color: '#f8fafc',
                 textAlign: 'center',
               }}
             >
               <div style={{ marginBottom: '16px' }}>
-                <span style={{ fontSize: '36px' }}>🚪</span>
-                <h2 style={{ fontSize: '18px', fontWeight: 800, margin: '12px 0 6px 0', color: '#f87171' }}>
+                <span style={{ display: 'inline-flex', color: '#f87171', marginBottom: '8px' }}>
+                  <LogOutIcon size={28} />
+                </span>
+                <h2 style={{ fontSize: '16px', fontWeight: 600, margin: '8px 0 4px 0', color: '#f8fafc' }}>
                   Host has left the table. The game session has ended.
                 </h2>
               </div>
@@ -633,15 +652,15 @@ export const App: React.FC = () => {
                 }}
                 style={{
                   width: '100%',
-                  padding: '12px',
-                  borderRadius: '10px',
-                  backgroundColor: '#dc2626',
+                  padding: '10px',
+                  borderRadius: '8px',
+                  backgroundColor: '#b91c1c',
                   color: '#ffffff',
-                  fontSize: '15px',
-                  fontWeight: 800,
+                  fontSize: '13px',
+                  fontWeight: 500,
                   border: 'none',
                   cursor: 'pointer',
-                  transition: 'background-color 0.15s ease',
+                  transition: 'background 0.15s ease',
                 }}
               >
                 Exit to Lobby
@@ -823,7 +842,7 @@ export const App: React.FC = () => {
                   className="spectator-banner"
                   data-testid="spectator-banner"
                 >
-                  👀 Menonton Game (Antrean Masuk: #{currentGameState.spectatorQueuePosition ?? 1})
+                  Menonton Game (Antrean Masuk: #{currentGameState.spectatorQueuePosition ?? 1})
                 </div>
               </div>
             ) : (
@@ -854,18 +873,23 @@ export const App: React.FC = () => {
                       type="button"
                       onClick={handleDiscardSelected}
                       style={{
-                        padding: '6px 16px',
-                        borderRadius: '8px',
-                        backgroundColor: '#dc2626',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '6px',
+                        padding: '6px 14px',
+                        borderRadius: '6px',
+                        backgroundColor: '#b91c1c',
                         color: '#ffffff',
-                        fontSize: '13px',
-                        fontWeight: 800,
+                        fontSize: '12px',
+                        fontWeight: 500,
                         border: 'none',
-                        boxShadow: '0 4px 10px rgba(220, 38, 38, 0.5)',
+                        boxShadow: '0 1px 3px rgba(0, 0, 0, 0.3)',
                         cursor: 'pointer',
+                        transition: 'background 0.15s ease',
                       }}
                     >
-                      🗑️ Discard: {selectedTile.suit} {selectedTile.value}
+                      <TrashIcon size={13} />
+                      <span>Discard: {selectedTile.suit} {selectedTile.value}</span>
                     </button>
                   )}
 
@@ -876,17 +900,22 @@ export const App: React.FC = () => {
                       type="button"
                       onClick={() => handleDeclareConcealedKong(kongTiles[0])}
                       style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '5px',
                         padding: '6px 12px',
-                        borderRadius: '8px',
-                        backgroundColor: '#7c3aed',
-                        color: '#ffffff',
+                        borderRadius: '6px',
+                        backgroundColor: 'rgba(124, 58, 237, 0.2)',
+                        border: '1px solid rgba(124, 58, 237, 0.4)',
+                        color: '#e9d5ff',
                         fontSize: '12px',
-                        fontWeight: 700,
-                        border: 'none',
+                        fontWeight: 500,
                         cursor: 'pointer',
+                        transition: 'background 0.15s ease',
                       }}
                     >
-                      📦 Concealed Kong ({kongTiles[0].suit} {kongTiles[0].value})
+                      <BoxIcon size={13} />
+                      <span>Concealed Kong ({kongTiles[0].suit} {kongTiles[0].value})</span>
                     </button>
                   ))}
 
@@ -897,17 +926,22 @@ export const App: React.FC = () => {
                       type="button"
                       onClick={() => handleDeclarePromotedKong(tile)}
                       style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '5px',
                         padding: '6px 12px',
-                        borderRadius: '8px',
-                        backgroundColor: '#9333ea',
-                        color: '#ffffff',
+                        borderRadius: '6px',
+                        backgroundColor: 'rgba(147, 51, 234, 0.2)',
+                        border: '1px solid rgba(147, 51, 234, 0.4)',
+                        color: '#f3e8ff',
                         fontSize: '12px',
-                        fontWeight: 700,
-                        border: 'none',
+                        fontWeight: 500,
                         cursor: 'pointer',
+                        transition: 'background 0.15s ease',
                       }}
                     >
-                      ➕ Promoted Kong ({tile.suit} {tile.value})
+                      <PlusIcon size={13} />
+                      <span>Promoted Kong ({tile.suit} {tile.value})</span>
                     </button>
                   ))}
 
@@ -917,19 +951,23 @@ export const App: React.FC = () => {
                       type="button"
                       onClick={handleTriggerHu}
                       style={{
-                        padding: '8px 22px',
-                        borderRadius: '10px',
-                        backgroundColor: '#f59e0b',
-                        color: '#78350f',
-                        fontSize: '15px',
-                        fontWeight: 900,
-                        border: '2px solid #fbbf24',
-                        boxShadow: '0 0 20px rgba(245, 158, 11, 0.8)',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '6px',
+                        padding: '7px 18px',
+                        borderRadius: '6px',
+                        backgroundColor: '#d97706',
+                        color: '#ffffff',
+                        fontSize: '13px',
+                        fontWeight: 600,
+                        border: '1px solid #f59e0b',
+                        boxShadow: '0 2px 6px rgba(0, 0, 0, 0.3)',
                         cursor: 'pointer',
-                        animation: 'pulse-border 1.2s infinite alternate',
+                        transition: 'background 0.15s ease',
                       }}
                     >
-                      🀄 HU! (WIN)
+                      <MahjongTileIcon size={15} />
+                      <span>HU! (WIN)</span>
                     </button>
                   )}
                 </div>

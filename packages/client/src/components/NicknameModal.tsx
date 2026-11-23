@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { UserIcon } from './icons.js';
 
 export interface NicknameModalProps {
   isOpen: boolean;
@@ -66,17 +67,19 @@ export const NicknameModal: React.FC<NicknameModalProps> = ({
         style={{
           width: '100%',
           maxWidth: '400px',
-          backgroundColor: '#0f172a',
-          border: '1px solid rgba(255, 255, 255, 0.15)',
-          borderRadius: '16px',
-          boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.5)',
+          backgroundColor: '#112018',
+          border: '1px solid rgba(255, 255, 255, 0.12)',
+          borderRadius: '12px',
+          boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.6)',
           padding: '24px',
           color: '#f8fafc',
         }}
       >
         <div style={{ textAlign: 'center', marginBottom: '16px' }}>
-          <span style={{ fontSize: '32px' }}>🀄</span>
-          <h2 style={{ fontSize: '20px', fontWeight: 800, margin: '6px 0 2px 0' }}>
+          <div style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: 44, height: 44, borderRadius: '10px', backgroundColor: 'rgba(217, 119, 6, 0.12)', border: '1px solid rgba(217, 119, 6, 0.3)', marginBottom: '8px' }}>
+            <UserIcon size={22} color="#f59e0b" strokeWidth={1.5} />
+          </div>
+          <h2 style={{ fontSize: '18px', fontWeight: 600, margin: '4px 0 2px 0' }}>
             {isInitial ? 'Enter Nickname' : 'Change Nickname'}
           </h2>
           <p style={{ fontSize: '13px', color: '#94a3b8', margin: 0 }}>
@@ -90,7 +93,7 @@ export const NicknameModal: React.FC<NicknameModalProps> = ({
           <div>
             <label
               htmlFor="nickname-input"
-              style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#cbd5e1', marginBottom: '4px' }}
+              style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: '#cbd5e1', marginBottom: '4px' }}
             >
               Nickname (Max 16 Characters)
             </label>
@@ -108,9 +111,9 @@ export const NicknameModal: React.FC<NicknameModalProps> = ({
               style={{
                 width: '100%',
                 padding: '10px 14px',
-                borderRadius: '8px',
-                backgroundColor: '#1e293b',
-                border: error ? '1px solid #ef4444' : '1px solid #475569',
+                borderRadius: '6px',
+                backgroundColor: '#0c1611',
+                border: error ? '1px solid #ef4444' : '1px solid rgba(255, 255, 255, 0.15)',
                 color: '#f8fafc',
                 fontSize: '15px',
                 outline: 'none',
@@ -131,12 +134,12 @@ export const NicknameModal: React.FC<NicknameModalProps> = ({
                 onClick={onClose}
                 style={{
                   padding: '8px 16px',
-                  borderRadius: '8px',
-                  backgroundColor: '#334155',
+                  borderRadius: '6px',
+                  backgroundColor: '#1e293b',
                   color: '#cbd5e1',
-                  fontSize: '14px',
-                  fontWeight: 600,
-                  border: 'none',
+                  fontSize: '13px',
+                  fontWeight: 500,
+                  border: '1px solid rgba(255, 255, 255, 0.1)',
                   cursor: 'pointer',
                 }}
               >
@@ -147,13 +150,12 @@ export const NicknameModal: React.FC<NicknameModalProps> = ({
               type="submit"
               style={{
                 padding: '8px 20px',
-                borderRadius: '8px',
-                backgroundColor: '#16a34a',
+                borderRadius: '6px',
+                backgroundColor: '#d97706',
                 color: '#ffffff',
-                fontSize: '14px',
-                fontWeight: 700,
+                fontSize: '13px',
+                fontWeight: 500,
                 border: 'none',
-                boxShadow: '0 2px 8px rgba(22, 163, 74, 0.4)',
                 cursor: 'pointer',
               }}
             >

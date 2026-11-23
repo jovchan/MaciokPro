@@ -1,5 +1,6 @@
 import React from 'react';
 import { Tile, Suit, Wind, Dragon } from '@mahcok/shared';
+import { MahjongTileIcon } from './icons.js';
 
 export interface TileViewProps {
   tile?: Tile | null;
@@ -104,13 +105,13 @@ export const TileView: React.FC<TileViewProps> = ({
               width: '75%',
               height: '75%',
               borderRadius: '4px',
-              border: '1px dashed rgba(255,255,255,0.2)',
+              border: '1px dashed rgba(255,255,255,0.15)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
             }}
           >
-            <span style={{ fontSize: `${sizeStyles.fontSize * 0.8}px`, opacity: 0.25, color: '#fff' }}>🀄</span>
+            <MahjongTileIcon size={Math.round(sizeStyles.fontSize * 0.9)} color="rgba(255, 255, 255, 0.25)" />
           </div>
         </div>
       );
@@ -135,13 +136,13 @@ export const TileView: React.FC<TileViewProps> = ({
             width: '75%',
             height: '75%',
             borderRadius: '4px',
-            border: '1px dashed rgba(255,255,255,0.2)',
+            border: '1px dashed rgba(255,255,255,0.15)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
           }}
         >
-          <span style={{ fontSize: `${sizeStyles.fontSize * 0.8}px`, opacity: 0.25, color: '#fff' }}>🀄</span>
+          <MahjongTileIcon size={Math.round(sizeStyles.fontSize * 0.9)} color="rgba(255, 255, 255, 0.25)" />
         </div>
       </button>
     );

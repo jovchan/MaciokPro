@@ -1,6 +1,7 @@
 import React from 'react';
 import { Tile, Wind } from '@mahcok/shared';
 import { TileView } from './TileView.js';
+import { BoxIcon } from './icons.js';
 
 export interface TableCenterProps {
   tableWind?: Wind;
@@ -83,36 +84,36 @@ export const TableCenter: React.FC<TableCenterProps> = ({
           alignItems: 'center',
           justifyContent: 'space-between',
           width: '100%',
-          backgroundColor: 'rgba(10, 30, 20, 0.75)',
+          backgroundColor: 'rgba(15, 26, 20, 0.85)',
           backdropFilter: 'blur(6px)',
-          border: '1px solid rgba(255, 255, 255, 0.1)',
-          borderRadius: '12px',
+          border: '1px solid rgba(255, 255, 255, 0.08)',
+          borderRadius: '10px',
           padding: '6px 14px',
-          boxShadow: '0 4px 12px rgba(0, 0, 0, 0.3)',
+          boxShadow: '0 2px 8px rgba(0, 0, 0, 0.25)',
         }}
       >
         {/* Table Wind Badge */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
           <div
             style={{
-              width: 28,
-              height: 28,
-              borderRadius: '50%',
-              backgroundColor: '#b45309',
-              color: '#fef3c7',
+              width: 26,
+              height: 26,
+              borderRadius: '6px',
+              backgroundColor: 'rgba(217, 119, 6, 0.2)',
+              color: '#fbbf24',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              fontWeight: 900,
-              fontSize: '14px',
-              border: '1px solid #fde68a',
+              fontWeight: 600,
+              fontSize: '13px',
+              border: '1px solid rgba(217, 119, 6, 0.35)',
             }}
           >
             {currentWindInfo.kanji}
           </div>
           <div style={{ display: 'flex', flexDirection: 'column' }}>
-            <span style={{ fontSize: '11px', color: '#94a3b8', lineHeight: 1 }}>Round</span>
-            <span style={{ fontSize: '13px', fontWeight: 800, color: '#f3f4f6' }}>
+            <span style={{ fontSize: '10px', color: '#64748b', lineHeight: 1.2 }}>Ronde</span>
+            <span style={{ fontSize: '12px', fontWeight: 600, color: '#f3f4f6' }}>
               {currentWindInfo.label}
             </span>
           </div>
@@ -121,13 +122,13 @@ export const TableCenter: React.FC<TableCenterProps> = ({
         {/* Turn Status & Timer */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
           <div style={{ textAlign: 'right' }}>
-            <span style={{ fontSize: '10px', color: '#94a3b8', display: 'block', lineHeight: 1 }}>
-              Turn
+            <span style={{ fontSize: '10px', color: '#64748b', display: 'block', lineHeight: 1.2 }}>
+              Giliran
             </span>
             <span
               style={{
-                fontSize: '13px',
-                fontWeight: 800,
+                fontSize: '12px',
+                fontWeight: 600,
                 color: isMyTurn ? '#34d399' : '#e2e8f0',
               }}
             >
@@ -139,28 +140,28 @@ export const TableCenter: React.FC<TableCenterProps> = ({
             <div
               style={{
                 position: 'relative',
-                width: 38,
-                height: 38,
+                width: 34,
+                height: 34,
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
               }}
             >
-              <svg width="38" height="38" style={{ transform: 'rotate(-90deg)' }}>
+              <svg width="34" height="34" style={{ transform: 'rotate(-90deg)' }}>
                 <circle
-                  cx="19"
-                  cy="19"
+                  cx="17"
+                  cy="17"
                   r={timerRadius}
-                  stroke="rgba(255, 255, 255, 0.1)"
-                  strokeWidth="3"
+                  stroke="rgba(255, 255, 255, 0.08)"
+                  strokeWidth="2.5"
                   fill="transparent"
                 />
                 <circle
-                  cx="19"
-                  cy="19"
+                  cx="17"
+                  cy="17"
                   r={timerRadius}
                   stroke={currentSecs <= 3 ? '#ef4444' : '#10b981'}
-                  strokeWidth="3"
+                  strokeWidth="2.5"
                   fill="transparent"
                   strokeDasharray={timerCircumference}
                   strokeDashoffset={timerOffset}
@@ -170,8 +171,9 @@ export const TableCenter: React.FC<TableCenterProps> = ({
               <span
                 style={{
                   position: 'absolute',
-                  fontSize: '12px',
-                  fontWeight: 800,
+                  fontSize: '11px',
+                  fontWeight: 600,
+                  fontVariantNumeric: 'tabular-nums',
                   color: currentSecs <= 3 ? '#ef4444' : '#f3f4f6',
                 }}
               >
@@ -183,10 +185,12 @@ export const TableCenter: React.FC<TableCenterProps> = ({
 
         {/* Remaining Wall Count */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-          <span style={{ fontSize: '16px' }}>🧱</span>
+          <BoxIcon size={14} color="#64748b" />
           <div style={{ display: 'flex', flexDirection: 'column' }}>
-            <span style={{ fontSize: '10px', color: '#94a3b8', lineHeight: 1 }}>Wall: Remaining</span>
-            <span style={{ fontSize: '14px', fontWeight: 800, color: '#f3f4f6' }}>{wallCount}</span>
+            <span style={{ fontSize: '10px', color: '#64748b', lineHeight: 1.2 }}>Wall: Sisa</span>
+            <span style={{ fontSize: '13px', fontWeight: 600, color: '#f3f4f6', fontVariantNumeric: 'tabular-nums' }}>
+              {wallCount}
+            </span>
           </div>
         </div>
       </div>
@@ -215,11 +219,10 @@ export const TableCenter: React.FC<TableCenterProps> = ({
               alignItems: 'center',
               justifyContent: 'center',
               color: 'rgba(255, 255, 255, 0.25)',
-              fontSize: '13px',
-              fontStyle: 'italic',
+              fontSize: '12px',
             }}
           >
-            No discards yet
+            Belum ada buangan
           </div>
         ) : (
           flattenedDiscards.map((tile, idx) => {

@@ -1,6 +1,7 @@
 import React from 'react';
 import { RoundResult, Tile } from '@mahcok/shared';
 import { TileView } from './TileView.js';
+import { TrophyIcon, ScaleIcon, ArrowRightIcon, LogOutIcon } from './icons.js';
 
 export interface VictoryModalProps {
   isOpen: boolean;
@@ -63,10 +64,10 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
         style={{
           width: '100%',
           maxWidth: '520px',
-          backgroundColor: '#0f172a',
-          border: '2px solid #eab308',
-          borderRadius: '16px',
-          boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.7), 0 0 30px rgba(234, 179, 8, 0.3)',
+          backgroundColor: '#112018',
+          border: '1px solid rgba(255, 255, 255, 0.12)',
+          borderRadius: '12px',
+          boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.7)',
           padding: '24px',
           color: '#f8fafc',
           maxHeight: '90vh',
@@ -80,11 +81,13 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
         <div style={{ textAlign: 'center' }}>
           {isDraw ? (
             <div>
-              <span style={{ fontSize: '36px' }}>⚖️</span>
+              <div style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: 48, height: 48, borderRadius: '12px', backgroundColor: 'rgba(217, 119, 6, 0.12)', border: '1px solid rgba(217, 119, 6, 0.3)', marginBottom: '8px' }}>
+                <ScaleIcon size={26} color="#f59e0b" strokeWidth={1.5} />
+              </div>
               <h2
                 style={{
-                  fontSize: '22px',
-                  fontWeight: 900,
+                  fontSize: '20px',
+                  fontWeight: 600,
                   color: '#facc15',
                   margin: '4px 0 0 0',
                 }}
@@ -97,14 +100,15 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
             </div>
           ) : (
             <div>
-              <span style={{ fontSize: '36px' }}>🀄</span>
+              <div style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: 48, height: 48, borderRadius: '12px', backgroundColor: 'rgba(217, 119, 6, 0.12)', border: '1px solid rgba(217, 119, 6, 0.3)', marginBottom: '8px' }}>
+                <TrophyIcon size={26} color="#f59e0b" strokeWidth={1.5} />
+              </div>
               <h2
                 style={{
-                  fontSize: '26px',
-                  fontWeight: 900,
-                  color: '#ef4444',
+                  fontSize: '22px',
+                  fontWeight: 600,
+                  color: '#f87171',
                   margin: '4px 0 0 0',
-                  textShadow: '0 2px 10px rgba(239, 68, 68, 0.5)',
                 }}
               >
                 {winnerName} HU!
@@ -251,8 +255,8 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
                     }}
                   >
                     <span style={{ fontSize: '12px', color: '#cbd5e1' }}>{name}</span>
-                    <span style={{ fontSize: '12px', fontWeight: 800, color: '#fbbf24' }}>
-                      {wins} 🏆
+                    <span style={{ fontSize: '12px', fontWeight: 600, color: '#fbbf24', display: 'inline-flex', alignItems: 'center', gap: '4px', fontVariantNumeric: 'tabular-nums' }}>
+                      {wins} <TrophyIcon size={12} color="#f59e0b" />
                     </span>
                   </div>
                 );
@@ -267,7 +271,7 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
             display: 'flex',
             justifyContent: 'center',
             alignItems: 'center',
-            gap: '14px',
+            gap: '12px',
             marginTop: '8px',
           }}
         >
@@ -276,16 +280,17 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
               type="button"
               onClick={onExit}
               style={{
-                padding: '12px 28px',
-                borderRadius: '10px',
-                backgroundColor: 'rgba(239, 68, 68, 0.15)',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
+                padding: '10px 22px',
+                borderRadius: '8px',
+                backgroundColor: 'rgba(239, 68, 68, 0.12)',
                 color: '#f87171',
-                fontSize: '15px',
-                fontWeight: 800,
-                border: '1.5px solid #ef4444',
-                boxShadow: '0 4px 14px rgba(239, 68, 68, 0.2)',
+                fontSize: '14px',
+                fontWeight: 500,
+                border: '1px solid rgba(239, 68, 68, 0.35)',
                 cursor: 'pointer',
-                letterSpacing: '0.03em',
                 transition: 'all 0.15s ease',
               }}
               onMouseEnter={(e) => {
@@ -293,11 +298,12 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
                 e.currentTarget.style.color = '#ffffff';
               }}
               onMouseLeave={(e) => {
-                e.currentTarget.style.backgroundColor = 'rgba(239, 68, 68, 0.15)';
+                e.currentTarget.style.backgroundColor = 'rgba(239, 68, 68, 0.12)';
                 e.currentTarget.style.color = '#f87171';
               }}
             >
-              🚪 Exit
+              <LogOutIcon size={15} />
+              <span>Exit</span>
             </button>
           )}
 
@@ -306,31 +312,33 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
             onClick={canNextRound ? onNextRound : undefined}
             disabled={!canNextRound}
             style={{
-              padding: '12px 32px',
-              borderRadius: '10px',
-              backgroundColor: canNextRound ? '#16a34a' : '#475569',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px',
+              padding: '10px 26px',
+              borderRadius: '8px',
+              backgroundColor: canNextRound ? '#15803d' : '#334155',
               color: canNextRound ? '#ffffff' : '#94a3b8',
-              fontSize: '15px',
-              fontWeight: 800,
+              fontSize: '14px',
+              fontWeight: 500,
               border: 'none',
-              boxShadow: canNextRound ? '0 4px 14px rgba(22, 163, 74, 0.4)' : 'none',
               cursor: canNextRound ? 'pointer' : 'not-allowed',
-              letterSpacing: '0.03em',
               transition: 'all 0.15s ease',
               opacity: canNextRound ? 1 : 0.7,
             }}
             onMouseEnter={(e) => {
               if (canNextRound) {
-                e.currentTarget.style.backgroundColor = '#15803d';
+                e.currentTarget.style.backgroundColor = '#166534';
               }
             }}
             onMouseLeave={(e) => {
               if (canNextRound) {
-                e.currentTarget.style.backgroundColor = '#16a34a';
+                e.currentTarget.style.backgroundColor = '#15803d';
               }
             }}
           >
-            {canNextRound ? 'Next Round ➡️' : 'Waiting for Host...'}
+            <span>{canNextRound ? 'Next Round' : 'Waiting for Host...'}</span>
+            {canNextRound && <ArrowRightIcon size={15} />}
           </button>
         </div>
       </div>

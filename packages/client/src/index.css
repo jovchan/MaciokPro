@@ -1,14 +1,16 @@
 /* Mahcok - Indonesian Mahjong Theme & Styles */
 
 :root {
-  --table-felt: #1a4731;
-  --table-felt-dark: #123322;
-  --table-felt-light: #235c40;
-  --table-border: #3b2219;
+  --table-felt: #132b1f;
+  --table-felt-dark: #0c1c14;
+  --table-felt-light: #1a3829;
+  --table-border: #221914;
   --tile-bone: #fdfbf7;
-  --tile-bone-shadow: #e2dbce;
+  --tile-bone-shadow: #ded6c8;
   --tile-back-green: #0d5f38;
-  --accent-gold: #f59e0b;
+  --accent-gold: #d97706;
+  --surface-panel: rgba(15, 26, 20, 0.88);
+  --border-hairline: rgba(255, 255, 255, 0.08);
 }
 
 *, *::before, *::after {
@@ -26,8 +28,8 @@ html, body, #root {
 
 body {
   margin: 0;
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
-  background-color: #0b1d14;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  background-color: #0b1410;
   color: #f3f4f6;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -47,25 +49,26 @@ body {
   height: 0 !important;
 }
 
-/* Mahjong Table Felt Background */
+/* Mahjong Table Felt Background - Quiet, natural felt with refined border */
 .mahjong-table {
-  background: radial-gradient(circle at center, var(--table-felt-light) 0%, var(--table-felt) 60%, var(--table-felt-dark) 100%);
-  box-shadow: inset 0 0 80px rgba(0, 0, 0, 0.6);
-  border: 6px solid var(--table-border);
+  background-color: var(--table-felt);
+  background-image: radial-gradient(circle at 50% 45%, var(--table-felt-light) 0%, var(--table-felt) 65%, var(--table-felt-dark) 100%);
+  box-shadow: inset 0 0 50px rgba(0, 0, 0, 0.5);
+  border: 4px solid var(--table-border);
   box-sizing: border-box;
 }
 
-/* 3D Bone Bevel Tile Styling */
+/* 3D Bone Bevel Tile Styling - Real material, quiet depth */
 .mahjong-tile {
   position: relative;
-  border-radius: 6px;
-  background: linear-gradient(145deg, #ffffff, #f2ece1);
+  border-radius: 5px;
+  background: #fdfbf7;
   box-shadow: 
-    0 1px 2px rgba(0,0,0,0.15),
-    0 4px 6px rgba(0,0,0,0.2),
-    inset 0 1px 1px rgba(255,255,255,0.9),
-    inset 0 -2px 3px rgba(0,0,0,0.12),
-    0 0 0 1px rgba(0,0,0,0.25);
+    0 1px 2px rgba(0,0,0,0.18),
+    0 3px 5px rgba(0,0,0,0.15),
+    inset 0 1px 0 rgba(255,255,255,0.85),
+    inset 0 -1.5px 0 rgba(0,0,0,0.12),
+    0 0 0 1px rgba(0,0,0,0.22);
   transition: transform 0.15s ease-out, box-shadow 0.15s ease-out;
   display: inline-flex;
   flex-direction: column;
@@ -76,51 +79,45 @@ body {
 }
 
 .mahjong-tile.tile-suit-highlight {
-  box-shadow: 0 0 6px rgba(59, 130, 246, 0.5);
+  box-shadow: 
+    0 0 0 1.5px #3b82f6,
+    0 2px 4px rgba(0,0,0,0.18),
+    0 0 0 1px rgba(0,0,0,0.2);
 }
 
 .mahjong-tile.tile-matching-highlight {
-  box-shadow: 0 0 10px rgba(250, 204, 21, 0.8);
+  box-shadow: 
+    0 0 0 2px #d97706,
+    0 2px 6px rgba(0,0,0,0.22),
+    0 0 0 1px rgba(0,0,0,0.2);
 }
 
 .mahjong-tile.tile-selected {
-  transform: translateY(-8px);
+  transform: translateY(-6px);
   box-shadow: 
-    0 8px 16px rgba(0, 0, 0, 0.35),
-    0 0 0 2px #f59e0b,
-    0 0 15px rgba(245, 158, 11, 0.6);
+    0 6px 14px rgba(0, 0, 0, 0.35),
+    0 0 0 2px #d97706,
+    inset 0 1px 0 rgba(255,255,255,0.9);
 }
 
 .mahjong-tile.tile-facedown {
   background: linear-gradient(135deg, #15803d, #0d5f38);
   box-shadow: 
-    0 2px 4px rgba(0,0,0,0.3),
-    inset 0 1px 1px rgba(255,255,255,0.3),
-    inset 0 -2px 3px rgba(0,0,0,0.3),
-    0 0 0 1px rgba(0,0,0,0.4);
+    0 2px 4px rgba(0,0,0,0.25),
+    inset 0 1px 1px rgba(255,255,255,0.25),
+    inset 0 -2px 3px rgba(0,0,0,0.25),
+    0 0 0 1px rgba(0,0,0,0.35);
 }
 
-.mahjong-tile.tile-last-discard {
-  animation: discardPulse 1.4s ease-in-out infinite;
-}
-
+.mahjong-tile.tile-last-discard,
 .last-discard-pulse,
 .mahjong-tile.last-discard-pulse {
-  animation: discardPulse 1.4s ease-in-out infinite;
+  box-shadow: 
+    0 0 0 2px #d97706,
+    0 2px 6px rgba(0, 0, 0, 0.35),
+    0 0 0 1px rgba(0,0,0,0.25);
   position: relative;
   z-index: 2;
-}
-
-@keyframes discardPulse {
-  0% {
-    box-shadow: 0 0 0 1px #f59e0b, 0 0 6px rgba(245, 158, 11, 0.5);
-  }
-  50% {
-    box-shadow: 0 0 0 3px #fbbf24, 0 0 16px rgba(251, 191, 36, 0.85);
-  }
-  100% {
-    box-shadow: 0 0 0 1px #f59e0b, 0 0 6px rgba(245, 158, 11, 0.5);
-  }
 }
 
 /* Hand Rack Layout & Responsive 2-Row Stacking */
@@ -132,47 +129,39 @@ body {
   max-width: 100%;
   padding-top: 6px;
   padding-bottom: 2px;
-  transition: box-shadow 0.3s ease-in-out;
+  transition: box-shadow 0.2s ease-out;
 }
 
+/* Crisp stationary turn indicator instead of infinite glowing breathing loop */
 .hand-rack-turn-glow {
   border-radius: 8px;
-  animation: hand-rack-breathe 2s ease-in-out infinite alternate;
-}
-
-@keyframes hand-rack-breathe {
-  0% {
-    box-shadow: 0 0 8px rgba(34, 197, 94, 0.3), inset 0 0 6px rgba(34, 197, 94, 0.15);
-  }
-  100% {
-    box-shadow: 0 0 20px rgba(34, 197, 94, 0.75), inset 0 0 10px rgba(34, 197, 94, 0.3);
-  }
+  box-shadow: 0 -2px 0 0 #10b981, 0 4px 12px rgba(0, 0, 0, 0.35);
 }
 
 .hand-melds-group {
   display: flex;
   align-items: flex-end;
   gap: 8px;
-  margin-right: 14px;
+  margin-right: 12px;
   padding-right: 10px;
-  border-right: 2px dashed rgba(255, 255, 255, 0.2);
+  border-right: 1px dashed rgba(255, 255, 255, 0.15);
 }
 
 .hand-meld-item {
   display: flex;
   flex-direction: column;
   align-items: center;
-  background-color: rgba(0, 0, 0, 0.25);
-  padding: 3px 4px;
+  background-color: rgba(0, 0, 0, 0.2);
+  padding: 4px;
   border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.06);
 }
 
 .hand-meld-label {
-  font-size: 9px;
-  font-weight: 800;
-  text-transform: uppercase;
+  font-size: 10px;
+  font-weight: 500;
   color: #94a3b8;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.02em;
   margin-bottom: 2px;
 }
 
@@ -188,30 +177,28 @@ body {
   justify-content: center;
   width: clamp(28px, 4vw, 34px);
   height: clamp(28px, 4vw, 34px);
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.12);
-  border: 1px solid rgba(255, 255, 255, 0.25);
-  color: #ffffff;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  color: #f1f5f9;
   cursor: pointer;
   padding: 0;
   flex-shrink: 0;
-  transition: all 0.15s ease-out;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+  transition: background 0.15s ease-out, border-color 0.15s ease-out;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
 }
 
 .hand-arrange-btn:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.25);
-  border-color: rgba(255, 255, 255, 0.5);
-  transform: scale(1.06);
+  background: rgba(255, 255, 255, 0.14);
+  border-color: rgba(255, 255, 255, 0.3);
 }
 
 .hand-arrange-btn:active:not(:disabled) {
-  transform: scale(0.95);
-  background: rgba(255, 255, 255, 0.3);
+  background: rgba(255, 255, 255, 0.18);
 }
 
 .hand-arrange-btn:disabled {
-  opacity: 0.35;
+  opacity: 0.3;
   cursor: not-allowed;
 }
 
@@ -233,28 +220,16 @@ body {
   align-items: flex-end;
 }
 
-/* Live Drag-and-Drop Ghost Placeholder */
+/* Live Drag-and-Drop Ghost Placeholder - Crisp brass dashed silhouette */
 .hand-tile-placeholder {
   border: 2px dashed #facc15;
-  background-color: rgba(250, 204, 21, 0.15);
-  border-radius: 6px;
+  background-color: rgba(250, 204, 21, 0.12);
+  border-radius: 5px;
   box-sizing: border-box;
   flex-shrink: 0;
   transition: transform 0.15s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.15s ease-out;
   width: clamp(28px, 4.5vw, 44px);
   height: clamp(38px, 6vw, 58px);
-  animation: placeholder-pulse 1.5s ease-in-out infinite alternate;
-}
-
-@keyframes placeholder-pulse {
-  from {
-    background-color: rgba(250, 204, 21, 0.1);
-    border-color: #facc15;
-  }
-  to {
-    background-color: rgba(250, 204, 21, 0.25);
-    border-color: #fde047;
-  }
 }
 
 .hand-tile-wrapper {
@@ -366,7 +341,7 @@ body {
     padding: 4px 8px !important;
   }
 
-  /* Discard Pool on Mobile: Strictly 5 columns (5 menyamping), enlarged tiles, no offside */
+  /* Discard Pool on Mobile: Strictly 5 columns, enlarged tiles */
   .discard-pool {
     padding: 6px !important;
     gap: 4px !important;
@@ -383,11 +358,11 @@ body {
     font-size: clamp(12px, 3vw, 15px) !important;
   }
 
-  /* Left and Right Opponent Melds on Mobile: vertically stacked & rotated 90deg */
+  /* Left and Right Opponent Melds on Mobile */
   .opponent-meld-item.opponent-meld-left,
   .opponent-meld-item.opponent-meld-right {
     padding: 2px !important;
-    background-color: rgba(0, 0, 0, 0.35) !important;
+    background-color: rgba(0, 0, 0, 0.3) !important;
     width: auto !important;
     max-width: 48px !important;
   }
@@ -423,7 +398,7 @@ body {
     font-size: 8px !important;
   }
 
-  /* Mobile Hand Rack: 2 Tumpuk Tiles (2 Stacked Rows) & Melds Above */
+  /* Mobile Hand Rack: 2 Tumpuk Tiles & Melds Above */
   .hand-rack-wrapper {
     flex-direction: column !important;
     align-items: center !important;
@@ -435,7 +410,7 @@ body {
     margin-right: 0 !important;
     padding-right: 0 !important;
     border-right: none !important;
-    border-bottom: 1px dashed rgba(255, 255, 255, 0.2) !important;
+    border-bottom: 1px dashed rgba(255, 255, 255, 0.15) !important;
     padding-bottom: 4px !important;
     width: auto !important;
     justify-content: center !important;
@@ -476,7 +451,6 @@ body {
     height: clamp(46px, 14vw, 62px) !important;
   }
 
-  /* ENLARGED TILES: 2 rows -> ~7 tiles per row -> each tile gets comfortable ~38-46px! */
   .hand-rack-tile {
     width: clamp(34px, 10.5vw, 46px) !important;
     height: clamp(46px, 14vw, 62px) !important;
@@ -505,21 +479,20 @@ body {
     display: inline-flex !important;
     align-items: center !important;
     gap: 4px !important;
-    padding: 2px 5px !important;
-    background: rgba(15, 23, 42, 0.85) !important;
-    border: 1px solid rgba(255, 255, 255, 0.2) !important;
+    padding: 2px 6px !important;
+    background: rgba(15, 23, 19, 0.9) !important;
+    border: 1px solid rgba(255, 255, 255, 0.12) !important;
     border-radius: 6px !important;
     cursor: pointer !important;
     color: #e2e8f0 !important;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4) !important;
-    transition: all 0.15s ease !important;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25) !important;
+    transition: background 0.15s ease, border-color 0.15s ease !important;
     position: relative !important;
   }
   .compact-meld-badge:hover,
   .compact-meld-badge:active {
-    background: rgba(30, 41, 59, 0.95) !important;
-    border-color: #f59e0b !important;
-    transform: scale(1.03) !important;
+    background: rgba(25, 38, 30, 0.95) !important;
+    border-color: #d97706 !important;
   }
   .compact-meld-badge .micro-tile {
     width: 16px !important;
@@ -531,11 +504,10 @@ body {
     font-size: 7px !important;
   }
   .compact-meld-label {
-    font-size: 8px !important;
-    font-weight: 800 !important;
-    text-transform: uppercase !important;
-    color: #facc15 !important;
-    letter-spacing: 0.04em !important;
+    font-size: 9px !important;
+    font-weight: 500 !important;
+    color: #f1f5f9 !important;
+    letter-spacing: 0.02em !important;
   }
   .meld-preview-popover {
     position: fixed !important;
@@ -543,12 +515,12 @@ body {
     top: 50% !important;
     left: 50% !important;
     transform: translate(-50%, -50%) !important;
-    background: rgba(15, 23, 42, 0.96) !important;
-    backdrop-filter: blur(10px) !important;
-    border: 2px solid #eab308 !important;
-    border-radius: 12px !important;
-    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.8), 0 0 20px rgba(234, 179, 8, 0.3) !important;
-    padding: 10px 14px !important;
+    background: rgba(15, 26, 20, 0.96) !important;
+    backdrop-filter: blur(8px) !important;
+    border: 1px solid rgba(255, 255, 255, 0.15) !important;
+    border-radius: 10px !important;
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.5) !important;
+    padding: 12px 16px !important;
     display: flex !important;
     flex-direction: column !important;
     align-items: center !important;
@@ -561,14 +533,14 @@ body {
     justify-content: space-between !important;
     width: 100% !important;
     gap: 12px !important;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.1) !important;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
     padding-bottom: 4px !important;
   }
   .meld-preview-title {
-    font-size: 11px !important;
-    font-weight: 900 !important;
-    color: #facc15 !important;
-    letter-spacing: 0.05em !important;
+    font-size: 12px !important;
+    font-weight: 600 !important;
+    color: #f1f5f9 !important;
+    letter-spacing: 0.02em !important;
   }
   .meld-preview-close {
     background: none !important;
@@ -668,7 +640,7 @@ body {
   font-size: clamp(7px, 1.5vw, 9px) !important;
 }
 
-/* Spectator Status Banner */
+/* Spectator Status Banner - Quiet status chip */
 .spectator-banner {
   position: absolute;
   bottom: 6px;
@@ -678,15 +650,15 @@ body {
   align-items: center;
   justify-content: center;
   gap: 6px;
-  padding: 4px 14px;
-  background: rgba(15, 23, 42, 0.9);
-  backdrop-filter: blur(8px);
-  border: 1px solid rgba(245, 158, 11, 0.5);
-  border-radius: 9999px;
-  color: #facc15;
+  padding: 4px 12px;
+  background: rgba(15, 23, 19, 0.92);
+  backdrop-filter: blur(6px);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 6px;
+  color: #e2e8f0;
   font-size: 11px;
-  font-weight: 700;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5), 0 0 10px rgba(245, 158, 11, 0.25);
+  font-weight: 500;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
   z-index: 50;
   pointer-events: none;
   white-space: nowrap;
@@ -703,15 +675,6 @@ body {
   padding-bottom: 24px;
 }
 
-@keyframes pulse-border {
-  0% {
-    box-shadow: 0 0 0 2px #eab308, 0 0 8px #eab308;
-  }
-  100% {
-    box-shadow: 0 0 0 3px #f59e0b, 0 0 16px #f59e0b;
-  }
-}
-
 /* Floating Action Overlay */
 .claim-overlay-ring {
   transform: rotate(-90deg);
@@ -720,20 +683,20 @@ body {
 
 /* Discard pool display */
 .discard-pool {
-  background: rgba(0, 0, 0, 0.18);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.15);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 6px;
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(32px, 1fr));
   gap: 4px;
 }
 
-/* Utility Animations - Animate opacity only so it does not override element transforms */
+/* Utility Animations - Clean, fast fade */
 @keyframes fadeIn {
   from { opacity: 0; }
   to { opacity: 1; }
 }
 
 .animate-fade-in {
-  animation: fadeIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: fadeIn 0.15s ease-out forwards;
 }

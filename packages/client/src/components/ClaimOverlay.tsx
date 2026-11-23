@@ -78,11 +78,11 @@ export const ClaimOverlay: React.FC<ClaimOverlayProps> = ({
           justifyContent: 'center',
           gap: '8px',
           padding: '8px 14px',
-          borderRadius: '24px',
-          background: 'rgba(15, 23, 42, 0.95)',
+          borderRadius: '12px',
+          background: 'rgba(17, 32, 24, 0.96)',
           backdropFilter: 'blur(8px)',
-          border: '1px solid rgba(255, 255, 255, 0.15)',
-          boxShadow: '0 10px 25px -5px rgba(0, 0, 0, 0.5), 0 8px 10px -6px rgba(0, 0, 0, 0.4)',
+          border: '1px solid rgba(255, 255, 255, 0.12)',
+          boxShadow: '0 12px 24px -4px rgba(0, 0, 0, 0.6)',
           maxWidth: '100%',
           boxSizing: 'border-box',
         }}
@@ -105,16 +105,16 @@ export const ClaimOverlay: React.FC<ClaimOverlayProps> = ({
               cx="22"
               cy="22"
               r={radius}
-              stroke="rgba(255, 255, 255, 0.15)"
-              strokeWidth="3.5"
+              stroke="rgba(255, 255, 255, 0.12)"
+              strokeWidth="3"
               fill="transparent"
             />
             <circle
               cx="22"
               cy="22"
               r={radius}
-              stroke={secondsLeft <= 5 ? '#ef4444' : '#f59e0b'}
-              strokeWidth="3.5"
+              stroke={secondsLeft <= 5 ? '#ef4444' : '#d97706'}
+              strokeWidth="3"
               fill="transparent"
               strokeDasharray={circumference}
               strokeDashoffset={strokeDashoffset}
@@ -126,7 +126,8 @@ export const ClaimOverlay: React.FC<ClaimOverlayProps> = ({
             style={{
               position: 'absolute',
               fontSize: '14px',
-              fontWeight: 800,
+              fontWeight: 600,
+              fontVariantNumeric: 'tabular-nums',
               color: secondsLeft <= 5 ? '#f87171' : '#f3f4f6',
             }}
           >
@@ -192,17 +193,17 @@ export const ClaimOverlay: React.FC<ClaimOverlayProps> = ({
                 style={{
                   padding: '8px 18px',
                   borderRadius: '8px',
-                  backgroundColor: '#dc2626',
+                  backgroundColor: '#b91c1c',
                   color: '#ffffff',
-                  fontSize: '16px',
-                  fontWeight: 900,
-                  letterSpacing: '0.05em',
-                  border: '2px solid #f87171',
-                  boxShadow: '0 0 14px rgba(220, 38, 38, 0.7)',
+                  fontSize: '15px',
+                  fontWeight: 600,
+                  letterSpacing: '0.04em',
+                  border: '1px solid rgba(255, 255, 255, 0.2)',
+                  boxShadow: '0 2px 8px rgba(185, 28, 28, 0.4)',
                   cursor: 'pointer',
                 }}
               >
-                HU! 🀄
+                HU
               </button>
             )}
 
@@ -213,13 +214,12 @@ export const ClaimOverlay: React.FC<ClaimOverlayProps> = ({
                 style={{
                   padding: '8px 16px',
                   borderRadius: '8px',
-                  backgroundColor: '#2563eb',
+                  backgroundColor: '#1d4ed8',
                   color: '#ffffff',
-                  fontSize: '15px',
-                  fontWeight: 800,
-                  letterSpacing: '0.05em',
-                  border: 'none',
-                  boxShadow: '0 4px 6px rgba(37, 99, 235, 0.3)',
+                  fontSize: '14px',
+                  fontWeight: 600,
+                  letterSpacing: '0.03em',
+                  border: '1px solid rgba(255, 255, 255, 0.15)',
                   cursor: 'pointer',
                 }}
               >
@@ -234,13 +234,12 @@ export const ClaimOverlay: React.FC<ClaimOverlayProps> = ({
                 style={{
                   padding: '8px 16px',
                   borderRadius: '8px',
-                  backgroundColor: '#7c3aed',
+                  backgroundColor: '#6d28d9',
                   color: '#ffffff',
-                  fontSize: '15px',
-                  fontWeight: 800,
-                  letterSpacing: '0.05em',
-                  border: 'none',
-                  boxShadow: '0 4px 6px rgba(124, 58, 237, 0.3)',
+                  fontSize: '14px',
+                  fontWeight: 600,
+                  letterSpacing: '0.03em',
+                  border: '1px solid rgba(255, 255, 255, 0.15)',
                   cursor: 'pointer',
                 }}
               >
@@ -255,13 +254,12 @@ export const ClaimOverlay: React.FC<ClaimOverlayProps> = ({
                 style={{
                   padding: '8px 16px',
                   borderRadius: '8px',
-                  backgroundColor: '#059669',
+                  backgroundColor: '#047857',
                   color: '#ffffff',
-                  fontSize: '15px',
-                  fontWeight: 800,
-                  letterSpacing: '0.05em',
-                  border: 'none',
-                  boxShadow: '0 4px 6px rgba(5, 150, 105, 0.3)',
+                  fontSize: '14px',
+                  fontWeight: 600,
+                  letterSpacing: '0.03em',
+                  border: '1px solid rgba(255, 255, 255, 0.15)',
                   cursor: 'pointer',
                 }}
               >
@@ -275,11 +273,11 @@ export const ClaimOverlay: React.FC<ClaimOverlayProps> = ({
               style={{
                 padding: '8px 16px',
                 borderRadius: '8px',
-                backgroundColor: '#374151',
-                color: '#d1d5db',
+                backgroundColor: '#334155',
+                color: '#e2e8f0',
                 fontSize: '14px',
-                fontWeight: 700,
-                border: '1px solid rgba(255, 255, 255, 0.1)',
+                fontWeight: 600,
+                border: '1px solid rgba(255, 255, 255, 0.12)',
                 cursor: 'pointer',
               }}
             >
