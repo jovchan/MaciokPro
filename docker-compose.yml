@@ -1,0 +1,28 @@
+services:
+  maciokpro-server:
+    container_name: maciokpro-server
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    ports:
+      - "3001:3001"
+    environment:
+      - NODE_ENV=production
+      - PORT=3001
+      # Ganti "*" dengan URL Vercel kamu nanti (contoh: https://maciokpro.vercel.app)
+      - CORS_ORIGIN=*
+    mem_limit: 256m
+
+  # Opsional: Aktifkan blok di bawah jika menggunakan Cloudflare Tunnel
+  # (hapus tanda # lalu isi TUNNEL_TOKEN dari Cloudflare Zero Trust Dashboard)
+  #
+  # cloudflared:
+  #   container_name: maciokpro-tunnel
+  #   image: cloudflare/cloudflared:latest
+  #   restart: unless-stopped
+  #   command: tunnel --no-autoupdate run
+  #   environment:
+  #     - TUNNEL_TOKEN=PASTE_TOKEN_CLOUDFLARE_DISINI
+  #   depends_on:
+  #     - maciokpro-server
