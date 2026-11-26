@@ -4,8 +4,14 @@ import cors from 'cors';
 import { Server } from 'socket.io';
 import { setupSocketHandlers } from './socketHandler.js';
 
+const rawCorsOrigin = process.env.CORS_ORIGIN?.trim();
+const corsOrigin =
+  !rawCorsOrigin || rawCorsOrigin === '*'
+    ? '*'
+    : rawCorsOrigin.split(',').map((o) => o.trim()).filter(Boolean);
+
 export const app = express();
-app.use(cors());
+app.use(cors({ origin: corsOrigin }));
 app.use(express.json());
 
 app.get('/health', (_req, res) => {
@@ -20,7 +26,7 @@ export const server = http.createServer(app);
 
 export const io = new Server(server, {
   cors: {
-    origin: '*',
+    origin: corsOrigin,
     methods: ['GET', 'POST'],
   },
 });

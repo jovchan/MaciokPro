@@ -80,8 +80,13 @@ export function useSocketGame(options: SocketGameOptions = {}): UseSocketGameRet
   gameStateRef.current = gameState;
 
   useEffect(() => {
+    const envUrl =
+      typeof import.meta !== 'undefined' && import.meta.env?.VITE_SOCKET_URL
+        ? import.meta.env.VITE_SOCKET_URL.trim()
+        : undefined;
     const targetUrl =
       url ||
+      envUrl ||
       (typeof window !== 'undefined' && window.location.port === '5173'
         ? `http://${window.location.hostname}:3001`
         : undefined);
