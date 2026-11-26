@@ -653,5 +653,12 @@ describe('HandView Component', () => {
       rerender(<HandView tiles={tiles} isPlayerTurn={false} />);
       expect(rack?.classList.contains('hand-rack-turn-glow')).toBe(false);
     });
+
+    it('applies touch-action none style on tile button for mobile drag isolation', () => {
+      const tiles = [t('tong', 1)];
+      render(<HandView tiles={tiles} isPlayerTurn={true} />);
+      const tileBtn = screen.getByRole('button', { name: /tong 1/i });
+      expect(tileBtn.style.touchAction).toBe('none');
+    });
   });
 });

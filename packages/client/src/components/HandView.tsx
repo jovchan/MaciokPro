@@ -462,6 +462,7 @@ export const HandView: React.FC<HandViewProps> = ({
           disabled={isEffectiveDisabled}
           size="md"
           className="hand-rack-tile"
+          style={{ touchAction: 'none' }}
         />
       </div>
     );

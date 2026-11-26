@@ -49,27 +49,71 @@ body {
   height: 0 !important;
 }
 
-/* Mahjong Table Felt Background - Quiet, natural felt with refined border */
+/* Browser Surfaces Polish: Themed selection, caret, and focus-visible */
+::selection {
+  background-color: rgba(217, 119, 6, 0.4);
+  color: #fdfbf7;
+}
+
+input, textarea {
+  user-select: text;
+  -webkit-user-select: text;
+  caret-color: #f59e0b;
+}
+
+input:focus,
+input:focus-visible,
+textarea:focus,
+textarea:focus-visible {
+  border-color: #f59e0b !important;
+  box-shadow: 0 0 0 1px #f59e0b !important;
+  outline: none !important;
+}
+
+button:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2px solid #f59e0b !important;
+  outline-offset: 2px !important;
+}
+
+/* Tactile Micro-Interactions */
+button {
+  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.12s ease, box-shadow 0.15s ease;
+}
+
+button:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+/* Mahjong Table Felt Background - Rich Parlor Table with Timber Frame */
 .mahjong-table {
   background-color: var(--table-felt);
-  background-image: radial-gradient(circle at 50% 45%, var(--table-felt-light) 0%, var(--table-felt) 65%, var(--table-felt-dark) 100%);
-  box-shadow: inset 0 0 50px rgba(0, 0, 0, 0.5);
-  border: 4px solid var(--table-border);
+  background-image: 
+    radial-gradient(circle at 50% 45%, var(--table-felt-light) 0%, var(--table-felt) 60%, var(--table-felt-dark) 100%),
+    radial-gradient(ellipse at 50% 0%, rgba(217, 119, 6, 0.08) 0%, transparent 70%);
+  box-shadow: 
+    inset 0 0 70px rgba(0, 0, 0, 0.75),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.08),
+    inset 0 0 0 2px rgba(0, 0, 0, 0.5);
+  border: 5px solid #231610;
   box-sizing: border-box;
 }
 
-/* 3D Bone Bevel Tile Styling - Real material, quiet depth */
+/* 3D Bone Bevel Tile Styling - Heavy acrylic bone, specular highlights, and real physical depth */
 .mahjong-tile {
   position: relative;
-  border-radius: 5px;
-  background: #fdfbf7;
+  border-radius: 6px;
+  background: linear-gradient(180deg, #ffffff 0%, #fdfbf7 30%, #f4eee2 100%);
   box-shadow: 
-    0 1px 2px rgba(0,0,0,0.18),
-    0 3px 5px rgba(0,0,0,0.15),
-    inset 0 1px 0 rgba(255,255,255,0.85),
-    inset 0 -1.5px 0 rgba(0,0,0,0.12),
-    0 0 0 1px rgba(0,0,0,0.22);
-  transition: transform 0.15s ease-out, box-shadow 0.15s ease-out;
+    0 1px 2px rgba(0, 0, 0, 0.22),
+    0 3px 6px rgba(0, 0, 0, 0.2),
+    0 6px 12px -2px rgba(0, 0, 0, 0.18),
+    inset 0 1.5px 0.5px rgba(255, 255, 255, 0.95),
+    inset 0 -2px 1px rgba(180, 165, 145, 0.4),
+    inset 1px 0 1px rgba(255, 255, 255, 0.65),
+    inset -1px 0 1px rgba(200, 185, 165, 0.35),
+    0 0 0 1px rgba(40, 30, 20, 0.26);
+  transition: transform 0.15s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.15s cubic-bezier(0.16, 1, 0.3, 1);
   display: inline-flex;
   flex-direction: column;
   align-items: center;
@@ -78,44 +122,60 @@ body {
   flex-shrink: 0;
 }
 
+.mahjong-tile:hover:not(:disabled) {
+  transform: translateY(-3px);
+  box-shadow: 
+    0 3px 6px rgba(0, 0, 0, 0.25),
+    0 8px 16px -2px rgba(0, 0, 0, 0.25),
+    inset 0 1.5px 0.5px rgba(255, 255, 255, 0.95),
+    inset 0 -2px 1px rgba(180, 165, 145, 0.4),
+    0 0 0 1px rgba(40, 30, 20, 0.3);
+}
+
 .mahjong-tile.tile-suit-highlight {
   box-shadow: 
-    0 0 0 1.5px #3b82f6,
-    0 2px 4px rgba(0,0,0,0.18),
-    0 0 0 1px rgba(0,0,0,0.2);
+    0 0 0 2px #3b82f6,
+    0 2px 6px rgba(0, 0, 0, 0.25),
+    inset 0 1.5px 0.5px rgba(255, 255, 255, 0.9),
+    0 0 0 1px rgba(0, 0, 0, 0.2);
 }
 
 .mahjong-tile.tile-matching-highlight {
   box-shadow: 
     0 0 0 2px #d97706,
-    0 2px 6px rgba(0,0,0,0.22),
-    0 0 0 1px rgba(0,0,0,0.2);
+    0 3px 8px rgba(0, 0, 0, 0.3),
+    inset 0 1.5px 0.5px rgba(255, 255, 255, 0.9),
+    0 0 0 1px rgba(0, 0, 0, 0.2);
 }
 
 .mahjong-tile.tile-selected {
-  transform: translateY(-6px);
+  transform: translateY(-8px);
   box-shadow: 
-    0 6px 14px rgba(0, 0, 0, 0.35),
-    0 0 0 2px #d97706,
-    inset 0 1px 0 rgba(255,255,255,0.9);
+    0 0 0 2.5px #f59e0b,
+    0 10px 22px -2px rgba(0, 0, 0, 0.5),
+    0 0 14px rgba(245, 158, 11, 0.45),
+    inset 0 2px 1px rgba(255, 255, 255, 1),
+    inset 0 -2px 1px rgba(180, 165, 145, 0.4);
 }
 
 .mahjong-tile.tile-facedown {
-  background: linear-gradient(135deg, #15803d, #0d5f38);
+  background: linear-gradient(145deg, #168a48 0%, #0d6339 50%, #084326 100%);
   box-shadow: 
-    0 2px 4px rgba(0,0,0,0.25),
-    inset 0 1px 1px rgba(255,255,255,0.25),
-    inset 0 -2px 3px rgba(0,0,0,0.25),
-    0 0 0 1px rgba(0,0,0,0.35);
+    0 2px 5px rgba(0, 0, 0, 0.35),
+    0 6px 12px rgba(0, 0, 0, 0.2),
+    inset 0 1.2px 1px rgba(255, 255, 255, 0.35),
+    inset 0 -2px 3px rgba(0, 0, 0, 0.4),
+    0 0 0 1px rgba(0, 0, 0, 0.45);
 }
 
 .mahjong-tile.tile-last-discard,
 .last-discard-pulse,
 .mahjong-tile.last-discard-pulse {
   box-shadow: 
-    0 0 0 2px #d97706,
-    0 2px 6px rgba(0, 0, 0, 0.35),
-    0 0 0 1px rgba(0,0,0,0.25);
+    0 0 0 2.5px #f59e0b,
+    0 4px 12px rgba(245, 158, 11, 0.4),
+    0 2px 8px rgba(0, 0, 0, 0.35),
+    0 0 0 1px rgba(0, 0, 0, 0.25);
   position: relative;
   z-index: 2;
 }
@@ -247,6 +307,32 @@ body {
 
 .hand-rack-tile .tile-graphic {
   font-size: clamp(12px, 2vw, 17px) !important;
+}
+
+/* Mobile Touch Drag-and-Drop Enhancements */
+.hand-rack-wrapper,
+.hand-tiles-area,
+.hand-concealed-rows,
+.hand-tiles-row,
+.hand-tile-wrapper,
+.hand-tile-wrapper .mahjong-tile {
+  touch-action: none !important;
+  -webkit-touch-callout: none !important;
+}
+
+.hand-touch-avatar {
+  position: fixed;
+  pointer-events: none;
+  z-index: 1000;
+  transform: translate(-50%, -75%) scale(1.08);
+  box-shadow: 0 14px 28px rgba(0, 0, 0, 0.5), 0 0 0 1.5px rgba(245, 158, 11, 0.6);
+  border-radius: 6px;
+  transition: box-shadow 0.15s ease, transform 0.1s ease;
+}
+
+.hand-touch-avatar.avatar-discard-ready {
+  box-shadow: 0 16px 32px rgba(220, 38, 38, 0.6), 0 0 0 2px #ef4444;
+  transform: translate(-50%, -80%) scale(1.15);
 }
 
 /* Header Responsive Typography */
