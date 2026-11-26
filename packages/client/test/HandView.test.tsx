@@ -707,4 +707,162 @@ describe('HandView Component', () => {
     expect(onDiscard).not.toHaveBeenCalled();
     expect(onReorder).not.toHaveBeenCalled();
   });
+
+  it('discards tile when dragged upward past rack top even if touchmove previously hovered another tile', () => {
+    const tiles = [t('tong', 1), t('tong', 2), t('tong', 3)];
+    const onDiscard = vi.fn();
+    const onReorder = vi.fn();
+
+    render(
+      <HandView
+        tiles={tiles}
+        onDiscardTile={onDiscard}
+        onReorderTiles={onReorder}
+        isPlayerTurn={true}
+      />
+    );
+
+    const tile1 = screen.getByTestId(`hand-tile-${tiles[0].id}`);
+    const tile2 = screen.getByTestId(`hand-tile-${tiles[1].id}`);
+
+    const origElementFromPoint = document.elementFromPoint;
+    try {
+      // First touchMove hovers tile2 inside rack
+      document.elementFromPoint = vi.fn().mockReturnValue(tile2);
+      fireEvent.touchStart(tile1, { touches: [{ clientX: 20, clientY: 200 }] });
+      fireEvent.touchMove(tile1, { touches: [{ clientX: 60, clientY: 200 }] });
+      expect(screen.getByTestId('hand-tile-placeholder')).toBeDefined();
+
+      // Second touchMove moves upward into table outside rack
+      document.elementFromPoint = vi.fn().mockReturnValue(document.body);
+      fireEvent.touchMove(tile1, { touches: [{ clientX: 60, clientY: 40 }] });
+
+      const avatar = screen.getByTestId('hand-touch-avatar');
+      expect(avatar.classList.contains('avatar-discard-ready')).toBe(true);
+      expect(screen.queryByTestId('hand-tile-placeholder')).toBeNull();
+
+      // Release in table -> discard, NOT reorder
+      fireEvent.touchEnd(tile1, { changedTouches: [{ clientX: 60, clientY: 40 }] });
+      expect(onDiscard).toHaveBeenCalledWith(tiles[0]);
+      expect(onReorder).not.toHaveBeenCalled();
+    } finally {
+      document.elementFromPoint = origElementFromPoint;
+    }
+  });
+
+  it('detects discard zone using hand rack bounding rect on real mobile viewports', () => {
+    const tiles = [
+      t('tong', 1), t('tong', 2), t('tong', 3), t('tong', 4), t('tong', 5),
+      t('tong', 6), t('tong', 7), t('tong', 8), t('tong', 9),
+      t('tiao', 1), t('tiao', 2), t('tiao', 3), t('wan', 1), t('wan', 2),
+    ];
+    const onDiscard = vi.fn();
+    const onReorder = vi.fn();
+
+    const { container } = render(
+      <HandView
+        tiles={tiles}
+        onDiscardTile={onDiscard}
+        onReorderTiles={onReorder}
+        isPlayerTurn={true}
+      />
+    );
+
+    const handRack = container.querySelector('.hand-rack-wrapper') as HTMLElement;
+    expect(handRack).not.toBeNull();
+    vi.spyOn(handRack, 'getBoundingClientRect').mockReturnValue({
+      top: 500,
+      bottom: 640,
+      left: 0,
+      right: 390,
+      width: 390,
+      height: 140,
+      x: 0,
+      y: 500,
+      toJSON: () => {},
+    });
+
+    const row2Tile = screen.getByTestId(`hand-tile-${tiles[9].id}`);
+    const row1Tile = screen.getByTestId(`hand-tile-${tiles[2].id}`);
+
+    const origElementFromPoint = document.elementFromPoint;
+    try {
+      // Start dragging Row 2 tile at (200, 600)
+      fireEvent.touchStart(row2Tile, { touches: [{ clientX: 200, clientY: 600 }] });
+
+      // Move across Row 1 at (200, 520) -> inside rack, hovers tiles[2]
+      document.elementFromPoint = vi.fn().mockReturnValue(row1Tile);
+      fireEvent.touchMove(row2Tile, { touches: [{ clientX: 200, clientY: 520 }] });
+
+      expect(screen.getByTestId('hand-tile-placeholder')).toBeDefined();
+      const avatarInRack = screen.getByTestId('hand-touch-avatar');
+      expect(avatarInRack.classList.contains('avatar-discard-ready')).toBe(false);
+
+      // Move upward above rack top at (200, 450) -> discard ready via rack bounding rect even when elementFromPoint returns null
+      document.elementFromPoint = vi.fn().mockReturnValue(null);
+      fireEvent.touchMove(row2Tile, { touches: [{ clientX: 200, clientY: 450 }] });
+
+      expect(screen.queryByTestId('hand-tile-placeholder')).toBeNull();
+      const avatarAboveRack = screen.getByTestId('hand-touch-avatar');
+      expect(avatarAboveRack.classList.contains('avatar-discard-ready')).toBe(true);
+
+      // Release at (200, 450) -> discard tiles[9], no reorder
+      fireEvent.touchEnd(row2Tile, { changedTouches: [{ clientX: 200, clientY: 450 }] });
+      expect(onDiscard).toHaveBeenCalledWith(tiles[9]);
+      expect(onReorder).not.toHaveBeenCalled();
+    } finally {
+      document.elementFromPoint = origElementFromPoint;
+    }
+  });
+
+  it('reorders accurately back and forth across 2-row hands using visual display index', () => {
+    const tiles = [
+      t('tong', 1), t('tong', 2), t('tong', 3), t('tong', 4), t('tong', 5),
+      t('tong', 6), t('tong', 7), t('tong', 8), t('tong', 9),
+      t('tiao', 1), t('tiao', 2), t('tiao', 3), t('wan', 1),
+    ];
+    const onReorder = vi.fn();
+
+    render(
+      <HandView
+        tiles={tiles}
+        onReorderTiles={onReorder}
+        isPlayerTurn={true}
+      />
+    );
+
+    const tile0 = screen.getByTestId(`hand-tile-${tiles[0].id}`);
+    const tile8 = screen.getByTestId(`hand-tile-${tiles[8].id}`);
+    expect(tile8.getAttribute('data-display-index')).toBe('8');
+
+    const origElementFromPoint = document.elementFromPoint;
+    try {
+      // Drag tiles[0] onto tiles[8] (Row 2, display index 8)
+      fireEvent.touchStart(tile0, { touches: [{ clientX: 20, clientY: 520 }] });
+      document.elementFromPoint = vi.fn().mockReturnValue(tile8);
+      fireEvent.touchMove(tile0, { touches: [{ clientX: 120, clientY: 600 }] });
+
+      const wrappersAfterFirstMove = document.querySelectorAll('.hand-tile-wrapper');
+      expect(wrappersAfterFirstMove[8].getAttribute('data-tile-id')).toBe(tiles[0].id);
+      expect(wrappersAfterFirstMove[8].querySelector('[data-testid="hand-tile-placeholder"]')).not.toBeNull();
+
+      // tiles[2] has now shifted left to visual index 1 in displayTiles
+      const tile2 = screen.getByTestId(`hand-tile-${tiles[2].id}`);
+      expect(tile2.getAttribute('data-display-index')).toBe('1');
+
+      // Drag back onto tiles[2] and release
+      document.elementFromPoint = vi.fn().mockReturnValue(tile2);
+      fireEvent.touchMove(tile0, { touches: [{ clientX: 60, clientY: 520 }] });
+      fireEvent.touchEnd(tile0, { changedTouches: [{ clientX: 60, clientY: 520 }] });
+
+      expect(onReorder).toHaveBeenCalledWith([
+        tiles[1],
+        tiles[0],
+        tiles[2],
+        ...tiles.slice(3),
+      ]);
+    } finally {
+      document.elementFromPoint = origElementFromPoint;
+    }
+  });
 });

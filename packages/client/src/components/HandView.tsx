@@ -231,6 +231,12 @@ export const HandView: React.FC<HandViewProps> = ({
   const touchStartPos = useRef<{ x: number; y: number } | null>(null);
   const touchTileRef = useRef<Tile | null>(null);
   const isTouchDraggingRef = useRef(false);
+  const hoverIndexRef = useRef<number | null>(null);
+  const isTouchDiscardReadyRef = useRef(false);
+  const activeTouchCleanupRef = useRef<(() => void) | null>(null);
+  const touchMoveHandlerRef = useRef<(e: TouchEvent | React.TouchEvent) => void>(() => {});
+  const touchEndHandlerRef = useRef<(e: TouchEvent | React.TouchEvent) => void>(() => {});
+  const touchCancelHandlerRef = useRef<() => void>(() => {});
 
   // Attach non-passive touchmove listener to prevent mobile viewport scrolling during active drag
   useEffect(() => {
@@ -244,20 +250,23 @@ export const HandView: React.FC<HandViewProps> = ({
     rackEl.addEventListener('touchmove', handleNativeTouchMove, { passive: false });
     return () => {
       rackEl.removeEventListener('touchmove', handleNativeTouchMove);
+      activeTouchCleanupRef.current?.();
+      activeTouchCleanupRef.current = null;
     };
   }, []);
 
-  const handleTouchStart = (e: React.TouchEvent, tile: Tile) => {
-    if (isEffectiveDisabled) return;
-    const touch = e.touches[0];
-    touchStartPos.current = { x: touch.clientX, y: touch.clientY };
-    touchTileRef.current = tile;
-    isTouchDraggingRef.current = false;
+  const isElementOutsideRack = (el: Element | null): boolean => {
+    if (!el) return false;
+    if (handRackRef.current?.contains(el)) return false;
+    // Guard against detached tile wrappers in tests when a tile shifts rows/slots mid-drag
+    if (!el.isConnected && el.closest('[data-tile-id]')) return false;
+    return true;
   };
 
-  const handleTouchMove = (e: React.TouchEvent) => {
+  const handleTouchMove = (e: TouchEvent | React.TouchEvent) => {
     if (!touchStartPos.current || !touchTileRef.current || isEffectiveDisabled) return;
     const touch = e.touches[0];
+    if (!touch) return;
     const dx = touch.clientX - touchStartPos.current.x;
     const dy = touch.clientY - touchStartPos.current.y;
     if (isTouchDraggingRef.current || Math.hypot(dx, dy) > 10) {
@@ -269,25 +278,55 @@ export const HandView: React.FC<HandViewProps> = ({
         setDraggedTileId(touchTileRef.current.id);
       }
 
-      setTouchDragState({
-        tile: touchTileRef.current,
-        x: touch.clientX,
-        y: touch.clientY,
-        isDiscardReady: false,
-      });
-
+      const rackRect = handRackRef.current?.getBoundingClientRect();
+      const hasValidRackRect = Boolean(rackRect && (rackRect.width > 0 || rackRect.height > 0));
       const elem =
         typeof document.elementFromPoint === 'function'
           ? document.elementFromPoint(touch.clientX, touch.clientY)
           : null;
-      if (elem) {
-        const tileWrapper = elem.closest('[data-tile-id]') as HTMLElement | null;
-        if (tileWrapper) {
-          const hoveredId = tileWrapper.getAttribute('data-tile-id');
-          if (hoveredId && hoveredId !== touchTileRef.current.id) {
-            const idx = orderedTiles.findIndex((t) => t.id === hoveredId);
-            if (idx !== -1) {
-              setHoverIndex(idx);
+
+      const isAboveOrOutsideRack =
+        hasValidRackRect && rackRect
+          ? touch.clientY < rackRect.top - 12 ||
+            touch.clientY > rackRect.bottom + 12 ||
+            touch.clientX < rackRect.left - 12 ||
+            touch.clientX > rackRect.right + 12
+          : isElementOutsideRack(elem);
+
+      if (isAboveOrOutsideRack) {
+        hoverIndexRef.current = null;
+        setHoverIndex(null);
+        isTouchDiscardReadyRef.current = true;
+        setTouchDragState({
+          tile: touchTileRef.current,
+          x: touch.clientX,
+          y: touch.clientY,
+          isDiscardReady: true,
+        });
+      } else {
+        isTouchDiscardReadyRef.current = false;
+        setTouchDragState({
+          tile: touchTileRef.current,
+          x: touch.clientX,
+          y: touch.clientY,
+          isDiscardReady: false,
+        });
+
+        if (elem) {
+          const tileWrapper = elem.closest('[data-tile-id]') as HTMLElement | null;
+          if (tileWrapper) {
+            const hoveredId = tileWrapper.getAttribute('data-tile-id');
+            if (hoveredId && hoveredId !== touchTileRef.current.id) {
+              const displayIdxAttr = tileWrapper.getAttribute('data-display-index');
+              const parsedIdx = displayIdxAttr !== null ? Number(displayIdxAttr) : -1;
+              const targetIdx =
+                !Number.isNaN(parsedIdx) && parsedIdx >= 0
+                  ? parsedIdx
+                  : orderedTiles.findIndex((t) => t.id === hoveredId);
+              if (targetIdx !== -1) {
+                hoverIndexRef.current = targetIdx;
+                setHoverIndex(targetIdx);
+              }
             }
           }
         }
@@ -296,21 +335,30 @@ export const HandView: React.FC<HandViewProps> = ({
   };
 
   const handleTouchCancel = () => {
+    activeTouchCleanupRef.current?.();
+    activeTouchCleanupRef.current = null;
     touchStartPos.current = null;
     touchTileRef.current = null;
     isTouchDraggingRef.current = false;
+    hoverIndexRef.current = null;
+    isTouchDiscardReadyRef.current = false;
     setDraggedTileId(null);
     setHoverIndex(null);
     setTouchDragState(null);
   };
 
-  const handleTouchEnd = (e: React.TouchEvent) => {
+  const handleTouchEnd = (e: TouchEvent | React.TouchEvent) => {
+    activeTouchCleanupRef.current?.();
+    activeTouchCleanupRef.current = null;
     const startTile = touchTileRef.current;
     const wasDragging = isTouchDraggingRef.current;
-    const currentHoverIdx = hoverIndex;
+    const currentHoverIdx = hoverIndexRef.current ?? hoverIndex;
+    const wasDiscardReady = isTouchDiscardReadyRef.current;
     touchStartPos.current = null;
     touchTileRef.current = null;
     isTouchDraggingRef.current = false;
+    hoverIndexRef.current = null;
+    isTouchDiscardReadyRef.current = false;
     setDraggedTileId(null);
     setHoverIndex(null);
     setTouchDragState(null);
@@ -321,41 +369,86 @@ export const HandView: React.FC<HandViewProps> = ({
 
     e.preventDefault();
     const touch = e.changedTouches[0];
+    if (!touch) return;
+    const rackRect = handRackRef.current?.getBoundingClientRect();
+    const hasValidRackRect = Boolean(rackRect && (rackRect.width > 0 || rackRect.height > 0));
     const targetElement =
       typeof document.elementFromPoint === 'function'
         ? document.elementFromPoint(touch.clientX, touch.clientY)
         : null;
 
-    if (!targetElement) return;
+    const isOutsideRack =
+      hasValidRackRect && rackRect
+        ? touch.clientY < rackRect.top - 10 ||
+          touch.clientY > rackRect.bottom + 10 ||
+          touch.clientX < rackRect.left - 10 ||
+          touch.clientX > rackRect.right + 10
+        : isElementOutsideRack(targetElement);
 
-    // Check if dropped on a hand tile
-    const tileWrapper = targetElement.closest('[data-tile-id]') as HTMLElement | null;
-    if (tileWrapper) {
-      const targetTileId = tileWrapper.getAttribute('data-tile-id');
-      if (targetTileId && targetTileId !== startTile.id) {
-        reorderTiles(startTile.id, targetTileId);
-        return;
+    // 1. Check discard FIRST: release outside rack or in discard-ready state never reorders
+    if (isOutsideRack || wasDiscardReady) {
+      if (isPlayerTurn && onDiscardTile) {
+        onDiscardTile(startTile);
       }
+      return;
     }
 
-    // Check if dropped on placeholder or had active hoverIndex
+    // 2. Check active hoverIndex SECOND
     if (currentHoverIdx !== null) {
       const sourceIdx = orderedTiles.findIndex((t) => t.id === startTile.id);
       if (sourceIdx !== -1 && sourceIdx !== currentHoverIdx) {
         const next = getReorderedTiles(orderedTiles, startTile.id, currentHoverIdx);
         setOrderedTiles(next);
         onReorderTiles?.(next);
-        return;
       }
+      return;
     }
 
-    // Drop outside the hand rack (e.g. up into table) -> discard
-    const isInsideRack = handRackRef.current?.contains(targetElement);
-    if (!isInsideRack) {
-      if (isPlayerTurn && onDiscardTile) {
-        onDiscardTile(startTile);
+    // 3. Fallback tile drop only when currentHoverIdx is null
+    if (targetElement) {
+      const tileWrapper = targetElement.closest('[data-tile-id]') as HTMLElement | null;
+      if (tileWrapper) {
+        const targetTileId = tileWrapper.getAttribute('data-tile-id');
+        if (targetTileId && targetTileId !== startTile.id) {
+          reorderTiles(startTile.id, targetTileId);
+        }
       }
     }
+  };
+
+  touchMoveHandlerRef.current = handleTouchMove;
+  touchEndHandlerRef.current = handleTouchEnd;
+  touchCancelHandlerRef.current = handleTouchCancel;
+
+  const handleTouchStart = (e: React.TouchEvent, tile: Tile) => {
+    if (isEffectiveDisabled) return;
+    activeTouchCleanupRef.current?.();
+    activeTouchCleanupRef.current = null;
+
+    const touch = e.touches[0];
+    if (!touch) return;
+    touchStartPos.current = { x: touch.clientX, y: touch.clientY };
+    touchTileRef.current = tile;
+    isTouchDraggingRef.current = false;
+    hoverIndexRef.current = null;
+    isTouchDiscardReadyRef.current = false;
+
+    // Bind move/end/cancel directly to the touchstart target so cross-row DOM moves
+    // (which unmount/remount the tile wrapper in another row) never drop the touch gesture.
+    const targetEl = e.currentTarget as HTMLElement;
+    const onNativeMove = (ev: TouchEvent) => touchMoveHandlerRef.current(ev);
+    const onNativeEnd = (ev: TouchEvent) => touchEndHandlerRef.current(ev);
+    const onNativeCancel = () => touchCancelHandlerRef.current();
+
+    targetEl.addEventListener('touchmove', onNativeMove, { passive: false });
+    targetEl.addEventListener('touchend', onNativeEnd);
+    targetEl.addEventListener('touchcancel', onNativeCancel);
+
+    activeTouchCleanupRef.current = () => {
+      targetEl.removeEventListener('touchmove', onNativeMove);
+      targetEl.removeEventListener('touchend', onNativeEnd);
+      targetEl.removeEventListener('touchcancel', onNativeCancel);
+    };
   };
 
   // Newly drawn tile logic:
@@ -440,15 +533,13 @@ export const HandView: React.FC<HandViewProps> = ({
           key={tile.id}
           data-testid={`hand-tile-${tile.id}`}
           data-tile-id={tile.id}
+          data-display-index={index}
           draggable={!isEffectiveDisabled}
           onDragStart={(e) => handleDragStart(e, tile)}
           onDragOver={(e) => handleDragOver(e, tile, index)}
           onDrop={(e) => handleDrop(e, tile, index)}
           onDragEnd={(e) => handleDragEnd(e, tile)}
           onTouchStart={(e) => handleTouchStart(e, tile)}
-          onTouchMove={handleTouchMove}
-          onTouchEnd={handleTouchEnd}
-          onTouchCancel={handleTouchCancel}
           className="hand-tile-wrapper"
           style={{
             display: 'inline-flex',
@@ -477,15 +568,13 @@ export const HandView: React.FC<HandViewProps> = ({
         key={tile.id}
         data-testid={`hand-tile-${tile.id}`}
         data-tile-id={tile.id}
+        data-display-index={index}
         draggable={!isEffectiveDisabled}
         onDragStart={(e) => handleDragStart(e, tile)}
         onDragOver={(e) => handleDragOver(e, tile, index)}
         onDrop={(e) => handleDrop(e, tile, index)}
         onDragEnd={(e) => handleDragEnd(e, tile)}
         onTouchStart={(e) => handleTouchStart(e, tile)}
-        onTouchMove={handleTouchMove}
-        onTouchEnd={handleTouchEnd}
-        onTouchCancel={handleTouchCancel}
         className={`hand-tile-wrapper ${isDragging ? 'opacity-40' : ''}`}
         style={{
           display: 'inline-flex',
