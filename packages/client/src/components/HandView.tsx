@@ -422,8 +422,14 @@ export const HandView: React.FC<HandViewProps> = ({
 
   const handleTouchStart = (e: React.TouchEvent, tile: Tile) => {
     if (isEffectiveDisabled) return;
-    activeTouchCleanupRef.current?.();
-    activeTouchCleanupRef.current = null;
+    if (isTouchDraggingRef.current && e.touches.length > 1) return;
+    if (activeTouchCleanupRef.current) {
+      activeTouchCleanupRef.current();
+      activeTouchCleanupRef.current = null;
+      setDraggedTileId(null);
+      setHoverIndex(null);
+      setTouchDragState(null);
+    }
 
     const touch = e.touches[0];
     if (!touch) return;
@@ -433,12 +439,13 @@ export const HandView: React.FC<HandViewProps> = ({
     hoverIndexRef.current = null;
     isTouchDiscardReadyRef.current = false;
 
-    // Bind move/end/cancel directly to the touchstart target so cross-row DOM moves
-    // (which unmount/remount the tile wrapper in another row) never drop the touch gesture.
-    const targetEl = e.currentTarget as HTMLElement;
-    const onNativeMove = (ev: TouchEvent) => touchMoveHandlerRef.current(ev);
-    const onNativeEnd = (ev: TouchEvent) => touchEndHandlerRef.current(ev);
-    const onNativeCancel = () => touchCancelHandlerRef.current();
+    // Bind move/end/cancel directly to the actual touchstart target (e.g. inner tile button)
+    // so replacing TileView with the placeholder or moving across rows never drops the gesture.
+    const targetEl: EventTarget =
+      e.target instanceof EventTarget ? e.target : e.currentTarget;
+    const onNativeMove: EventListener = (ev) => touchMoveHandlerRef.current(ev as TouchEvent);
+    const onNativeEnd: EventListener = (ev) => touchEndHandlerRef.current(ev as TouchEvent);
+    const onNativeCancel: EventListener = () => touchCancelHandlerRef.current();
 
     targetEl.addEventListener('touchmove', onNativeMove, { passive: false });
     targetEl.addEventListener('touchend', onNativeEnd);

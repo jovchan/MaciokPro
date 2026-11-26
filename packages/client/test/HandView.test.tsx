@@ -865,4 +865,47 @@ describe('HandView Component', () => {
       document.elementFromPoint = origElementFromPoint;
     }
   });
+
+  it('continues touch drag when touchstart hits inner tile button that unmounts into placeholder', () => {
+    const tiles = [t('tong', 1), t('tong', 2), t('tong', 3)];
+    const onReorder = vi.fn();
+
+    render(
+      <HandView
+        tiles={tiles}
+        onReorderTiles={onReorder}
+        isPlayerTurn={true}
+      />
+    );
+
+    const tile1Btn = screen.getByRole('button', { name: /tong 1/i });
+    const tile2 = screen.getByTestId(`hand-tile-${tiles[1].id}`);
+    const tile3 = screen.getByTestId(`hand-tile-${tiles[2].id}`);
+
+    const origElementFromPoint = document.elementFromPoint;
+    try {
+      // Real touchscreens dispatch touchstart on the inner tile <button> (e.target)
+      fireEvent.touchStart(tile1Btn, { touches: [{ clientX: 20, clientY: 200 }] });
+
+      // First move onto tile2 triggers placeholder slot, unmounting the original <button>
+      document.elementFromPoint = vi.fn().mockReturnValue(tile2);
+      fireEvent.touchMove(tile1Btn, { touches: [{ clientX: 60, clientY: 200 }] });
+
+      expect(screen.getByTestId('hand-tile-placeholder')).toBeDefined();
+      expect(tile1Btn.isConnected).toBe(false);
+
+      // Subsequent touchmove & touchend still fire on the detached touchstart target (tile1Btn)
+      document.elementFromPoint = vi.fn().mockReturnValue(tile3);
+      fireEvent.touchMove(tile1Btn, { touches: [{ clientX: 100, clientY: 200 }] });
+      expect(screen.getByTestId('hand-touch-avatar').style.left).toBe('100px');
+
+      fireEvent.touchEnd(tile1Btn, { changedTouches: [{ clientX: 100, clientY: 200 }] });
+
+      expect(onReorder).toHaveBeenCalledWith([tiles[1], tiles[2], tiles[0]]);
+      expect(screen.queryByTestId('hand-touch-avatar')).toBeNull();
+      expect(screen.queryByTestId('hand-tile-placeholder')).toBeNull();
+    } finally {
+      document.elementFromPoint = origElementFromPoint;
+    }
+  });
 });
