@@ -6,6 +6,7 @@ dist
 .gitignore
 .superpowers
 .impeccable
+tailscale
 docs
 packages/client/src
 packages/client/test
