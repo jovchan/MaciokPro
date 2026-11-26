@@ -69,6 +69,12 @@ export const HandView: React.FC<HandViewProps> = ({
   const [orderedTiles, setOrderedTiles] = useState<Tile[]>(tiles);
   const [draggedTileId, setDraggedTileId] = useState<string | null>(null);
   const [hoverIndex, setHoverIndex] = useState<number | null>(null);
+  const [touchDragState, setTouchDragState] = useState<{
+    tile: Tile;
+    x: number;
+    y: number;
+    isDiscardReady: boolean;
+  } | null>(null);
   const prevPropTilesRef = useRef<Tile[]>(tiles);
   const handRackRef = useRef<HTMLDivElement | null>(null);
   const dragDropHandledRef = useRef(false);
@@ -226,6 +232,21 @@ export const HandView: React.FC<HandViewProps> = ({
   const touchTileRef = useRef<Tile | null>(null);
   const isTouchDraggingRef = useRef(false);
 
+  // Attach non-passive touchmove listener to prevent mobile viewport scrolling during active drag
+  useEffect(() => {
+    const rackEl = handRackRef.current;
+    if (!rackEl) return;
+    const handleNativeTouchMove = (e: TouchEvent) => {
+      if (isTouchDraggingRef.current && e.cancelable) {
+        e.preventDefault();
+      }
+    };
+    rackEl.addEventListener('touchmove', handleNativeTouchMove, { passive: false });
+    return () => {
+      rackEl.removeEventListener('touchmove', handleNativeTouchMove);
+    };
+  }, []);
+
   const handleTouchStart = (e: React.TouchEvent, tile: Tile) => {
     if (isEffectiveDisabled) return;
     const touch = e.touches[0];
@@ -239,11 +260,21 @@ export const HandView: React.FC<HandViewProps> = ({
     const touch = e.touches[0];
     const dx = touch.clientX - touchStartPos.current.x;
     const dy = touch.clientY - touchStartPos.current.y;
-    if (Math.hypot(dx, dy) > 10) {
+    if (isTouchDraggingRef.current || Math.hypot(dx, dy) > 10) {
+      if (e.cancelable) {
+        e.preventDefault();
+      }
       if (!isTouchDraggingRef.current) {
         isTouchDraggingRef.current = true;
         setDraggedTileId(touchTileRef.current.id);
       }
+
+      setTouchDragState({
+        tile: touchTileRef.current,
+        x: touch.clientX,
+        y: touch.clientY,
+        isDiscardReady: false,
+      });
 
       const elem =
         typeof document.elementFromPoint === 'function'
@@ -264,6 +295,15 @@ export const HandView: React.FC<HandViewProps> = ({
     }
   };
 
+  const handleTouchCancel = () => {
+    touchStartPos.current = null;
+    touchTileRef.current = null;
+    isTouchDraggingRef.current = false;
+    setDraggedTileId(null);
+    setHoverIndex(null);
+    setTouchDragState(null);
+  };
+
   const handleTouchEnd = (e: React.TouchEvent) => {
     const startTile = touchTileRef.current;
     const wasDragging = isTouchDraggingRef.current;
@@ -273,6 +313,7 @@ export const HandView: React.FC<HandViewProps> = ({
     isTouchDraggingRef.current = false;
     setDraggedTileId(null);
     setHoverIndex(null);
+    setTouchDragState(null);
 
     if (!wasDragging || !startTile || isEffectiveDisabled) {
       return;
@@ -407,6 +448,7 @@ export const HandView: React.FC<HandViewProps> = ({
           onTouchStart={(e) => handleTouchStart(e, tile)}
           onTouchMove={handleTouchMove}
           onTouchEnd={handleTouchEnd}
+          onTouchCancel={handleTouchCancel}
           className="hand-tile-wrapper"
           style={{
             display: 'inline-flex',
@@ -443,6 +485,7 @@ export const HandView: React.FC<HandViewProps> = ({
         onTouchStart={(e) => handleTouchStart(e, tile)}
         onTouchMove={handleTouchMove}
         onTouchEnd={handleTouchEnd}
+        onTouchCancel={handleTouchCancel}
         className={`hand-tile-wrapper ${isDragging ? 'opacity-40' : ''}`}
         style={{
           display: 'inline-flex',
@@ -487,6 +530,7 @@ export const HandView: React.FC<HandViewProps> = ({
       <div
         ref={handRackRef}
         className={`hand-rack-wrapper ${isPlayerTurn ? 'hand-rack-turn-glow' : ''}`.trim()}
+        onTouchCancel={handleTouchCancel}
         onDragLeave={(e) => {
           if (!handRackRef.current?.contains(e.relatedTarget as Node)) {
             setHoverIndex(null);
@@ -545,6 +589,20 @@ export const HandView: React.FC<HandViewProps> = ({
           </div>
         </div>
       </div>
+
+      {/* Floating Touch Drag Avatar */}
+      {touchDragState && (
+        <div
+          data-testid="hand-touch-avatar"
+          className={`hand-touch-avatar ${touchDragState.isDiscardReady ? 'avatar-discard-ready' : ''}`.trim()}
+          style={{
+            left: `${touchDragState.x}px`,
+            top: `${touchDragState.y}px`,
+          }}
+        >
+          <TileView tile={touchDragState.tile} size="md" asDiv={true} />
+        </div>
+      )}
     </div>
   );
 };

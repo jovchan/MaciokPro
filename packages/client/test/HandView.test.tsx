@@ -661,4 +661,50 @@ describe('HandView Component', () => {
       expect(tileBtn.style.touchAction).toBe('none');
     });
   });
+
+  it('renders floating touch avatar following pointer coordinates during mobile touch drag', () => {
+    const tiles = [t('tong', 1), t('tong', 2)];
+    render(<HandView tiles={tiles} isPlayerTurn={true} />);
+    const tile1 = screen.getByTestId(`hand-tile-${tiles[0].id}`);
+
+    // TouchStart
+    fireEvent.touchStart(tile1, { touches: [{ clientX: 50, clientY: 200 }] });
+    // TouchMove past 10px deadzone
+    fireEvent.touchMove(tile1, { touches: [{ clientX: 70, clientY: 180 }] });
+
+    const avatar = screen.getByTestId('hand-touch-avatar');
+    expect(avatar).toBeDefined();
+    expect(avatar.style.left).toBe('70px');
+    expect(avatar.style.top).toBe('180px');
+
+    // TouchEnd cleans up avatar
+    fireEvent.touchEnd(tile1, { changedTouches: [{ clientX: 70, clientY: 180 }] });
+    expect(screen.queryByTestId('hand-touch-avatar')).toBeNull();
+  });
+
+  it('cleanly resets drag state on touchcancel without discarding or reordering', () => {
+    const tiles = [t('tong', 1), t('tong', 2)];
+    const onDiscard = vi.fn();
+    const onReorder = vi.fn();
+    render(
+      <HandView
+        tiles={tiles}
+        onDiscardTile={onDiscard}
+        onReorderTiles={onReorder}
+        isPlayerTurn={true}
+      />
+    );
+    const tile1 = screen.getByTestId(`hand-tile-${tiles[0].id}`);
+
+    fireEvent.touchStart(tile1, { touches: [{ clientX: 50, clientY: 200 }] });
+    fireEvent.touchMove(tile1, { touches: [{ clientX: 70, clientY: 180 }] });
+    expect(screen.getByTestId('hand-touch-avatar')).toBeDefined();
+
+    // OS interrupts gesture
+    fireEvent.touchCancel(tile1, {});
+
+    expect(screen.queryByTestId('hand-touch-avatar')).toBeNull();
+    expect(onDiscard).not.toHaveBeenCalled();
+    expect(onReorder).not.toHaveBeenCalled();
+  });
 });
