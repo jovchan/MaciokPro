@@ -367,7 +367,9 @@ export const HandView: React.FC<HandViewProps> = ({
       return;
     }
 
-    e.preventDefault();
+    if (e.cancelable) {
+      e.preventDefault();
+    }
     const touch = e.changedTouches[0];
     if (!touch) return;
     const rackRect = handRackRef.current?.getBoundingClientRect();
