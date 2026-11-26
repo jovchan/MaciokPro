@@ -1,5 +1,5 @@
 /**
- * Core domain types and tile helper functions for Indonesian Mahjong ("Mahcok").
+ * Core domain types and tile helper functions for Indonesian Mahjong ("MaciokPro").
  */
 
 export type Suit = 'tong' | 'tiao' | 'wan' | 'wind' | 'dragon';

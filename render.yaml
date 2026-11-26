@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: mahcok-server
+    name: maciokpro-server
     runtime: node
     plan: free
     region: singapore

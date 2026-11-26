@@ -74,7 +74,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
           setCopied(true);
           setTimeout(() => setCopied(false), 2000);
         })
-        .catch(() => {});
+        .catch(() => { });
     }
   };
 
@@ -199,24 +199,24 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
           className="animate-fade-in"
           style={{
             width: '100%',
-            backgroundColor: 'rgba(15, 26, 20, 0.92)',
-            border: '1px solid rgba(255, 255, 255, 0.1)',
-            borderRadius: '12px',
+            background: 'linear-gradient(135deg, rgba(22, 42, 32, 0.96) 0%, rgba(13, 25, 19, 0.96) 100%)',
+            border: '1px solid rgba(255, 255, 255, 0.14)',
+            borderRadius: '16px',
             padding: '24px',
             display: 'flex',
             flexDirection: 'column',
-            gap: '16px',
-            boxShadow: '0 8px 24px rgba(0, 0, 0, 0.4)',
+            gap: '18px',
+            boxShadow: '0 12px 32px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.1)',
           }}
         >
           <div style={{ textAlign: 'center' }}>
             <span
               style={{
                 fontSize: '11px',
-                color: '#64748b',
+                color: '#94a3b8',
                 textTransform: 'uppercase',
-                letterSpacing: '0.06em',
-                fontWeight: 500,
+                letterSpacing: '0.08em',
+                fontWeight: 600,
               }}
             >
               Waiting Room ({waitingRoomState.mode}
@@ -230,18 +230,19 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                gap: '8px',
-                marginTop: '4px',
+                gap: '10px',
+                marginTop: '6px',
               }}
             >
               <h2
                 style={{
-                  fontSize: '26px',
-                  fontWeight: 600,
-                  color: '#f59e0b',
-                  letterSpacing: '0.08em',
+                  fontSize: '28px',
+                  fontWeight: 700,
+                  color: '#fbbf24',
+                  letterSpacing: '0.1em',
                   margin: 0,
                   fontVariantNumeric: 'tabular-nums',
+                  textShadow: '0 2px 10px rgba(245, 158, 11, 0.4)',
                 }}
               >
                 {waitingRoomState.roomId}
@@ -253,19 +254,26 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                   display: 'inline-flex',
                   alignItems: 'center',
                   gap: '5px',
-                  padding: '5px 9px',
-                  borderRadius: '6px',
-                  backgroundColor: 'rgba(255, 255, 255, 0.06)',
-                  color: '#93c5fd',
-                  border: '1px solid rgba(59, 130, 246, 0.3)',
+                  padding: '6px 11px',
+                  borderRadius: '8px',
+                  backgroundColor: 'rgba(245, 158, 11, 0.12)',
+                  color: '#fbbf24',
+                  border: '1px solid rgba(245, 158, 11, 0.3)',
                   fontSize: '11px',
-                  fontWeight: 500,
+                  fontWeight: 600,
                   cursor: 'pointer',
-                  transition: 'background 0.15s ease',
+                  transition: 'all 0.15s ease',
+                  boxShadow: '0 2px 6px rgba(0, 0, 0, 0.2)',
+                }}
+                onMouseEnter={(e) => {
+                  e.currentTarget.style.backgroundColor = 'rgba(245, 158, 11, 0.2)';
+                }}
+                onMouseLeave={(e) => {
+                  e.currentTarget.style.backgroundColor = 'rgba(245, 158, 11, 0.12)';
                 }}
               >
                 {copied ? <CheckIcon size={12} /> : <CopyIcon size={12} />}
-                <span>{copied ? 'Copied' : 'Copy Code'}</span>
+                <span>{copied ? 'Copied!' : 'Copy Code'}</span>
               </button>
             </div>
           </div>
@@ -390,7 +398,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                   const requiredSeats = waitingRoomState.mode === '3P' ? 3 : 4;
                   const canStartGame = Boolean(
                     waitingRoomState.canStart &&
-                      waitingRoomState.players.length >= requiredSeats
+                    waitingRoomState.players.length >= requiredSeats
                   );
                   return (
                     <button
@@ -452,22 +460,39 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
       ) : (
         // Main Lobby Menu
         <div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: '20px' }}>
-          {/* Title Header */}
-          <div style={{ textAlign: 'center' }}>
-            <h1
+          {/* Title Header with Parlor Tile Crest */}
+          <div style={{ textAlign: 'center', marginBottom: '4px' }}>
+            <div
               style={{
-                fontSize: '30px',
-                fontWeight: 600,
-                letterSpacing: '0.06em',
-                color: '#f8fafc',
-                margin: '0 0 4px 0',
-                lineHeight: 1.2,
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                width: 58,
+                height: 58,
+                borderRadius: '14px',
+                background: 'linear-gradient(135deg, rgba(217, 119, 6, 0.22) 0%, rgba(13, 95, 56, 0.25) 100%)',
+                border: '1px solid rgba(245, 158, 11, 0.35)',
+                boxShadow: '0 8px 20px -4px rgba(0, 0, 0, 0.5), inset 0 1px 1px rgba(255, 255, 255, 0.2)',
+                marginBottom: '12px',
               }}
             >
-              Mahcok
+              <span style={{ fontSize: '30px', filter: 'drop-shadow(0 2px 6px rgba(0, 0, 0, 0.6))' }}>🀄</span>
+            </div>
+            <h1
+              style={{
+                fontSize: '32px',
+                fontWeight: 700,
+                letterSpacing: '0.08em',
+                color: '#f8fafc',
+                margin: '0 0 6px 0',
+                lineHeight: 1.1,
+                textShadow: '0 2px 10px rgba(0, 0, 0, 0.5)',
+              }}
+            >
+              MaciokPro
             </h1>
-            <p style={{ fontSize: '13px', color: '#94a3b8', margin: 0 }}>
-              Traditional Indonesian Mahjong
+            <p style={{ fontSize: '13px', color: '#94a3b8', margin: 0, letterSpacing: '0.02em' }}>
+              Traditional Indonesian Mahjong • 3P & 4P
             </p>
           </div>
 
@@ -476,7 +501,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
             style={{
               display: 'flex',
               flexDirection: 'column',
-              gap: '12px',
+              gap: '14px',
             }}
           >
             {/* Singleplayer Button */}
@@ -484,37 +509,49 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
               type="button"
               onClick={() => setSingleplayerModalOpen(true)}
               style={{
-                padding: '16px 18px',
-                borderRadius: '10px',
-                backgroundColor: 'rgba(20, 34, 26, 0.85)',
-                border: '1px solid rgba(255, 255, 255, 0.08)',
+                padding: '16px 20px',
+                borderRadius: '12px',
+                background: 'linear-gradient(135deg, rgba(22, 42, 32, 0.95) 0%, rgba(14, 26, 20, 0.95) 100%)',
+                border: '1px solid rgba(255, 255, 255, 0.12)',
                 color: '#ffffff',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'space-between',
                 cursor: 'pointer',
-                transition: 'border-color 0.15s ease, background 0.15s ease',
-                boxShadow: '0 2px 8px rgba(0, 0, 0, 0.25)',
+                transition: 'all 0.15s cubic-bezier(0.16, 1, 0.3, 1)',
+                boxShadow: '0 4px 14px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.08)',
+              }}
+              onMouseEnter={(e) => {
+                e.currentTarget.style.borderColor = 'rgba(16, 185, 129, 0.5)';
+                e.currentTarget.style.transform = 'translateY(-2px)';
+                e.currentTarget.style.boxShadow = '0 6px 18px rgba(0, 0, 0, 0.45), 0 0 12px rgba(16, 185, 129, 0.2)';
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.borderColor = 'rgba(255, 255, 255, 0.12)';
+                e.currentTarget.style.transform = 'translateY(0)';
+                e.currentTarget.style.boxShadow = '0 4px 14px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.08)';
               }}
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: '14px', textAlign: 'left' }}>
                 <div
                   style={{
-                    width: 36,
-                    height: 36,
-                    borderRadius: '8px',
-                    backgroundColor: 'rgba(16, 185, 129, 0.12)',
+                    width: 42,
+                    height: 42,
+                    borderRadius: '10px',
+                    background: 'linear-gradient(135deg, rgba(16, 185, 129, 0.25) 0%, rgba(16, 185, 129, 0.08) 100%)',
                     color: '#34d399',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
                     flexShrink: 0,
+                    border: '1px solid rgba(16, 185, 129, 0.35)',
+                    boxShadow: '0 2px 6px rgba(0, 0, 0, 0.2)',
                   }}
                 >
-                  <GamepadIcon size={18} />
+                  <GamepadIcon size={20} />
                 </div>
                 <div>
-                  <span style={{ fontSize: '15px', fontWeight: 600, display: 'block', color: '#f8fafc' }}>
+                  <span style={{ fontSize: '16px', fontWeight: 600, display: 'block', color: '#f8fafc', letterSpacing: '0.01em' }}>
                     Singleplayer
                   </span>
                   <span style={{ fontSize: '12px', color: '#94a3b8' }}>
@@ -522,7 +559,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                   </span>
                 </div>
               </div>
-              <ArrowRightIcon size={16} color="#64748b" />
+              <ArrowRightIcon size={18} color="#94a3b8" />
             </button>
 
             {/* Create Room Button */}
@@ -530,93 +567,131 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
               type="button"
               onClick={() => setCreateRoomModalOpen(true)}
               style={{
-                padding: '16px 18px',
-                borderRadius: '10px',
-                backgroundColor: 'rgba(20, 34, 26, 0.85)',
-                border: '1px solid rgba(255, 255, 255, 0.08)',
+                padding: '16px 20px',
+                borderRadius: '12px',
+                background: 'linear-gradient(135deg, rgba(22, 42, 32, 0.95) 0%, rgba(14, 26, 20, 0.95) 100%)',
+                border: '1px solid rgba(255, 255, 255, 0.12)',
                 color: '#ffffff',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'space-between',
                 cursor: 'pointer',
-                transition: 'border-color 0.15s ease, background 0.15s ease',
-                boxShadow: '0 2px 8px rgba(0, 0, 0, 0.25)',
+                transition: 'all 0.15s cubic-bezier(0.16, 1, 0.3, 1)',
+                boxShadow: '0 4px 14px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.08)',
+              }}
+              onMouseEnter={(e) => {
+                e.currentTarget.style.borderColor = 'rgba(59, 130, 246, 0.5)';
+                e.currentTarget.style.transform = 'translateY(-2px)';
+                e.currentTarget.style.boxShadow = '0 6px 18px rgba(0, 0, 0, 0.45), 0 0 12px rgba(59, 130, 246, 0.2)';
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.borderColor = 'rgba(255, 255, 255, 0.12)';
+                e.currentTarget.style.transform = 'translateY(0)';
+                e.currentTarget.style.boxShadow = '0 4px 14px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.08)';
               }}
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: '14px', textAlign: 'left' }}>
                 <div
                   style={{
-                    width: 36,
-                    height: 36,
-                    borderRadius: '8px',
-                    backgroundColor: 'rgba(59, 130, 246, 0.12)',
+                    width: 42,
+                    height: 42,
+                    borderRadius: '10px',
+                    background: 'linear-gradient(135deg, rgba(59, 130, 246, 0.25) 0%, rgba(59, 130, 246, 0.08) 100%)',
                     color: '#60a5fa',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
                     flexShrink: 0,
+                    border: '1px solid rgba(59, 130, 246, 0.35)',
+                    boxShadow: '0 2px 6px rgba(0, 0, 0, 0.2)',
                   }}
                 >
-                  <GlobeIcon size={18} />
+                  <GlobeIcon size={20} />
                 </div>
                 <div>
-                  <span style={{ fontSize: '15px', fontWeight: 600, display: 'block', color: '#f8fafc' }}>
+                  <span style={{ fontSize: '16px', fontWeight: 600, display: 'block', color: '#f8fafc', letterSpacing: '0.01em' }}>
                     Create Room
                   </span>
                   <span style={{ fontSize: '12px', color: '#94a3b8' }}>
-                    Host meja online dan undang teman
+                    Buat room online dan undang teman
                   </span>
                 </div>
               </div>
-              <ArrowRightIcon size={16} color="#64748b" />
+              <ArrowRightIcon size={18} color="#94a3b8" />
             </button>
 
             {/* Join Room Form */}
             <div
               style={{
-                backgroundColor: 'rgba(20, 34, 26, 0.85)',
-                border: '1px solid rgba(255, 255, 255, 0.08)',
-                borderRadius: '10px',
-                padding: '16px 18px',
-                boxShadow: '0 2px 8px rgba(0, 0, 0, 0.25)',
+                background: 'linear-gradient(135deg, rgba(22, 42, 32, 0.95) 0%, rgba(14, 26, 20, 0.95) 100%)',
+                border: '1px solid rgba(255, 255, 255, 0.12)',
+                borderRadius: '12px',
+                padding: '18px 20px',
+                boxShadow: '0 4px 14px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.08)',
               }}
             >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px' }}>
-                <LinkIcon size={15} color="#94a3b8" />
-                <span style={{ fontSize: '13px', fontWeight: 500, color: '#cbd5e1' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '12px' }}>
+                <div
+                  style={{
+                    width: 24,
+                    height: 24,
+                    borderRadius: '6px',
+                    backgroundColor: 'rgba(217, 119, 6, 0.15)',
+                    color: '#f59e0b',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <LinkIcon size={14} />
+                </div>
+                <span style={{ fontSize: '14px', fontWeight: 600, color: '#f1f5f9', letterSpacing: '0.01em' }}>
                   Join Room
                 </span>
               </div>
-              <form onSubmit={handleJoinSubmit} style={{ display: 'flex', gap: '8px' }}>
+              <form onSubmit={handleJoinSubmit} style={{ display: 'flex', gap: '10px' }}>
                 <input
                   type="text"
-                  placeholder="Kode Room (misal: ROOM12)"
+                  placeholder="KODE ROOM (MISAL: ROOM12)"
                   value={roomCodeInput}
                   onChange={(e) => setRoomCodeInput(e.target.value)}
                   style={{
                     flex: 1,
-                    padding: '9px 12px',
-                    borderRadius: '6px',
-                    backgroundColor: '#0c1611',
-                    border: '1px solid rgba(255, 255, 255, 0.12)',
+                    padding: '10px 14px',
+                    borderRadius: '8px',
+                    backgroundColor: '#0a150f',
+                    border: '1px solid rgba(255, 255, 255, 0.15)',
                     color: '#f8fafc',
                     fontSize: '13px',
+                    fontWeight: 500,
                     outline: 'none',
-                    letterSpacing: '0.04em',
+                    letterSpacing: '0.06em',
+                    textTransform: 'uppercase',
+                    boxShadow: 'inset 0 1px 3px rgba(0, 0, 0, 0.4)',
                   }}
                 />
                 <button
                   type="submit"
                   style={{
-                    padding: '9px 16px',
-                    borderRadius: '6px',
-                    backgroundColor: '#d97706',
+                    padding: '10px 20px',
+                    borderRadius: '8px',
+                    background: 'linear-gradient(135deg, #d97706 0%, #b45309 100%)',
                     color: '#ffffff',
                     fontSize: '13px',
-                    fontWeight: 500,
+                    fontWeight: 600,
                     border: 'none',
                     cursor: 'pointer',
-                    transition: 'background 0.15s ease',
+                    transition: 'all 0.15s ease',
+                    boxShadow: '0 2px 8px rgba(217, 119, 6, 0.4)',
+                    whiteSpace: 'nowrap',
+                  }}
+                  onMouseEnter={(e) => {
+                    e.currentTarget.style.transform = 'translateY(-1px)';
+                    e.currentTarget.style.boxShadow = '0 4px 12px rgba(217, 119, 6, 0.5)';
+                  }}
+                  onMouseLeave={(e) => {
+                    e.currentTarget.style.transform = 'translateY(0)';
+                    e.currentTarget.style.boxShadow = '0 2px 8px rgba(217, 119, 6, 0.4)';
                   }}
                 >
                   Join Room

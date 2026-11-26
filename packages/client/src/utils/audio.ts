@@ -1,5 +1,5 @@
 /**
- * Web Audio API Sound Synthesizer for Mahcok
+ * Web Audio API Sound Synthesizer for MaciokPro
  * Zero external audio assets or network downloads required.
  */
 

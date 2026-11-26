@@ -37,6 +37,6 @@ const PORT = process.env.PORT ? parseInt(process.env.PORT, 10) : 3001;
 
 if (process.env.NODE_ENV !== 'test' && !process.env.VITEST) {
   server.listen(PORT, () => {
-    console.log(`[Mahcok Server] Running on http://localhost:${PORT}`);
+    console.log(`[MaciokPro Server] Running on http://localhost:${PORT}`);
   });
 }

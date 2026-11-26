@@ -480,8 +480,8 @@ export const App: React.FC = () => {
                 textOverflow: 'ellipsis',
               }}
             >
-              <span className="title-full">Mahcok - Indonesian Mahjong</span>
-              <span className="title-short">Mahcok</span>
+              <span className="title-full">MaciokPro - Indonesian Mahjong</span>
+              <span className="title-short">MaciokPro</span>
             </h1>
             <span
               style={{
