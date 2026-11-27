@@ -4,11 +4,14 @@ import cors from 'cors';
 import { Server } from 'socket.io';
 import { setupSocketHandlers } from './socketHandler.js';
 
-const rawCorsOrigin = process.env.CORS_ORIGIN?.trim();
+const rawCorsOrigin = process.env.CORS_ORIGIN?.trim().replace(/^["']|["']$/g, '');
 const corsOrigin =
   !rawCorsOrigin || rawCorsOrigin === '*'
     ? '*'
-    : rawCorsOrigin.split(',').map((o) => o.trim()).filter(Boolean);
+    : rawCorsOrigin
+        .split(',')
+        .map((o) => o.trim().replace(/\/+$/, ''))
+        .filter(Boolean);
 
 export const app = express();
 app.use(cors({ origin: corsOrigin }));
