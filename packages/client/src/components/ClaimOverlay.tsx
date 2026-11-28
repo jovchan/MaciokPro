@@ -52,6 +52,10 @@ export const ClaimOverlay: React.FC<ClaimOverlayProps> = ({
     WebkitTapHighlightColor: 'transparent',
     cursor: 'pointer',
     transition: 'all 0.15s ease',
+  };
+
+  const claimActionColumnStyle: React.CSSProperties = {
+    ...claimButtonBaseStyle,
     display: 'flex',
     flexDirection: 'column',
     alignItems: 'center',
@@ -189,6 +193,7 @@ export const ClaimOverlay: React.FC<ClaimOverlayProps> = ({
                 style={{
                   ...claimButtonBaseStyle,
                   display: 'flex',
+                  flexDirection: 'row',
                   alignItems: 'center',
                   justifyContent: 'center',
                   gap: '4px',
@@ -228,7 +233,7 @@ export const ClaimOverlay: React.FC<ClaimOverlayProps> = ({
                 type="button"
                 onClick={() => onAction('hu')}
                 style={{
-                  ...claimButtonBaseStyle,
+                  ...claimActionColumnStyle,
                   borderRadius: '8px',
                   backgroundColor: '#b91c1c',
                   color: '#ffffff',
@@ -253,7 +258,7 @@ export const ClaimOverlay: React.FC<ClaimOverlayProps> = ({
                 type="button"
                 onClick={() => onAction('pong')}
                 style={{
-                  ...claimButtonBaseStyle,
+                  ...claimActionColumnStyle,
                   borderRadius: '8px',
                   backgroundColor: '#1d4ed8',
                   color: '#ffffff',
@@ -277,7 +282,7 @@ export const ClaimOverlay: React.FC<ClaimOverlayProps> = ({
                 type="button"
                 onClick={() => onAction('kong')}
                 style={{
-                  ...claimButtonBaseStyle,
+                  ...claimActionColumnStyle,
                   borderRadius: '8px',
                   backgroundColor: '#6d28d9',
                   color: '#ffffff',
@@ -301,7 +306,7 @@ export const ClaimOverlay: React.FC<ClaimOverlayProps> = ({
                 type="button"
                 onClick={handleChowClick}
                 style={{
-                  ...claimButtonBaseStyle,
+                  ...claimActionColumnStyle,
                   borderRadius: '8px',
                   backgroundColor: '#047857',
                   color: '#ffffff',

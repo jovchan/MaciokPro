@@ -91,9 +91,10 @@ describe('ClaimOverlay Component', () => {
     // Click Chow to open selector
     fireEvent.click(screen.getByText(/CHOW/i));
 
-    // Multiple chow options should appear
+    // Multiple chow options should appear side-by-side horizontally
     const chowOptions = screen.getAllByRole('button', { name: /select chow|pilih chow/i });
     expect(chowOptions.length).toBe(2);
+    expect(screen.getByLabelText('Select Chow combination 1').style.flexDirection).toBe('row');
 
     fireEvent.click(chowOptions[0]);
     expect(onAction).toHaveBeenCalledWith('chow', chow1);
