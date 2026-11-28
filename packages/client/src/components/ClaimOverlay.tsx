@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { ClaimActionType, ClaimOptions, Tile } from '@mahcok/shared';
 import { TileView } from './TileView.js';
+import { Language, t } from '../i18n/translations.js';
 
 export interface ClaimOverlayProps {
   options: ClaimOptions;
@@ -8,6 +9,8 @@ export interface ClaimOverlayProps {
   maxSeconds?: number;
   onAction: (action: ClaimActionType, tiles?: Tile[]) => void;
   className?: string;
+  showHints?: boolean;
+  language?: Language;
 }
 
 export const ClaimOverlay: React.FC<ClaimOverlayProps> = ({
@@ -16,6 +19,8 @@ export const ClaimOverlay: React.FC<ClaimOverlayProps> = ({
   maxSeconds = 20,
   onAction,
   className = '',
+  showHints = false,
+  language = 'en',
 }) => {
   const [selectingChow, setSelectingChow] = useState(false);
 
@@ -42,11 +47,26 @@ export const ClaimOverlay: React.FC<ClaimOverlayProps> = ({
   const claimButtonBaseStyle: React.CSSProperties = {
     minHeight: '44px',
     minWidth: '64px',
-    padding: '10px 16px',
+    padding: showHints ? '6px 14px' : '10px 16px',
     touchAction: 'manipulation',
     WebkitTapHighlightColor: 'transparent',
     cursor: 'pointer',
     transition: 'all 0.15s ease',
+    display: 'flex',
+    flexDirection: 'column',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: '1px',
+    lineHeight: 1.15,
+  };
+
+  const claimHintSubLabelStyle: React.CSSProperties = {
+    fontSize: '10px',
+    fontWeight: 400,
+    opacity: 0.85,
+    letterSpacing: 'normal',
+    lineHeight: 1.15,
+    whiteSpace: 'nowrap',
   };
 
   // Circular progress calculations
@@ -219,7 +239,12 @@ export const ClaimOverlay: React.FC<ClaimOverlayProps> = ({
                   boxShadow: '0 2px 8px rgba(0, 0, 0, 0.35)',
                 }}
               >
-                HU
+                <span>HU</span>
+                {showHints && (
+                  <span data-testid="claim-hint-hu" style={claimHintSubLabelStyle}>
+                    {t(language, 'claimHints.hu')}
+                  </span>
+                )}
               </button>
             )}
 
@@ -238,7 +263,12 @@ export const ClaimOverlay: React.FC<ClaimOverlayProps> = ({
                   border: '1px solid rgba(255, 255, 255, 0.15)',
                 }}
               >
-                PONG
+                <span>PONG</span>
+                {showHints && (
+                  <span data-testid="claim-hint-pong" style={claimHintSubLabelStyle}>
+                    {t(language, 'claimHints.pong')}
+                  </span>
+                )}
               </button>
             )}
 
@@ -257,7 +287,12 @@ export const ClaimOverlay: React.FC<ClaimOverlayProps> = ({
                   border: '1px solid rgba(255, 255, 255, 0.15)',
                 }}
               >
-                KONG
+                <span>KONG</span>
+                {showHints && (
+                  <span data-testid="claim-hint-kong" style={claimHintSubLabelStyle}>
+                    {t(language, 'claimHints.kong')}
+                  </span>
+                )}
               </button>
             )}
 
@@ -276,7 +311,12 @@ export const ClaimOverlay: React.FC<ClaimOverlayProps> = ({
                   border: '1px solid rgba(255, 255, 255, 0.15)',
                 }}
               >
-                CHOW
+                <span>CHOW</span>
+                {showHints && (
+                  <span data-testid="claim-hint-chow" style={claimHintSubLabelStyle}>
+                    {t(language, 'claimHints.chow')}
+                  </span>
+                )}
               </button>
             )}
 

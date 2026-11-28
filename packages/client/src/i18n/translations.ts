@@ -162,7 +162,9 @@ const EN_TRANSLATIONS = {
   // Task 4 & 5: Beginner Guide & Claim Mini-Hints
   'hints.arrangeTooltip': 'Tip: Tap Arrange to sort your tiles neatly',
   'hints.discardBadge': 'Discard?',
+  'hints.discardTip': 'Try {tile} (tap or drag up).',
   'hints.bannerSets': 'In hand: {pongs} Pong, {chows} Chow, {pairs} Pair',
+  'hints.bannerGoal': 'Aim for 4 Sets + 1 Pair (HU).',
   'hints.reasonIsolatedHonor': 'Suggested first discard: isolated Wind/Dragon tile.',
   'hints.reasonIsolatedTerminal': 'Suggested first discard: isolated edge tile (1 or 9).',
   'hints.reasonIsolatedTile': 'Suggested first discard: least connected tile.',
@@ -342,7 +344,9 @@ const ID_TRANSLATIONS: Record<TranslationKey, string> = {
   // Task 4 & 5: Beginner Guide & Claim Mini-Hints
   'hints.arrangeTooltip': 'Tips: Tekan Rapikan untuk mengurutkan batu',
   'hints.discardBadge': 'Buang?',
+  'hints.discardTip': 'Coba {tile} (ketuk atau seret ke atas).',
   'hints.bannerSets': 'Di tangan: {pongs} Pong, {chows} Chow, {pairs} Pasang',
+  'hints.bannerGoal': 'Target 4 Set + 1 Pasang (HU).',
   'hints.reasonIsolatedHonor': 'Saran buangan pertama: batu Angin/Naga sendiri.',
   'hints.reasonIsolatedTerminal': 'Saran buangan pertama: batu ujung sendiri (1 atau 9).',
   'hints.reasonIsolatedTile': 'Saran buangan pertama: batu paling kurang terhubung.',

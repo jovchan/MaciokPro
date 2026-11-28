@@ -908,4 +908,60 @@ describe('HandView Component', () => {
       document.elementFromPoint = origElementFromPoint;
     }
   });
+
+  describe('Non-Blocking Beginner Hints UI', () => {
+    it('renders arrange-hint-tooltip when showArrangeHint is true and omits it when false', () => {
+      const tiles = [t('tong', 3), t('tong', 1), t('tong', 2)];
+      const { rerender } = render(
+        <HandView tiles={tiles} showArrangeHint={true} language="en" />
+      );
+
+      const tooltip = screen.getByTestId('arrange-hint-tooltip');
+      expect(tooltip).toBeDefined();
+      expect(tooltip.style.pointerEvents).toBe('none');
+      expect(tooltip.textContent).toMatch(/arrange/i);
+
+      rerender(<HandView tiles={tiles} showArrangeHint={false} language="en" />);
+      expect(screen.queryByTestId('arrange-hint-tooltip')).toBeNull();
+    });
+
+    it('marks recommendedDiscardTileId wrapper with data-recommended-discard="true" and renders hand-guide-banner', () => {
+      const tiles = [t('tong', 1), t('tong', 2), t('dragon', 'red')];
+      const { rerender } = render(
+        <HandView
+          tiles={tiles}
+          recommendedDiscardTileId={tiles[2].id}
+          hintBannerText="Suggested first discard: isolated Wind/Dragon tile."
+          language="en"
+        />
+      );
+
+      const recommendedWrapper = screen.getByTestId(`hand-tile-${tiles[2].id}`);
+      const otherWrapper = screen.getByTestId(`hand-tile-${tiles[0].id}`);
+      expect(recommendedWrapper.getAttribute('data-recommended-discard')).toBe('true');
+      expect(otherWrapper.getAttribute('data-recommended-discard')).toBeNull();
+
+      const discardBadge = screen.getByTestId('recommended-discard-badge');
+      expect(discardBadge).toBeDefined();
+      expect(discardBadge.style.pointerEvents).toBe('none');
+      expect(discardBadge.textContent).toBe('Discard?');
+
+      const banner = screen.getByTestId('hand-guide-banner');
+      expect(banner).toBeDefined();
+      expect(banner.style.pointerEvents).toBe('none');
+      expect(banner.textContent).toContain('Suggested first discard');
+
+      rerender(
+        <HandView
+          tiles={tiles}
+          recommendedDiscardTileId={null}
+          hintBannerText={null}
+          language="en"
+        />
+      );
+      expect(recommendedWrapper.getAttribute('data-recommended-discard')).toBeNull();
+      expect(screen.queryByTestId('recommended-discard-badge')).toBeNull();
+      expect(screen.queryByTestId('hand-guide-banner')).toBeNull();
+    });
+  });
 });

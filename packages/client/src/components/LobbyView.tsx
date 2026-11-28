@@ -16,6 +16,7 @@ import {
   ArrowRightIcon,
   PlusIcon,
   MahjongTileIcon,
+  LightbulbIcon,
 } from './icons.js';
 import { Language, t } from '../i18n/translations.js';
 
@@ -46,6 +47,8 @@ export interface LobbyViewProps {
   onStartGame?: () => void;
   onLeaveRoom?: () => void;
   onOpenHowToPlay?: () => void;
+  hintsEnabled?: boolean;
+  onToggleHints?: () => void;
   errorMessage?: string | null;
   language?: Language;
   className?: string;
@@ -62,6 +65,8 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
   onStartGame,
   onLeaveRoom,
   onOpenHowToPlay,
+  hintsEnabled = false,
+  onToggleHints,
   errorMessage = null,
   language = 'en',
   className = '',
@@ -124,7 +129,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
           border: '1px solid rgba(255, 255, 255, 0.08)',
           borderRadius: '10px',
           padding: '10px 16px',
-          marginBottom: '20px',
+          marginBottom: '10px',
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
@@ -205,6 +210,62 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
             <span>{t(language, 'lobby.changeName')}</span>
           </button>
         </div>
+      </div>
+
+      {/* Neutral Game Hints Toggle Pill */}
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'flex-end',
+          width: '100%',
+          marginBottom: '14px',
+        }}
+      >
+        <button
+          type="button"
+          data-testid="lobby-hints-toggle"
+          aria-pressed={Boolean(hintsEnabled)}
+          onClick={() => onToggleHints?.()}
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '8px',
+            padding: '6px 12px',
+            borderRadius: '999px',
+            backgroundColor: hintsEnabled
+              ? 'rgba(217, 119, 6, 0.14)'
+              : 'rgba(15, 26, 20, 0.85)',
+            border: hintsEnabled
+              ? '1px solid rgba(245, 158, 11, 0.4)'
+              : '1px solid rgba(255, 255, 255, 0.1)',
+            color: hintsEnabled ? '#fde68a' : '#94a3b8',
+            fontSize: '12px',
+            fontWeight: 500,
+            cursor: 'pointer',
+            transition: 'background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease',
+          }}
+        >
+          <span style={{ display: 'inline-flex', color: hintsEnabled ? '#f59e0b' : '#64748b' }}>
+            <LightbulbIcon size={14} />
+          </span>
+          <span>{t(language, 'lobby.gameHints')}</span>
+          <span
+            style={{
+              padding: '1px 7px',
+              borderRadius: '999px',
+              fontSize: '10px',
+              fontWeight: 600,
+              letterSpacing: '0.03em',
+              textTransform: 'uppercase',
+              backgroundColor: hintsEnabled
+                ? 'rgba(245, 158, 11, 0.22)'
+                : 'rgba(255, 255, 255, 0.08)',
+              color: hintsEnabled ? '#fbbf24' : '#94a3b8',
+            }}
+          >
+            {t(language, hintsEnabled ? 'lobby.gameHintsOn' : 'lobby.gameHintsOff')}
+          </span>
+        </button>
       </div>
 
       {/* Error Message Alert */}

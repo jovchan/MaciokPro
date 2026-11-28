@@ -10,9 +10,11 @@ import {
 } from '@mahcok/shared';
 import { usePlayerProfile } from './hooks/usePlayerProfile.js';
 import { useLanguage } from './hooks/useLanguage.js';
+import { useBeginnerGuide } from './hooks/useBeginnerGuide.js';
 import { useLocalGame } from './hooks/useLocalGame.js';
 import { useSocketGame } from './hooks/useSocketGame.js';
-import { t } from './i18n/translations.js';
+import { Language, t } from './i18n/translations.js';
+import { analyzeBeginnerHand } from './utils/handGuideAnalyzer.js';
 import { NicknameModal } from './components/NicknameModal.js';
 import { LobbyView, WaitingRoomState } from './components/LobbyView.js';
 import { TableCenter } from './components/TableCenter.js';
@@ -32,6 +34,7 @@ import {
   PlusIcon,
   MahjongTileIcon,
   BookOpenIcon,
+  LightbulbIcon,
 } from './components/icons.js';
 import {
   playTileClick,
@@ -46,9 +49,36 @@ import { triggerHaptic } from './utils/haptics.js';
 
 export type AppView = 'lobby' | 'singleplayer' | 'multiplayer';
 
+function formatTileHintLabel(tile: Tile, language: Language): string {
+  if (tile.suit === 'wind') {
+    const windKey =
+      tile.value === 'east'
+        ? 'wind.east'
+        : tile.value === 'south'
+          ? 'wind.south'
+          : tile.value === 'west'
+            ? 'wind.west'
+            : 'wind.north';
+    return t(language, windKey);
+  }
+  if (tile.suit === 'dragon') {
+    const dragonKey =
+      tile.value === 'red'
+        ? 'dragon.red'
+        : tile.value === 'green'
+          ? 'dragon.green'
+          : 'dragon.white';
+    return t(language, dragonKey);
+  }
+  const suitName =
+    tile.suit === 'tong' ? 'Tong' : tile.suit === 'tiao' ? 'Tiao' : 'Wan';
+  return `${suitName} ${tile.value}`;
+}
+
 export const App: React.FC = () => {
   const profile = usePlayerProfile();
   const { language, setLanguage } = useLanguage();
+  const guide = useBeginnerGuide();
   const [activeView, setActiveView] = useState<AppView>('lobby');
   const [selectedTileId, setSelectedTileId] = useState<string | null>(null);
   const [customHandOrder, setCustomHandOrder] = useState<Tile[] | null>(null);
@@ -134,6 +164,35 @@ export const App: React.FC = () => {
     prevRoundOver.current = isOver;
   }, [currentGameState?.status, currentGameState?.roundResult]);
 
+  // Track game start & new round transitions for beginner guide
+  const wasInActiveMatchRef = useRef(false);
+  const prevGameStatusRef = useRef<string | null>(null);
+  useEffect(() => {
+    const status = isInGame ? (currentGameState?.status ?? null) : null;
+    if (!isInGame || !status) {
+      wasInActiveMatchRef.current = false;
+      prevGameStatusRef.current = null;
+      return;
+    }
+
+    if (!isSpectator && (status === 'PLAYING' || status === 'CLAIM_PHASE')) {
+      if (!wasInActiveMatchRef.current) {
+        wasInActiveMatchRef.current = true;
+        guide.recordGameStarted();
+      } else if (prevGameStatusRef.current === 'ROUND_OVER' && status === 'PLAYING') {
+        guide.resetRoundHints();
+      }
+    }
+
+    prevGameStatusRef.current = status;
+  }, [
+    isInGame,
+    isSpectator,
+    currentGameState?.status,
+    guide.recordGameStarted,
+    guide.resetRoundHints,
+  ]);
+
   // Audio Toggle
   const handleToggleAudio = () => {
     const nextMuted = toggleMute();
@@ -156,6 +215,7 @@ export const App: React.FC = () => {
       if (!isPlayerTurn) return;
       setSelectedTileId(null);
       playTileDiscard();
+      guide.markFirstDiscarded();
       setCustomHandOrder((prev) => (prev ? prev.filter((t) => t.id !== tileId) : null));
       if (isSingleplayer) {
         localGame.discardTile(tileId);
@@ -163,7 +223,14 @@ export const App: React.FC = () => {
         socketGame.discardTile(tileId);
       }
     },
-    [isPlayerTurn, isSingleplayer, isMultiplayer, localGame, socketGame]
+    [
+      isPlayerTurn,
+      isSingleplayer,
+      isMultiplayer,
+      localGame,
+      socketGame,
+      guide.markFirstDiscarded,
+    ]
   );
 
   const handleDiscardSelected = useCallback(() => {
@@ -224,12 +291,13 @@ export const App: React.FC = () => {
   const handleNextRound = useCallback(() => {
     playDiceRoll();
     setCustomHandOrder(null);
+    guide.resetRoundHints();
     if (isSingleplayer) {
       localGame.nextRound();
     } else if (isMultiplayer) {
       socketGame.nextRound();
     }
-  }, [isSingleplayer, isMultiplayer, localGame, socketGame]);
+  }, [isSingleplayer, isMultiplayer, localGame, socketGame, guide.resetRoundHints]);
 
   // Leave Game / Meja
   const handleLeaveGame = useCallback(() => {
@@ -437,6 +505,66 @@ export const App: React.FC = () => {
     return displayHand.find((t) => t.id === selectedTileId) || null;
   }, [displayHand, selectedTileId]);
 
+  const handAnalysis = useMemo(
+    () =>
+      guide.hintsEnabled && !isSpectator && displayHand.length > 0
+        ? analyzeBeginnerHand(displayHand)
+        : null,
+    [guide.hintsEnabled, isSpectator, displayHand]
+  );
+
+  const recommendedDiscardTileId =
+    guide.hintsEnabled &&
+    guide.showFirstDiscardHint &&
+    isPlayerTurn &&
+    !isSpectator &&
+    currentGameState?.status === 'PLAYING'
+      ? (handAnalysis?.recommendedDiscardTile?.id ?? null)
+      : null;
+
+  const hintBannerText = useMemo(() => {
+    if (
+      !guide.hintsEnabled ||
+      isSpectator ||
+      currentGameState?.status !== 'PLAYING' ||
+      !handAnalysis
+    ) {
+      return null;
+    }
+
+    if (recommendedDiscardTileId && handAnalysis.recommendedDiscardTile) {
+      const reasonKey =
+        handAnalysis.discardReasonKey === 'isolated_honor'
+          ? 'hints.reasonIsolatedHonor'
+          : handAnalysis.discardReasonKey === 'isolated_terminal'
+            ? 'hints.reasonIsolatedTerminal'
+            : 'hints.reasonIsolatedTile';
+      const tileLabel = formatTileHintLabel(handAnalysis.recommendedDiscardTile, language);
+      return `${t(language, reasonKey)} ${t(language, 'hints.discardTip', { tile: tileLabel })}`;
+    }
+
+    if (
+      handAnalysis.pongs.length > 0 ||
+      handAnalysis.chows.length > 0 ||
+      handAnalysis.pairs.length > 0
+    ) {
+      return `${t(language, 'hints.bannerSets', {
+        pongs: handAnalysis.pongs.length,
+        chows: handAnalysis.chows.length,
+        pairs: handAnalysis.pairs.length,
+      })} — ${t(language, 'hints.bannerGoal')}`;
+    }
+
+    return null;
+  }, [
+    guide.hintsEnabled,
+    isSpectator,
+    currentGameState?.status,
+    handAnalysis,
+    recommendedDiscardTileId,
+    language,
+  ]);
+
   return (
     <div
       className="app-container h-[100dvh] max-h-[100dvh] overflow-hidden bg-[#0b1d14] text-white flex flex-col font-sans select-none"
@@ -512,6 +640,35 @@ export const App: React.FC = () => {
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
+          {/* In-Game Hints Toggle Button (SVG-only, zero text) */}
+          {isInGame && (
+            <button
+              type="button"
+              data-testid="header-hints-toggle"
+              onClick={guide.toggleHints}
+              aria-label={t(language, 'header.hintsToggleAria')}
+              aria-pressed={guide.hintsEnabled}
+              title={t(language, 'header.hintsToggleAria')}
+              style={{
+                padding: '5px 8px',
+                borderRadius: '6px',
+                backgroundColor: guide.hintsEnabled
+                  ? 'rgba(245, 158, 11, 0.14)'
+                  : 'rgba(255, 255, 255, 0.05)',
+                border: guide.hintsEnabled
+                  ? '1px solid rgba(245, 158, 11, 0.4)'
+                  : '1px solid rgba(255, 255, 255, 0.1)',
+                color: guide.hintsEnabled ? '#f59e0b' : '#64748b',
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <LightbulbIcon size={14} />
+            </button>
+          )}
+
           {/* In-Game Tile Reference Guide Button */}
           {isInGame && (
             <button
@@ -735,6 +892,8 @@ export const App: React.FC = () => {
             onStartGame={() => socketGame.startGame()}
             onLeaveRoom={() => socketGame.leaveRoom()}
             onOpenHowToPlay={() => setHowToPlayOpen(true)}
+            hintsEnabled={guide.hintsEnabled}
+            onToggleHints={guide.toggleHints}
             errorMessage={socketGame.error}
             language={language}
           />
@@ -1055,6 +1214,7 @@ export const App: React.FC = () => {
                   onReorderTiles={handleReorderTiles}
                   onArrangeHand={() => {
                     playTileClick();
+                    guide.markArranged();
                   }}
                   isPlayerTurn={isPlayerTurn}
                   drawnTileId={
@@ -1064,6 +1224,10 @@ export const App: React.FC = () => {
                       ? currentGameState.myHand[currentGameState.myHand.length - 1]?.id
                       : null
                   }
+                  showArrangeHint={guide.showArrangeHint && currentGameState.status === 'PLAYING'}
+                  recommendedDiscardTileId={recommendedDiscardTileId}
+                  hintBannerText={hintBannerText}
+                  language={language}
                 />
               </div>
             )}
@@ -1075,6 +1239,8 @@ export const App: React.FC = () => {
                 secondsLeft={currentGameState!.claimSecondsLeft}
                 maxSeconds={currentGameState!.maxClaimSeconds}
                 onAction={handleClaimAction}
+                showHints={guide.hintsEnabled}
+                language={language}
               />
             )}
 

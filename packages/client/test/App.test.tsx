@@ -338,4 +338,36 @@ describe('App Integration', () => {
       expect(vibrateSpy).toHaveBeenCalledWith([80, 50, 80]);
     });
   });
+
+  describe('Game Hints Toggle & SVG-Only Header Button', () => {
+    it('renders neutral lobby hints toggle and SVG-only header hints toggle in active game without Beginner text', () => {
+      localStorage.setItem('mahcok_nickname', 'HintTester');
+      render(<App />);
+
+      // Lobby toggle is visible and uses neutral copy (never "Beginner")
+      const lobbyToggle = screen.getByTestId('lobby-hints-toggle');
+      expect(lobbyToggle).toBeDefined();
+      expect(lobbyToggle.getAttribute('aria-pressed')).toBe('true');
+      expect(lobbyToggle.textContent).not.toMatch(/beginner/i);
+
+      // Start singleplayer 4P game
+      fireEvent.click(screen.getByText(/Singleplayer|Main Sendiri/i));
+      fireEvent.click(screen.getByRole('button', { name: /4 players|4 pemain/i }));
+
+      // Header SVG-only toggle button
+      const headerToggle = screen.getByTestId('header-hints-toggle');
+      expect(headerToggle).toBeDefined();
+      expect(headerToggle.querySelector('svg')).not.toBeNull();
+      expect(headerToggle.textContent?.trim()).toBe('');
+      expect(headerToggle.getAttribute('aria-pressed')).toBe('true');
+      expect(screen.getByRole('banner').textContent).not.toMatch(/beginner/i);
+
+      // Clicking toggles aria-pressed cleanly
+      fireEvent.click(headerToggle);
+      expect(headerToggle.getAttribute('aria-pressed')).toBe('false');
+
+      fireEvent.click(headerToggle);
+      expect(headerToggle.getAttribute('aria-pressed')).toBe('true');
+    });
+  });
 });

@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Tile, Meld, sortTiles } from '@mahcok/shared';
 import { TileView } from './TileView.js';
+import { Language, t } from '../i18n/translations.js';
 
 export interface HandViewProps {
   tiles: Tile[];
@@ -15,6 +16,10 @@ export interface HandViewProps {
   drawnTileId?: string | null;
   className?: string;
   isSpectator?: boolean;
+  showArrangeHint?: boolean;
+  recommendedDiscardTileId?: string | null;
+  hintBannerText?: string | null;
+  language?: Language;
 }
 
 /**
@@ -64,6 +69,10 @@ export const HandView: React.FC<HandViewProps> = ({
   drawnTileId = null,
   className = '',
   isSpectator = false,
+  showArrangeHint = false,
+  recommendedDiscardTileId = null,
+  hintBannerText = null,
+  language = 'en',
 }) => {
   const isEffectiveDisabled = disabled || isSpectator;
   const [orderedTiles, setOrderedTiles] = useState<Tile[]>(tiles);
@@ -535,6 +544,11 @@ export const HandView: React.FC<HandViewProps> = ({
         selectedTile &&
         tile.suit === selectedTile.suit
     );
+    const isRecommendedDiscard = Boolean(
+      !isEffectiveDisabled &&
+        recommendedDiscardTileId &&
+        recommendedDiscardTileId === tile.id
+    );
 
     if (isPlaceholderSlot) {
       return (
@@ -543,6 +557,7 @@ export const HandView: React.FC<HandViewProps> = ({
           data-testid={`hand-tile-${tile.id}`}
           data-tile-id={tile.id}
           data-display-index={index}
+          data-recommended-discard={isRecommendedDiscard ? 'true' : undefined}
           draggable={!isEffectiveDisabled}
           onDragStart={(e) => handleDragStart(e, tile)}
           onDragOver={(e) => handleDragOver(e, tile, index)}
@@ -551,6 +566,7 @@ export const HandView: React.FC<HandViewProps> = ({
           onTouchStart={(e) => handleTouchStart(e, tile)}
           className="hand-tile-wrapper"
           style={{
+            position: 'relative',
             display: 'inline-flex',
             alignItems: 'flex-end',
             cursor: isEffectiveDisabled ? 'default' : 'grab',
@@ -578,14 +594,18 @@ export const HandView: React.FC<HandViewProps> = ({
         data-testid={`hand-tile-${tile.id}`}
         data-tile-id={tile.id}
         data-display-index={index}
+        data-recommended-discard={isRecommendedDiscard ? 'true' : undefined}
         draggable={!isEffectiveDisabled}
         onDragStart={(e) => handleDragStart(e, tile)}
         onDragOver={(e) => handleDragOver(e, tile, index)}
         onDrop={(e) => handleDrop(e, tile, index)}
         onDragEnd={(e) => handleDragEnd(e, tile)}
         onTouchStart={(e) => handleTouchStart(e, tile)}
-        className={`hand-tile-wrapper ${isDragging ? 'opacity-40' : ''}`}
+        className={`hand-tile-wrapper ${isDragging ? 'opacity-40' : ''} ${
+          isRecommendedDiscard ? 'hand-tile-recommended-discard' : ''
+        }`.trim()}
         style={{
+          position: 'relative',
           display: 'inline-flex',
           alignItems: 'flex-end',
           cursor: isEffectiveDisabled ? 'default' : 'grab',
@@ -594,6 +614,32 @@ export const HandView: React.FC<HandViewProps> = ({
           userSelect: 'none',
         }}
       >
+        {isRecommendedDiscard && !isDragging && (
+          <span
+            data-testid="recommended-discard-badge"
+            className="recommended-discard-badge"
+            style={{
+              position: 'absolute',
+              bottom: 'calc(100% + 3px)',
+              left: '50%',
+              transform: 'translateX(-50%)',
+              pointerEvents: 'none',
+              backgroundColor: '#112018',
+              border: '1px solid rgba(245, 158, 11, 0.75)',
+              borderRadius: '4px',
+              padding: '1px 5px',
+              color: '#fbbf24',
+              fontSize: '9px',
+              fontWeight: 600,
+              lineHeight: 1.15,
+              whiteSpace: 'nowrap',
+              boxShadow: '0 2px 6px rgba(0, 0, 0, 0.45)',
+              zIndex: 25,
+            }}
+          >
+            {t(language, 'hints.discardBadge')}
+          </span>
+        )}
         <TileView
           tile={tile}
           isSelected={isSelected}
@@ -624,6 +670,31 @@ export const HandView: React.FC<HandViewProps> = ({
         padding: '2px 6px',
       }}
     >
+      {/* Non-Blocking Hand Guide Banner */}
+      {hintBannerText && !isEffectiveDisabled && (
+        <div
+          data-testid="hand-guide-banner"
+          role="status"
+          aria-live="polite"
+          className="hand-guide-banner"
+          style={{
+            pointerEvents: 'none',
+            backgroundColor: '#112018',
+            border: '1px solid rgba(217, 119, 6, 0.35)',
+            borderRadius: '6px',
+            padding: '3px 10px',
+            color: '#fde68a',
+            fontSize: '11px',
+            fontWeight: 500,
+            lineHeight: 1.25,
+            textAlign: 'center',
+            maxWidth: 'min(96vw, 560px)',
+          }}
+        >
+          {hintBannerText}
+        </div>
+      )}
+
       {/* Rack Container containing Exposed Melds and Concealed Tiles */}
       <div
         ref={handRackRef}
@@ -653,18 +724,53 @@ export const HandView: React.FC<HandViewProps> = ({
 
         {/* Concealed Tiles Section with Arrange Button to its Left */}
         <div className="hand-tiles-area">
-          {/* Auto-Sort Arrange Button */}
-          <button
-            type="button"
-            data-testid="arrange-hand-btn"
-            aria-label="Arrange Hand"
-            title="Arrange Hand"
-            onClick={handleArrange}
-            disabled={isEffectiveDisabled}
-            className="hand-arrange-btn"
+          {/* Auto-Sort Arrange Button with Non-Blocking Tooltip */}
+          <div
+            className="hand-arrange-wrapper"
+            style={{
+              position: 'relative',
+              display: 'inline-flex',
+              alignItems: 'center',
+              flexShrink: 0,
+            }}
           >
-            <ArrangeIcon size={18} />
-          </button>
+            {showArrangeHint && !isEffectiveDisabled && (
+              <div
+                data-testid="arrange-hint-tooltip"
+                className="arrange-hint-tooltip"
+                style={{
+                  position: 'absolute',
+                  bottom: 'calc(100% + 7px)',
+                  left: 0,
+                  pointerEvents: 'none',
+                  backgroundColor: '#112018',
+                  border: '1px solid rgba(217, 119, 6, 0.5)',
+                  borderRadius: '6px',
+                  padding: '4px 8px',
+                  color: '#fef3c7',
+                  fontSize: '10px',
+                  fontWeight: 500,
+                  lineHeight: 1.2,
+                  whiteSpace: 'nowrap',
+                  boxShadow: '0 4px 10px rgba(0, 0, 0, 0.45)',
+                  zIndex: 35,
+                }}
+              >
+                {t(language, 'hints.arrangeTooltip')}
+              </div>
+            )}
+            <button
+              type="button"
+              data-testid="arrange-hand-btn"
+              aria-label="Arrange Hand"
+              title="Arrange Hand"
+              onClick={handleArrange}
+              disabled={isEffectiveDisabled}
+              className="hand-arrange-btn"
+            >
+              <ArrangeIcon size={18} />
+            </button>
+          </div>
 
           {/* Concealed Tiles (2 Stacked Rows on Mobile, 1 Row on Desktop) */}
           <div className="hand-concealed-rows">

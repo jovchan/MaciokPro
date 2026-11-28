@@ -214,4 +214,54 @@ describe('ClaimOverlay Component', () => {
       expect(btn.style.touchAction).toBe('manipulation');
     }
   });
+
+  it('renders concise 1-line sub-labels under HU, PONG, KONG, CHOW when showHints is true and omits them when false', () => {
+    const onAction = vi.fn();
+    const { rerender } = render(
+      <ClaimOverlay
+        options={{ canHu: true, canPong: true, canKong: true, canChow: true }}
+        onAction={onAction}
+        showHints={true}
+        language="en"
+      />
+    );
+
+    expect(screen.getByTestId('claim-hint-hu').textContent).toMatch(/win/i);
+    expect(screen.getByTestId('claim-hint-pong').textContent).toMatch(/3 identical/i);
+    expect(screen.getByTestId('claim-hint-kong').textContent).toMatch(/4 identical/i);
+    expect(screen.getByTestId('claim-hint-chow').textContent).toMatch(/3 tiles in sequence/i);
+
+    for (const label of [/HU/i, /PONG/i, /KONG/i, /CHOW/i, /PASS/i]) {
+      const btn = screen.getByRole('button', { name: label });
+      expect(btn.style.minHeight).toBe('44px');
+    }
+
+    // Localized Indonesian hints
+    rerender(
+      <ClaimOverlay
+        options={{ canHu: true, canPong: true, canKong: true, canChow: true }}
+        onAction={onAction}
+        showHints={true}
+        language="id"
+      />
+    );
+    expect(screen.getByTestId('claim-hint-hu').textContent).toMatch(/menang/i);
+    expect(screen.getByTestId('claim-hint-pong').textContent).toMatch(/3 batu sama/i);
+    expect(screen.getByTestId('claim-hint-kong').textContent).toMatch(/4 batu sama/i);
+    expect(screen.getByTestId('claim-hint-chow').textContent).toMatch(/3 batu berurutan/i);
+
+    // Hints omitted when showHints is false
+    rerender(
+      <ClaimOverlay
+        options={{ canHu: true, canPong: true, canKong: true, canChow: true }}
+        onAction={onAction}
+        showHints={false}
+        language="en"
+      />
+    );
+    expect(screen.queryByTestId('claim-hint-hu')).toBeNull();
+    expect(screen.queryByTestId('claim-hint-pong')).toBeNull();
+    expect(screen.queryByTestId('claim-hint-kong')).toBeNull();
+    expect(screen.queryByTestId('claim-hint-chow')).toBeNull();
+  });
 });
