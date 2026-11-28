@@ -20,6 +20,8 @@ import { OpponentView } from './components/OpponentView.js';
 import { HandView } from './components/HandView.js';
 import { ClaimOverlay } from './components/ClaimOverlay.js';
 import { VictoryModal } from './components/VictoryModal.js';
+import { TileGuideModal } from './components/TileGuideModal.js';
+import { HowToPlayModal } from './components/HowToPlayModal.js';
 import {
   UserIcon,
   VolumeIcon,
@@ -29,6 +31,7 @@ import {
   BoxIcon,
   PlusIcon,
   MahjongTileIcon,
+  BookOpenIcon,
 } from './components/icons.js';
 import {
   playTileClick,
@@ -50,6 +53,8 @@ export const App: React.FC = () => {
   const [selectedTileId, setSelectedTileId] = useState<string | null>(null);
   const [customHandOrder, setCustomHandOrder] = useState<Tile[] | null>(null);
   const [audioMuted, setAudioMuted] = useState<boolean>(() => isMuted());
+  const [howToPlayOpen, setHowToPlayOpen] = useState<boolean>(false);
+  const [tileGuideOpen, setTileGuideOpen] = useState<boolean>(false);
 
   // Game hooks
   const localGame = useLocalGame({ nickname: profile.nickname });
@@ -229,6 +234,7 @@ export const App: React.FC = () => {
   // Leave Game / Meja
   const handleLeaveGame = useCallback(() => {
     setCustomHandOrder(null);
+    setTileGuideOpen(false);
     if (isSingleplayer) {
       localGame.resetGame();
     } else if (isMultiplayer) {
@@ -506,6 +512,32 @@ export const App: React.FC = () => {
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
+          {/* In-Game Tile Reference Guide Button */}
+          {isInGame && (
+            <button
+              type="button"
+              data-testid="header-tile-guide-btn"
+              onClick={() => setTileGuideOpen(true)}
+              aria-label={t(language, 'header.tileGuideAria')}
+              title={t(language, 'header.tileGuideAria')}
+              style={{
+                padding: '5px 8px',
+                borderRadius: '6px',
+                backgroundColor: 'rgba(255, 255, 255, 0.05)',
+                border: '1px solid rgba(255, 255, 255, 0.1)',
+                color: '#e2e8f0',
+                fontSize: '11px',
+                fontWeight: 500,
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <BookOpenIcon size={14} />
+            </button>
+          )}
+
           {/* Audio Mute/Unmute Toggle */}
           <button
             type="button"
@@ -676,6 +708,20 @@ export const App: React.FC = () => {
           </div>
         )}
 
+        {/* How to Play & In-Game Tile Guide Modals */}
+        <HowToPlayModal
+          isOpen={howToPlayOpen}
+          onClose={() => setHowToPlayOpen(false)}
+          language={language}
+        />
+
+        <TileGuideModal
+          isOpen={tileGuideOpen}
+          onClose={() => setTileGuideOpen(false)}
+          language={language}
+          mode={currentGameState?.mode}
+        />
+
         {/* View 1: Lobby */}
         {!isInGame && (
           <LobbyView
@@ -688,6 +734,7 @@ export const App: React.FC = () => {
             onAddBot={() => socketGame.fillWithBots()}
             onStartGame={() => socketGame.startGame()}
             onLeaveRoom={() => socketGame.leaveRoom()}
+            onOpenHowToPlay={() => setHowToPlayOpen(true)}
             errorMessage={socketGame.error}
             language={language}
           />

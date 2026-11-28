@@ -15,6 +15,7 @@ import {
   LinkIcon,
   ArrowRightIcon,
   PlusIcon,
+  MahjongTileIcon,
 } from './icons.js';
 import { Language, t } from '../i18n/translations.js';
 
@@ -44,6 +45,7 @@ export interface LobbyViewProps {
   onAddBot?: () => void;
   onStartGame?: () => void;
   onLeaveRoom?: () => void;
+  onOpenHowToPlay?: () => void;
   errorMessage?: string | null;
   language?: Language;
   className?: string;
@@ -59,6 +61,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
   onAddBot,
   onStartGame,
   onLeaveRoom,
+  onOpenHowToPlay,
   errorMessage = null,
   language = 'en',
   className = '',
@@ -151,28 +154,57 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={onChangeNickname}
-          aria-label={t(language, 'lobby.changeName')}
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '6px',
-            padding: '6px 12px',
-            borderRadius: '6px',
-            backgroundColor: 'rgba(255, 255, 255, 0.06)',
-            border: '1px solid rgba(255, 255, 255, 0.1)',
-            color: '#cbd5e1',
-            fontSize: '12px',
-            fontWeight: 500,
-            cursor: 'pointer',
-            transition: 'background 0.15s ease',
-          }}
-        >
-          <EditIcon size={13} />
-          <span>{t(language, 'lobby.changeName')}</span>
-        </button>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
+          <button
+            type="button"
+            data-testid="lobby-how-to-btn"
+            onClick={() => onOpenHowToPlay?.()}
+            aria-label={t(language, 'lobby.howTo')}
+            style={{
+              display: 'inline-flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '2px',
+              padding: '5px 10px',
+              borderRadius: '8px',
+              backgroundColor: 'rgba(217, 119, 6, 0.14)',
+              border: '1px solid rgba(245, 158, 11, 0.35)',
+              color: '#fbbf24',
+              cursor: 'pointer',
+              transition: 'background 0.15s ease, border-color 0.15s ease',
+              flexShrink: 0,
+            }}
+          >
+            <MahjongTileIcon size={20} />
+            <span style={{ fontSize: '10px', fontWeight: 600, lineHeight: 1.1, whiteSpace: 'nowrap' }}>
+              {t(language, 'lobby.howTo')}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onChangeNickname}
+            aria-label={t(language, 'lobby.changeName')}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px',
+              padding: '6px 12px',
+              borderRadius: '6px',
+              backgroundColor: 'rgba(255, 255, 255, 0.06)',
+              border: '1px solid rgba(255, 255, 255, 0.1)',
+              color: '#cbd5e1',
+              fontSize: '12px',
+              fontWeight: 500,
+              cursor: 'pointer',
+              transition: 'background 0.15s ease',
+            }}
+          >
+            <EditIcon size={13} />
+            <span>{t(language, 'lobby.changeName')}</span>
+          </button>
+        </div>
       </div>
 
       {/* Error Message Alert */}

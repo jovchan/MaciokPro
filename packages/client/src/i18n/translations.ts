@@ -93,6 +93,9 @@ const EN_TRANSLATIONS = {
   'wind.south': 'South',
   'wind.west': 'West',
   'wind.north': 'North',
+  'dragon.red': 'Red',
+  'dragon.green': 'Green',
+  'dragon.white': 'White',
 
   // In-game Actions & Spectator & Host Left
   'game.tableLabel': 'Mahjong Game Table',
@@ -142,6 +145,19 @@ const EN_TRANSLATIONS = {
   'howTo.section2Desc': 'Form 4 sets (Pong: 3 identical, Chow: 3 in sequence, Kong: 4 identical) plus 1 matching Pair to call HU!',
   'howTo.section3Title': '3. Gameplay & Actions',
   'howTo.section3Desc': 'Draw 1 tile and discard 1 tile each turn. Tap a tile twice or press Discard. Claim opponent discards with PONG, CHOW, KONG, or HU.',
+  'howTo.exampleChow': 'Chow — 3 consecutive tiles (same suit)',
+  'howTo.examplePong': 'Pong — 3 identical tiles',
+  'howTo.exampleKong': 'Kong — 4 identical tiles',
+  'howTo.examplePair': 'Pair — 2 identical tiles',
+  'howTo.controlTurnTitle': 'Turn Order & Arrange',
+  'howTo.controlTurnDesc': 'Draw 1 tile, then discard 1 tile. Use the Arrange button anytime to sort your hand.',
+  'howTo.controlDiscardTitle': 'Select & Discard',
+  'howTo.controlDiscardDesc': 'Tap a tile to select it, then press Discard or drag the tile upward onto the table.',
+  'howTo.controlClaimTitle': 'Claim Actions',
+  'howTo.controlClaimDesc': 'Claim opponent discards with HU, PONG, KONG, or CHOW — or tap PASS to skip.',
+  'howTo.controlModesTitle': '3P vs 4P Modes',
+  'howTo.controlModesDesc': '4P uses all 5 suits (136 tiles). 3P plays faster by excluding Wan 2–8.',
+  'howTo.pageLabel': 'Page {num}',
 
   // Task 4 & 5: Beginner Guide & Claim Mini-Hints
   'hints.arrangeTooltip': 'Tip: Tap Arrange to sort your tiles neatly',
@@ -257,6 +273,9 @@ const ID_TRANSLATIONS: Record<TranslationKey, string> = {
   'wind.south': 'Selatan',
   'wind.west': 'Barat',
   'wind.north': 'Utara',
+  'dragon.red': 'Merah',
+  'dragon.green': 'Hijau',
+  'dragon.white': 'Putih',
 
   // In-game Actions & Spectator & Host Left
   'game.tableLabel': 'Meja Permainan Mahjong',
@@ -306,6 +325,19 @@ const ID_TRANSLATIONS: Record<TranslationKey, string> = {
   'howTo.section2Desc': 'Susun 4 set (Pong: 3 batu sama, Chow: 3 batu berurutan, Kong: 4 batu sama) ditambah 1 Pasang untuk HU!',
   'howTo.section3Title': '3. Alur Permainan & Aksi',
   'howTo.section3Desc': 'Ambil 1 batu lalu buang 1 batu tiap giliran. Ketuk batu dua kali atau tekan Buang. Klaim buangan lawan dengan PONG, CHOW, KONG, atau HU.',
+  'howTo.exampleChow': 'Chow — 3 batu berurutan (1 jenis)',
+  'howTo.examplePong': 'Pong — 3 batu yang sama',
+  'howTo.exampleKong': 'Kong — 4 batu yang sama',
+  'howTo.examplePair': 'Pasang — 2 batu yang sama',
+  'howTo.controlTurnTitle': 'Urutan Giliran & Rapikan',
+  'howTo.controlTurnDesc': 'Ambil 1 batu, lalu buang 1 batu. Tekan tombol Rapikan kapan saja untuk mengurutkan tangan.',
+  'howTo.controlDiscardTitle': 'Pilih & Buang',
+  'howTo.controlDiscardDesc': 'Ketuk batu untuk memilih, lalu tekan Buang atau seret batu ke atas meja.',
+  'howTo.controlClaimTitle': 'Aksi Klaim',
+  'howTo.controlClaimDesc': 'Klaim buangan lawan dengan HU, PONG, KONG, atau CHOW — atau tekan PASS untuk melewati.',
+  'howTo.controlModesTitle': 'Mode 3P vs 4P',
+  'howTo.controlModesDesc': 'Mode 4P memakai semua 5 jenis batu (136 batu). Mode 3P lebih cepat dengan tidak memakai Wan 2–8.',
+  'howTo.pageLabel': 'Halaman {num}',
 
   // Task 4 & 5: Beginner Guide & Claim Mini-Hints
   'hints.arrangeTooltip': 'Tips: Tekan Rapikan untuk mengurutkan batu',
