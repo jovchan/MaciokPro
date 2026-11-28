@@ -23,26 +23,30 @@ describe('useBeginnerGuide Hook', () => {
     expect(result.current.showFirstDiscardHint).toBe(true);
   });
 
-  it('automatically disables hints after 5 recorded games when no manual override exists and persists count', () => {
+  it('keeps hints auto-enabled for games 1 through 5 and auto-disables on game 6 when no manual override exists', () => {
     const { result } = renderHook(() => useBeginnerGuide());
 
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < 5; i++) {
       act(() => {
         result.current.recordGameStarted();
       });
       expect(result.current.gamesPlayed).toBe(i + 1);
       expect(result.current.hintsEnabled).toBe(true);
+      expect(result.current.showArrangeHint).toBe(true);
+      expect(result.current.showFirstDiscardHint).toBe(true);
     }
+
+    expect(localStorage.getItem(GAMES_PLAYED_STORAGE_KEY)).toBe('5');
 
     act(() => {
       result.current.recordGameStarted();
     });
 
-    expect(result.current.gamesPlayed).toBe(5);
+    expect(result.current.gamesPlayed).toBe(6);
     expect(result.current.hintsEnabled).toBe(false);
     expect(result.current.showArrangeHint).toBe(false);
     expect(result.current.showFirstDiscardHint).toBe(false);
-    expect(localStorage.getItem(GAMES_PLAYED_STORAGE_KEY)).toBe('5');
+    expect(localStorage.getItem(GAMES_PLAYED_STORAGE_KEY)).toBe('6');
   });
 
   it('allows manually toggling hints OFF during first 5 games and back ON after 5 games', () => {
@@ -55,13 +59,13 @@ describe('useBeginnerGuide Hook', () => {
     expect(result.current.hintsEnabled).toBe(false);
     expect(localStorage.getItem(HINTS_OVERRIDE_STORAGE_KEY)).toBe('off');
 
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 6; i++) {
       act(() => {
         result.current.recordGameStarted();
       });
     }
 
-    expect(result.current.gamesPlayed).toBe(5);
+    expect(result.current.gamesPlayed).toBe(6);
     expect(result.current.hintsEnabled).toBe(false);
 
     act(() => {

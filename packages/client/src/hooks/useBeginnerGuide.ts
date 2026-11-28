@@ -73,7 +73,7 @@ export function useBeginnerGuide(): BeginnerGuideState {
       ? true
       : hintsOverride === 'off'
         ? false
-        : gamesPlayed < AUTO_GUIDE_GAME_LIMIT;
+        : gamesPlayed <= AUTO_GUIDE_GAME_LIMIT;
 
   const toggleHints = useCallback(() => {
     setHintsOverride((prev) => {
@@ -82,7 +82,7 @@ export function useBeginnerGuide(): BeginnerGuideState {
           ? true
           : prev === 'off'
             ? false
-            : gamesPlayed < AUTO_GUIDE_GAME_LIMIT;
+            : gamesPlayed <= AUTO_GUIDE_GAME_LIMIT;
       const next: 'on' | 'off' = currentlyEnabled ? 'off' : 'on';
       writeStorage(HINTS_OVERRIDE_STORAGE_KEY, next);
       return next;

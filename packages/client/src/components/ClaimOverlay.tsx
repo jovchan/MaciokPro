@@ -183,7 +183,9 @@ export const ClaimOverlay: React.FC<ClaimOverlayProps> = ({
             className="flex flex-wrap items-center gap-2"
             style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px' }}
           >
-            <span style={{ fontSize: '13px', fontWeight: 600, color: '#93c5fd' }}>Select Chow:</span>
+            <span style={{ fontSize: '13px', fontWeight: 600, color: '#93c5fd' }}>
+              {t(language, 'claim.selectChow')}
+            </span>
             {validChows.map((chowPair, idx) => (
               <button
                 key={idx}
@@ -220,7 +222,7 @@ export const ClaimOverlay: React.FC<ClaimOverlayProps> = ({
                 border: '1px solid rgba(255, 255, 255, 0.12)',
               }}
             >
-              Cancel
+              {t(language, 'common.cancel')}
             </button>
           </div>
         ) : (

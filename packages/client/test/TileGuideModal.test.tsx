@@ -60,10 +60,12 @@ describe('TileGuideModal Component', () => {
     // Zero Flowers or Seasons anywhere
     expect(dialog.textContent).not.toMatch(/flower|season|bunga|musim/i);
 
-    // 3P Wan 1 & 9 callout
+    // 3P Wan 1–9 excluded & Chow disabled callout
     const mode3pNote = screen.getByTestId('tile-guide-3p-note');
     expect(mode3pNote.textContent).toMatch(/3P Mode Note/i);
-    expect(mode3pNote.textContent).toMatch(/Wan 2–8/i);
+    expect(mode3pNote.textContent).toMatch(/Wan 1–9/i);
+    expect(mode3pNote.textContent).toMatch(/100 tiles/i);
+    expect(mode3pNote.textContent).toMatch(/Chow is disabled/i);
     expect(mode3pNote.getAttribute('data-highlighted')).toBe('false');
 
     // Winning formula box
@@ -71,11 +73,17 @@ describe('TileGuideModal Component', () => {
     expect(screen.getByText(/4 Sets.*1 Pair = HU/i)).toBeDefined();
   });
 
-  it('prominently highlights the 3P callout when mode is 3P', () => {
+  it('prominently highlights the 3P callout and dims all Wan 1-9 tiles when mode is 3P', () => {
     render(<TileGuideModal isOpen={true} onClose={() => {}} mode="3P" />);
 
     const mode3pNote = screen.getByTestId('tile-guide-3p-note');
     expect(mode3pNote.getAttribute('data-highlighted')).toBe('true');
+
+    // All Wan 1-9 tiles should be dimmed in 3P mode (entire Wan suit excluded)
+    for (let n = 1; n <= 9; n++) {
+      const label = screen.getByTestId(`wan-num-label-${n}`);
+      expect(label.parentElement?.style.opacity).toBe('0.45');
+    }
   });
 
   it('translates cleanly into Indonesian when language="id"', () => {

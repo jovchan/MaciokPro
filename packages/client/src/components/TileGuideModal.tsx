@@ -112,7 +112,7 @@ export const TileReferenceContent: React.FC<{
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
             {WAN_TILES.map((tile) => {
               const num = Number(tile.value);
-              const excludedIn3P = is3P && num >= 2 && num <= 8;
+              const excludedIn3P = is3P;
               return (
                 <div
                   key={tile.id}
