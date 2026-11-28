@@ -187,8 +187,11 @@ export const App: React.FC = () => {
       return;
     }
     const mpState = currentGameState ?? socketGame.gameState;
+    if (!mpState?.roomId) {
+      cheatSyncedRoomRef.current = null;
+      return;
+    }
     if (
-      mpState?.roomId &&
       (mpState.status === 'PLAYING' || mpState.status === 'CLAIM_PHASE') &&
       !mpState.openHands &&
       !mpState.isSpectator &&

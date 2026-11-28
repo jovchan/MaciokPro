@@ -789,5 +789,23 @@ describe('Socket Handler Suite', () => {
       errRes = res;
     });
     expect(errRes).toEqual({ ok: false, error: 'Room not found' });
+
+    // Malformed non-string roomId does not throw
+    let malformedRes: any;
+    outsider.emit('TOGGLE_CHEAT_VIEW', { roomId: 12345 as any, enabled: true }, (res: any) => {
+      malformedRes = res;
+    });
+    expect(malformedRes).toEqual({ ok: false, error: 'Room not found' });
+
+    // Outsider passing a valid roomId is rejected as non-member and receives 0 ROOM_STATE events
+    const room = rooms.get(roomId)!;
+    outsider.emittedEvents = [];
+    let nonMemberRes: any;
+    outsider.emit('TOGGLE_CHEAT_VIEW', { roomId, enabled: true }, (res: any) => {
+      nonMemberRes = res;
+    });
+    expect(nonMemberRes).toEqual({ ok: false, error: 'Player not in room' });
+    expect(outsider.emittedEvents.filter((e) => e.event === 'ROOM_STATE')).toHaveLength(0);
+    expect(room.cheatSockets.has('outsider-1')).toBe(false);
   });
 });

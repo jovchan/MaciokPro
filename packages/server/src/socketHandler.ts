@@ -331,14 +331,15 @@ export function setupSocketHandlers(
         data: { roomId?: string; enabled: boolean } = { enabled: false },
         callback?: (res: { ok: boolean; enabled?: boolean; error?: string }) => void
       ) => {
-        let room = data?.roomId ? rooms.get(data.roomId.toUpperCase()) : undefined;
-        if (!room && data?.roomId) {
-          room = rooms.get(data.roomId);
+        const rawRoomId = typeof data?.roomId === 'string' ? data.roomId : undefined;
+        let room = rawRoomId ? rooms.get(rawRoomId.toUpperCase()) : undefined;
+        if (!room && rawRoomId) {
+          room = rooms.get(rawRoomId);
         }
         if (!room) {
           for (const r of rooms.values()) {
             if (
-              r.players.some((p) => p !== null && p.id === socket.id) ||
+              r.players.some((p) => p !== null && !p.isBot && p.id === socket.id) ||
               r.spectators.has(socket.id)
             ) {
               room = r;
@@ -349,6 +350,14 @@ export function setupSocketHandlers(
 
         if (!room) {
           callback?.({ ok: false, error: 'Room not found' });
+          return;
+        }
+
+        const isMember =
+          room.players.some((p) => p !== null && !p.isBot && p.id === socket.id) ||
+          room.spectators.has(socket.id);
+        if (!isMember) {
+          callback?.({ ok: false, error: 'Player not in room' });
           return;
         }
 
