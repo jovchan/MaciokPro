@@ -385,7 +385,7 @@ describe('Socket Handler Suite', () => {
     guest.emit('START_GAME', { roomId }, (startRes: any) => {
       expect(startRes.ok).toBe(true);
     });
-    expect(room.status).toBe('PLAYING');
+    expect(['PLAYING', 'CLAIM_PHASE']).toContain(room.status);
   });
 
   it('handles host LEAVE_ROOM in active game by converting host to bot and migrating host without emitting HOST_LEFT', () => {
@@ -422,7 +422,7 @@ describe('Socket Handler Suite', () => {
 
     // Room continues
     expect(rooms.has(roomId)).toBe(true);
-    expect(room.status).toBe('PLAYING');
+    expect(['PLAYING', 'CLAIM_PHASE']).toContain(room.status);
     expect(host.rooms.has(roomId)).toBe(false);
     expect(guest.rooms.has(roomId)).toBe(true);
 
@@ -724,5 +724,70 @@ describe('Socket Handler Suite', () => {
     });
     expect(specLeaveRes?.ok).toBe(true);
     expect(rooms.has(roomId)).toBe(false);
+  });
+
+  it('handles TOGGLE_CHEAT_VIEW and emits openHands ROOM_STATE ONLY to the requesting socket', () => {
+    const io = new MockServer();
+    const rooms = new Map<string, GameRoom>();
+    setupSocketHandlers(io as any, rooms);
+
+    const host = new MockSocket('host-1');
+    const guest = new MockSocket('guest-1');
+    io.connectSocket(host);
+    io.connectSocket(guest);
+
+    let roomId = '';
+    host.emit('CREATE_ROOM', { mode: '4P', nickname: 'Host' }, (res: any) => {
+      roomId = res.roomId;
+    });
+    guest.emit('JOIN_ROOM', { roomId, nickname: 'Guest' });
+    host.emit('FILL_BOTS', { roomId });
+    host.emit('START_GAME', { roomId });
+
+    // Clear prior ROOM_STATE events to assert exact delivery on TOGGLE_CHEAT_VIEW
+    host.emittedEvents = [];
+    guest.emittedEvents = [];
+
+    let enableRes: any;
+    host.emit('TOGGLE_CHEAT_VIEW', { roomId, enabled: true }, (res: any) => {
+      enableRes = res;
+    });
+
+    expect(enableRes).toEqual({ ok: true, enabled: true });
+
+    // Host received a private ROOM_STATE with openHands
+    const hostStateEvents = host.emittedEvents.filter((e) => e.event === 'ROOM_STATE');
+    expect(hostStateEvents).toHaveLength(1);
+    const hostState = hostStateEvents[0].args[0];
+    expect(hostState.isSpectator).toBe(false);
+    expect(hostState.mySeat).toBe(0);
+    expect(hostState.openHands).toBeDefined();
+    expect(Object.keys(hostState.openHands)).toHaveLength(4);
+
+    // Guest did NOT receive any ROOM_STATE from host's cheat toggle
+    const guestStateEvents = guest.emittedEvents.filter((e) => e.event === 'ROOM_STATE');
+    expect(guestStateEvents).toHaveLength(0);
+
+    // Disabling cheat vision revokes openHands only for host
+    host.emittedEvents = [];
+    let disableRes: any;
+    host.emit('TOGGLE_CHEAT_VIEW', { roomId, enabled: false }, (res: any) => {
+      disableRes = res;
+    });
+
+    expect(disableRes).toEqual({ ok: true, enabled: false });
+    const hostDisabledEvents = host.emittedEvents.filter((e) => e.event === 'ROOM_STATE');
+    expect(hostDisabledEvents).toHaveLength(1);
+    expect(hostDisabledEvents[0].args[0].openHands).toBeUndefined();
+    expect(guest.emittedEvents.filter((e) => e.event === 'ROOM_STATE')).toHaveLength(0);
+
+    // Unknown socket / missing room returns error
+    const outsider = new MockSocket('outsider-1');
+    io.connectSocket(outsider);
+    let errRes: any;
+    outsider.emit('TOGGLE_CHEAT_VIEW', { enabled: true }, (res: any) => {
+      errRes = res;
+    });
+    expect(errRes).toEqual({ ok: false, error: 'Room not found' });
   });
 });

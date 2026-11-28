@@ -57,6 +57,7 @@ export class GameRoom {
 
   public spectators: Map<string, SpectatorInfo> = new Map();
   public spectatorQueue: string[] = [];
+  public cheatSockets: Set<string> = new Set();
 
   public onStateChange?: () => void;
   public botDelayMs: number;
@@ -138,15 +139,25 @@ export class GameRoom {
     return this.spectatorQueue.length;
   }
 
+  public setCheatVision(socketId: string, enabled: boolean): void {
+    if (enabled) {
+      this.cheatSockets.add(socketId);
+    } else {
+      this.cheatSockets.delete(socketId);
+    }
+  }
+
   public removeSpectator(socketId: string): void {
     const existed = this.spectators.delete(socketId);
     this.spectatorQueue = this.spectatorQueue.filter((id) => id !== socketId);
+    this.cheatSockets.delete(socketId);
     if (existed) {
       this.notifyStateChange();
     }
   }
 
   public removePlayer(socketId: string): void {
+    this.cheatSockets.delete(socketId);
     const seat = this.players.findIndex((p) => p !== null && p.id === socketId);
     if (seat === -1) return;
 
@@ -185,6 +196,7 @@ export class GameRoom {
   }
 
   public handlePlayerLeave(socketId: string): { roomDestroyed: boolean; migratedHostId?: string } {
+    this.cheatSockets.delete(socketId);
     const seat = this.players.findIndex((p) => p !== null && p.id === socketId);
     const wasHost = this.hostId === socketId;
     let migratedHostId: string | undefined;
@@ -997,6 +1009,7 @@ export class GameRoom {
     const isSpectator = Boolean(
       socketId && (this.spectators.has(socketId) || socketId === '__spectator__')
     );
+    const hasCheatVision = Boolean(socketId && this.cheatSockets.has(socketId));
     const me = (!isSpectator && socketId)
       ? this.players.find((p) => p !== null && p.id === socketId)
       : undefined;
@@ -1009,7 +1022,7 @@ export class GameRoom {
     let openHands: Record<number, Tile[]> | undefined = undefined;
     let spectatorQueuePosition: number | undefined = undefined;
 
-    if (isSpectator) {
+    if (isSpectator || hasCheatVision) {
       openHands = {};
       for (let s = 0; s < this.capacity; s++) {
         const p = this.players[s];
@@ -1017,7 +1030,7 @@ export class GameRoom {
           openHands[s] = [...p.hand];
         }
       }
-      if (socketId && this.spectators.has(socketId)) {
+      if (isSpectator && socketId && this.spectators.has(socketId)) {
         spectatorQueuePosition = this.spectatorQueue.indexOf(socketId) + 1;
       }
     }
@@ -1209,6 +1222,7 @@ export class GameRoom {
       clearTimeout(this.botTimer);
       this.botTimer = null;
     }
+    this.cheatSockets.clear();
     this.onStateChange = undefined;
   }
 }

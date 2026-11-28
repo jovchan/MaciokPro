@@ -35,6 +35,7 @@ import {
   MahjongTileIcon,
   BookOpenIcon,
   LightbulbIcon,
+  EyeIcon,
 } from './components/icons.js';
 import {
   playTileClick,
@@ -85,6 +86,11 @@ export const App: React.FC = () => {
   const [audioMuted, setAudioMuted] = useState<boolean>(() => isMuted());
   const [howToPlayOpen, setHowToPlayOpen] = useState<boolean>(false);
   const [tileGuideOpen, setTileGuideOpen] = useState<boolean>(false);
+  const [cheatEnabled, setCheatEnabled] = useState<boolean>(false);
+  const [cheatModalOpen, setCheatModalOpen] = useState<boolean>(false);
+  const logoTapCountRef = useRef<number>(0);
+  const logoTapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const cheatSyncedRoomRef = useRef<string | null>(null);
 
   // Game hooks
   const localGame = useLocalGame({ nickname: profile.nickname });
@@ -122,6 +128,82 @@ export const App: React.FC = () => {
   const concealedKongs = isSingleplayer ? localGame.concealedKongs : socketGame.concealedKongs;
   const promotedKongs = isSingleplayer ? localGame.promotedKongs : socketGame.promotedKongs;
   const isSpectator = Boolean(currentGameState?.isSpectator);
+
+  // Cleanup secret logo tap reset timer on unmount
+  useEffect(() => {
+    return () => {
+      if (logoTapTimerRef.current) {
+        clearTimeout(logoTapTimerRef.current);
+        logoTapTimerRef.current = null;
+      }
+    };
+  }, []);
+
+  // Secret 15-tap logo sequence handler (3s rolling inactivity reset)
+  const handleBrandLogoTap = useCallback(() => {
+    if (logoTapTimerRef.current) {
+      clearTimeout(logoTapTimerRef.current);
+    }
+    logoTapCountRef.current += 1;
+    if (logoTapCountRef.current >= 15) {
+      logoTapCountRef.current = 0;
+      logoTapTimerRef.current = null;
+      setCheatModalOpen(true);
+      return;
+    }
+    logoTapTimerRef.current = setTimeout(() => {
+      logoTapCountRef.current = 0;
+      logoTapTimerRef.current = null;
+    }, 3000);
+  }, []);
+
+  // Confirm toggling cheat vision across Singleplayer & Multiplayer
+  const handleConfirmCheatToggle = useCallback(() => {
+    const next = !cheatEnabled;
+    setCheatEnabled(next);
+    setCheatModalOpen(false);
+    localGame.setCheatEnabled(next);
+    const mpRoomId = !isSingleplayer
+      ? (currentGameState?.roomId ?? socketGame.gameState?.roomId)
+      : undefined;
+    if (mpRoomId) {
+      cheatSyncedRoomRef.current = next ? mpRoomId : null;
+      void socketGame.toggleCheatView(next, mpRoomId);
+    } else if (!next) {
+      cheatSyncedRoomRef.current = null;
+    }
+  }, [
+    cheatEnabled,
+    isSingleplayer,
+    currentGameState?.roomId,
+    localGame,
+    socketGame,
+  ]);
+
+  // Automatically sync cheat vision to server when multiplayer room starts while cheats are enabled
+  useEffect(() => {
+    if (!cheatEnabled || isSingleplayer) {
+      cheatSyncedRoomRef.current = null;
+      return;
+    }
+    const mpState = currentGameState ?? socketGame.gameState;
+    if (
+      mpState?.roomId &&
+      (mpState.status === 'PLAYING' || mpState.status === 'CLAIM_PHASE') &&
+      !mpState.openHands &&
+      !mpState.isSpectator &&
+      cheatSyncedRoomRef.current !== mpState.roomId
+    ) {
+      cheatSyncedRoomRef.current = mpState.roomId;
+      void socketGame.toggleCheatView(true, mpState.roomId);
+    }
+  }, [
+    cheatEnabled,
+    isSingleplayer,
+    currentGameState,
+    socketGame.gameState,
+    socketGame.toggleCheatView,
+  ]);
 
   // Trigger turn haptic alert on transition to player turn
   const prevIsPlayerTurn = useRef(false);
@@ -598,7 +680,17 @@ export const App: React.FC = () => {
           zIndex: 40,
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
+        <div
+          data-testid="header-brand-logo"
+          onClick={handleBrandLogoTap}
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px',
+            minWidth: 0,
+            cursor: 'pointer',
+          }}
+        >
           <span style={{ color: '#f59e0b', display: 'flex', alignItems: 'center', flexShrink: 0 }}>
             <MahjongTileIcon size={18} />
           </span>
@@ -879,6 +971,95 @@ export const App: React.FC = () => {
           mode={currentGameState?.mode}
         />
 
+        {/* Secret Cheat Confirmation Modal */}
+        {cheatModalOpen && (
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={t(language, 'cheat.dialogLabel')}
+            data-testid="cheat-confirm-modal"
+            style={{
+              position: 'fixed',
+              inset: 0,
+              backgroundColor: 'rgba(0, 0, 0, 0.65)',
+              backdropFilter: 'blur(4px)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              zIndex: 110,
+              padding: '16px',
+            }}
+          >
+            <div
+              style={{
+                width: '100%',
+                maxWidth: '340px',
+                backgroundColor: '#112018',
+                border: '1px solid rgba(255, 255, 255, 0.12)',
+                borderRadius: '12px',
+                boxShadow: '0 16px 32px rgba(0, 0, 0, 0.5)',
+                padding: '24px',
+                color: '#f8fafc',
+                textAlign: 'center',
+              }}
+            >
+              <div style={{ marginBottom: '18px' }}>
+                <span style={{ display: 'inline-flex', color: '#f59e0b', marginBottom: '10px' }}>
+                  <EyeIcon size={24} color="#f59e0b" />
+                </span>
+                <h2
+                  style={{
+                    fontSize: '16px',
+                    fontWeight: 600,
+                    margin: 0,
+                    color: '#f8fafc',
+                  }}
+                >
+                  {cheatEnabled
+                    ? t(language, 'cheat.deactivatePrompt')
+                    : t(language, 'cheat.activatePrompt')}
+                </h2>
+              </div>
+              <div style={{ display: 'flex', gap: '10px' }}>
+                <button
+                  type="button"
+                  onClick={() => setCheatModalOpen(false)}
+                  style={{
+                    flex: 1,
+                    padding: '10px 14px',
+                    borderRadius: '8px',
+                    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+                    border: '1px solid rgba(255, 255, 255, 0.14)',
+                    color: '#e2e8f0',
+                    fontSize: '13px',
+                    fontWeight: 500,
+                    cursor: 'pointer',
+                  }}
+                >
+                  {t(language, 'common.no')}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleConfirmCheatToggle}
+                  style={{
+                    flex: 1,
+                    padding: '10px 14px',
+                    borderRadius: '8px',
+                    backgroundColor: '#d97706',
+                    border: '1px solid #f59e0b',
+                    color: '#ffffff',
+                    fontSize: '13px',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                  }}
+                >
+                  {t(language, 'common.yes')}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* View 1: Lobby */}
         {!isInGame && (
           <LobbyView
@@ -892,6 +1073,7 @@ export const App: React.FC = () => {
             onStartGame={() => socketGame.startGame()}
             onLeaveRoom={() => socketGame.leaveRoom()}
             onOpenHowToPlay={() => setHowToPlayOpen(true)}
+            onLogoTap={handleBrandLogoTap}
             hintsEnabled={guide.hintsEnabled}
             onToggleHints={guide.toggleHints}
             errorMessage={socketGame.error}
@@ -904,7 +1086,7 @@ export const App: React.FC = () => {
           <div
             role="region"
             aria-label={t(language, 'game.tableLabel')}
-            className={`mahjong-table ${isSpectator ? 'spectator-mode' : ''}`}
+            className={`mahjong-table ${isSpectator ? 'spectator-mode' : ''} ${cheatEnabled && !isSpectator ? 'table-cheat-open-hands' : ''}`.trim()}
             style={{
               flex: 1,
               height: '100%',
@@ -930,13 +1112,18 @@ export const App: React.FC = () => {
                     position="top"
                     isCurrentTurn={o.isCurrentTurn}
                     isDealer={o.isDealer}
-                    openHand={isSpectator ? currentGameState.openHands?.[o.opponent.seat] : undefined}
+                    openHand={
+                      isSpectator || cheatEnabled
+                        ? currentGameState.openHands?.[o.opponent.seat]
+                        : undefined
+                    }
                   />
                 ))}
             </div>
 
             {/* Middle Row: Left Opponent, Table Center, Right Opponent */}
             <div
+              className="table-middle-row"
               style={{
                 display: 'flex',
                 alignItems: 'center',
@@ -961,7 +1148,11 @@ export const App: React.FC = () => {
                       position="left"
                       isCurrentTurn={o.isCurrentTurn}
                       isDealer={o.isDealer}
-                      openHand={isSpectator ? currentGameState.openHands?.[o.opponent.seat] : undefined}
+                      openHand={
+                        isSpectator || cheatEnabled
+                          ? currentGameState.openHands?.[o.opponent.seat]
+                          : undefined
+                      }
                     />
                   ))}
               </div>
@@ -1016,7 +1207,11 @@ export const App: React.FC = () => {
                       position="right"
                       isCurrentTurn={o.isCurrentTurn}
                       isDealer={o.isDealer}
-                      openHand={isSpectator ? currentGameState.openHands?.[o.opponent.seat] : undefined}
+                      openHand={
+                        isSpectator || cheatEnabled
+                          ? currentGameState.openHands?.[o.opponent.seat]
+                          : undefined
+                      }
                     />
                   ))}
               </div>

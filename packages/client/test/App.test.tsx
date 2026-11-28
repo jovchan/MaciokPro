@@ -370,4 +370,141 @@ describe('App Integration', () => {
       expect(headerToggle.getAttribute('aria-pressed')).toBe('true');
     });
   });
+
+  describe('Secret 15-Tap Logo Cheat Code', () => {
+    it('opens cheat confirmation modal on 15th tap of header logo, reveals opponent open hands in Singleplayer, and deactivates on next 15 taps', () => {
+      localStorage.setItem('mahcok_nickname', 'CheatTester');
+      render(<App />);
+
+      // Start Singleplayer 4P
+      fireEvent.click(screen.getByText(/Singleplayer|Main Sendiri/i));
+      fireEvent.click(screen.getByRole('button', { name: /4 players|4 pemain/i }));
+
+      // Before cheats: no open hands and no cheat class
+      expect(screen.queryByTestId('open-hand-1')).toBeNull();
+      expect(screen.queryByTestId('open-hand-2')).toBeNull();
+      expect(screen.queryByTestId('open-hand-3')).toBeNull();
+      expect(document.querySelector('.table-cheat-open-hands')).toBeNull();
+
+      const headerLogo = screen.getByTestId('header-brand-logo');
+
+      // 14 taps must NOT open the cheat modal
+      for (let i = 0; i < 14; i++) {
+        fireEvent.click(headerLogo);
+      }
+      expect(screen.queryByTestId('cheat-confirm-modal')).toBeNull();
+
+      // 15th tap opens the cheat modal with "Activate cheats?"
+      fireEvent.click(headerLogo);
+      const modal = screen.getByTestId('cheat-confirm-modal');
+      expect(modal).toBeDefined();
+      expect(screen.getByText('Activate cheats?')).toBeDefined();
+
+      // Clicking Yes activates cheats and reveals all 3 opponents' open hands
+      fireEvent.click(screen.getByRole('button', { name: /^Yes$/i }));
+      expect(screen.queryByTestId('cheat-confirm-modal')).toBeNull();
+
+      expect(screen.getByTestId('open-hand-1')).toBeDefined();
+      expect(screen.getByTestId('open-hand-2')).toBeDefined();
+      expect(screen.getByTestId('open-hand-3')).toBeDefined();
+      expect(document.querySelector('.opponent-open-grid-2row')).not.toBeNull();
+      expect(document.querySelector('.opponent-open-tile-left')).not.toBeNull();
+      expect(document.querySelector('.opponent-open-tile-right')).not.toBeNull();
+      expect(document.querySelector('.mahjong-table.table-cheat-open-hands')).not.toBeNull();
+
+      // Tap 15 times again -> offers "Deactivate cheats?"
+      for (let i = 0; i < 15; i++) {
+        fireEvent.click(headerLogo);
+      }
+      expect(screen.getByTestId('cheat-confirm-modal')).toBeDefined();
+      expect(screen.getByText('Deactivate cheats?')).toBeDefined();
+
+      // Clicking Yes hides opponent open hands again
+      fireEvent.click(screen.getByRole('button', { name: /^Yes$/i }));
+      expect(screen.queryByTestId('cheat-confirm-modal')).toBeNull();
+      expect(screen.queryByTestId('open-hand-1')).toBeNull();
+      expect(screen.queryByTestId('open-hand-2')).toBeNull();
+      expect(screen.queryByTestId('open-hand-3')).toBeNull();
+      expect(document.querySelector('.table-cheat-open-hands')).toBeNull();
+    });
+
+    it('resets logo tap counter after 3 seconds of inactivity', () => {
+      vi.useFakeTimers();
+      try {
+        localStorage.setItem('mahcok_nickname', 'TimerTester');
+        render(<App />);
+
+        const lobbyLogo = screen.getByTestId('lobby-brand-logo');
+
+        // Tap 10 times, then wait > 3 seconds
+        for (let i = 0; i < 10; i++) {
+          fireEvent.click(lobbyLogo);
+        }
+        expect(screen.queryByTestId('cheat-confirm-modal')).toBeNull();
+
+        act(() => {
+          vi.advanceTimersByTime(3100);
+        });
+
+        // Tap 14 more times -> must still NOT trigger because counter was reset
+        for (let i = 0; i < 14; i++) {
+          fireEvent.click(lobbyLogo);
+        }
+        expect(screen.queryByTestId('cheat-confirm-modal')).toBeNull();
+
+        // 15th tap in the fresh window opens modal
+        fireEvent.click(lobbyLogo);
+        expect(screen.getByTestId('cheat-confirm-modal')).toBeDefined();
+        expect(screen.getByText('Activate cheats?')).toBeDefined();
+
+        // Clicking No closes without activating
+        fireEvent.click(screen.getByRole('button', { name: /^No$/i }));
+        expect(screen.queryByTestId('cheat-confirm-modal')).toBeNull();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('emits TOGGLE_CHEAT_VIEW in multiplayer when cheat is activated in Lobby and game starts', () => {
+      localStorage.setItem('mahcok_nickname', 'MPCheatTester');
+      render(<App />);
+
+      const lobbyLogo = screen.getByTestId('lobby-brand-logo');
+      for (let i = 0; i < 15; i++) {
+        fireEvent.click(lobbyLogo);
+      }
+      fireEvent.click(screen.getByRole('button', { name: /^Yes$/i }));
+
+      const t = (suit: any, val: any, idx = 0) => createTile(suit, val, idx);
+      const mpState: PublicTableState = {
+        roomId: 'CHEAT99',
+        mode: '4P',
+        status: 'PLAYING',
+        dealerSeat: 0,
+        currentTurnSeat: 0,
+        tableWind: 'east',
+        wallCount: 68,
+        lastDiscard: null,
+        lastDiscardSeat: null,
+        isSpectator: false,
+        mySeat: 0,
+        myHand: [t('wan', 1, 0), t('wan', 2, 0)],
+        opponents: [
+          { seat: 1, nickname: 'Opp1', isBot: false, tileCount: 13, melds: [], discards: [], winCount: 0, isConnected: true },
+          { seat: 2, nickname: 'Opp2', isBot: false, tileCount: 13, melds: [], discards: [], winCount: 0, isConnected: true },
+          { seat: 3, nickname: 'Opp3', isBot: false, tileCount: 13, melds: [], discards: [], winCount: 0, isConnected: true },
+        ],
+      };
+
+      act(() => {
+        socketHandlers['ROOM_STATE'](mpState);
+      });
+
+      expect(mockSocket.emit).toHaveBeenCalledWith(
+        'TOGGLE_CHEAT_VIEW',
+        { roomId: 'CHEAT99', enabled: true },
+        expect.any(Function)
+      );
+    });
+  });
 });

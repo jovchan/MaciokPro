@@ -47,6 +47,7 @@ export interface LobbyViewProps {
   onStartGame?: () => void;
   onLeaveRoom?: () => void;
   onOpenHowToPlay?: () => void;
+  onLogoTap?: () => void;
   hintsEnabled?: boolean;
   onToggleHints?: () => void;
   errorMessage?: string | null;
@@ -65,6 +66,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
   onStartGame,
   onLeaveRoom,
   onOpenHowToPlay,
+  onLogoTap,
   hintsEnabled = false,
   onToggleHints,
   errorMessage = null,
@@ -570,34 +572,45 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
           {/* Title Header with Parlor Tile Crest */}
           <div style={{ textAlign: 'center', marginBottom: '4px' }}>
             <div
+              data-testid="lobby-brand-logo"
+              onClick={onLogoTap}
               style={{
                 display: 'inline-flex',
+                flexDirection: 'column',
                 alignItems: 'center',
-                justifyContent: 'center',
-                width: 58,
-                height: 58,
-                borderRadius: '14px',
-                background: 'linear-gradient(135deg, rgba(217, 119, 6, 0.22) 0%, rgba(13, 95, 56, 0.25) 100%)',
-                border: '1px solid rgba(245, 158, 11, 0.35)',
-                boxShadow: '0 8px 20px -4px rgba(0, 0, 0, 0.5), inset 0 1px 1px rgba(255, 255, 255, 0.2)',
-                marginBottom: '12px',
+                cursor: 'pointer',
               }}
             >
-              <span style={{ fontSize: '30px', filter: 'drop-shadow(0 2px 6px rgba(0, 0, 0, 0.6))' }}>🀄</span>
+              <div
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  width: 58,
+                  height: 58,
+                  borderRadius: '14px',
+                  background: 'linear-gradient(135deg, rgba(217, 119, 6, 0.22) 0%, rgba(13, 95, 56, 0.25) 100%)',
+                  border: '1px solid rgba(245, 158, 11, 0.35)',
+                  boxShadow: '0 8px 20px -4px rgba(0, 0, 0, 0.5), inset 0 1px 1px rgba(255, 255, 255, 0.2)',
+                  marginBottom: '12px',
+                }}
+              >
+                <span style={{ fontSize: '30px', filter: 'drop-shadow(0 2px 6px rgba(0, 0, 0, 0.6))' }}>🀄</span>
+              </div>
+              <h1
+                style={{
+                  fontSize: '32px',
+                  fontWeight: 700,
+                  letterSpacing: '0.08em',
+                  color: '#f8fafc',
+                  margin: '0 0 6px 0',
+                  lineHeight: 1.1,
+                  textShadow: '0 2px 10px rgba(0, 0, 0, 0.5)',
+                }}
+              >
+                MaciokPro
+              </h1>
             </div>
-            <h1
-              style={{
-                fontSize: '32px',
-                fontWeight: 700,
-                letterSpacing: '0.08em',
-                color: '#f8fafc',
-                margin: '0 0 6px 0',
-                lineHeight: 1.1,
-                textShadow: '0 2px 10px rgba(0, 0, 0, 0.5)',
-              }}
-            >
-              MaciokPro
-            </h1>
             <p style={{ fontSize: '13px', color: '#94a3b8', margin: 0, letterSpacing: '0.02em' }}>
               {t(language, 'lobby.subtitle')}
             </p>

@@ -834,4 +834,67 @@ describe('Authoritative GameRoom Lifecycle', () => {
       expect(specLeave.roomDestroyed).toBe(true);
     });
   });
+
+  describe('Secret Cheat Vision (per-socket openHands)', () => {
+    it('reveals openHands ONLY to seated player with cheat vision enabled while keeping other seated players concealed', () => {
+      room.addPlayer('p0', 'Player 0');
+      room.addPlayer('p1', 'Player 1');
+      room.fillWithBots();
+      room.startGame();
+
+      // Initially neither seated player sees openHands
+      expect(room.getSanitizedState('p0').openHands).toBeUndefined();
+      expect(room.getSanitizedState('p1').openHands).toBeUndefined();
+
+      // Enable cheat vision for p0 only
+      room.setCheatVision('p0', true);
+
+      const p0State = room.getSanitizedState('p0');
+      expect(p0State.isSpectator).toBe(false);
+      expect(p0State.spectatorQueuePosition).toBeUndefined();
+      expect(p0State.mySeat).toBe(0);
+      expect(p0State.myHand!.length).toBeGreaterThanOrEqual(13);
+      expect(p0State.openHands).toBeDefined();
+      expect(Object.keys(p0State.openHands!)).toHaveLength(4);
+      for (let s = 0; s < 4; s++) {
+        expect(p0State.openHands![s].length).toBeGreaterThanOrEqual(13);
+      }
+
+      // p1 must STILL receive openHands: undefined
+      const p1State = room.getSanitizedState('p1');
+      expect(p1State.isSpectator).toBe(false);
+      expect(p1State.openHands).toBeUndefined();
+    });
+
+    it('revokes openHands when cheat vision is disabled or when player leaves/disconnects', () => {
+      room.addPlayer('p0', 'Player 0');
+      room.addPlayer('p1', 'Player 1');
+      room.fillWithBots();
+      room.startGame();
+
+      // Enable then disable for p0
+      room.setCheatVision('p0', true);
+      expect(room.getSanitizedState('p0').openHands).toBeDefined();
+
+      room.setCheatVision('p0', false);
+      expect(room.cheatSockets.has('p0')).toBe(false);
+      expect(room.getSanitizedState('p0').openHands).toBeUndefined();
+
+      // Enable for p1, then p1 leaves (disconnects)
+      room.setCheatVision('p1', true);
+      expect(room.cheatSockets.has('p1')).toBe(true);
+      expect(room.getSanitizedState('p1').openHands).toBeDefined();
+
+      room.handlePlayerLeave('p1');
+      expect(room.cheatSockets.has('p1')).toBe(false);
+      expect(room.getSanitizedState('p1').openHands).toBeUndefined();
+
+      // Also verify removePlayer cleans up cheatSockets
+      room.setCheatVision('p0', true);
+      expect(room.cheatSockets.has('p0')).toBe(true);
+      room.removePlayer('p0');
+      expect(room.cheatSockets.has('p0')).toBe(false);
+      expect(room.getSanitizedState('p0').openHands).toBeUndefined();
+    });
+  });
 });

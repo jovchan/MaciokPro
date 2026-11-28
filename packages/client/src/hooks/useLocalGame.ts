@@ -38,6 +38,8 @@ export interface UseLocalGameReturn {
   canAutoHu: boolean;
   concealedKongs: Tile[][];
   promotedKongs: { tile: Tile; meld: Meld }[];
+  cheatEnabled: boolean;
+  setCheatEnabled: (enabled: boolean) => void;
   startGame: (mode?: GameMode) => void;
   discardTile: (tileId: string) => void;
   claimAction: (action: ClaimActionType, tiles?: Tile[]) => void;
@@ -65,12 +67,19 @@ export class LocalGameEngine {
   public eligibleClaimants = new Map<number, ClaimOptions>();
   public botDelayMs: number = 0;
   public nickname: string = 'Kamu';
+  public cheatEnabled: boolean = false;
   public onStateChange?: () => void;
   private botTimer: any = null;
 
   constructor(options: LocalGameOptions = {}) {
     this.nickname = options.nickname?.trim() || 'Kamu';
     this.botDelayMs = options.botDelayMs ?? 400;
+  }
+
+  public setCheatEnabled(enabled: boolean): void {
+    if (this.cheatEnabled === enabled) return;
+    this.cheatEnabled = enabled;
+    this.notify();
   }
 
   public getSeatWind(seat: number): Wind {
@@ -447,6 +456,16 @@ export class LocalGameEngine {
     const humanClaimOptions =
       this.status === 'CLAIM_PHASE' ? this.eligibleClaimants.get(0) || null : null;
 
+    let openHands: Record<number, Tile[]> | undefined = undefined;
+    if (this.cheatEnabled) {
+      openHands = {};
+      for (let s = 0; s < this.capacity; s++) {
+        if (this.hands[s]) {
+          openHands[s] = [...this.hands[s]];
+        }
+      }
+    }
+
     return {
       roomId: 'LOCAL_SINGLEPLAYER',
       mode: this.mode,
@@ -464,6 +483,7 @@ export class LocalGameEngine {
       opponents,
       claimOptions: humanClaimOptions,
       roundResult: this.roundResult,
+      openHands,
     };
   }
 
@@ -866,6 +886,10 @@ export function useLocalGame(options: LocalGameOptions = {}): UseLocalGameReturn
     engineRef.current?.resetGame();
   }, []);
 
+  const setCheatEnabled = useCallback((enabled: boolean) => {
+    engineRef.current?.setCheatEnabled(enabled);
+  }, []);
+
   return {
     gameState,
     winStats: engine.winStats,
@@ -873,6 +897,8 @@ export function useLocalGame(options: LocalGameOptions = {}): UseLocalGameReturn
     canAutoHu,
     concealedKongs,
     promotedKongs,
+    cheatEnabled: engine.cheatEnabled,
+    setCheatEnabled,
     startGame,
     discardTile,
     claimAction,

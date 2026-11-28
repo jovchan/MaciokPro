@@ -60,6 +60,10 @@ export interface UseSocketGameReturn {
     options?: DeclareKongOptions
   ) => Promise<{ ok: boolean; error?: string }>;
   nextRound: (roomId?: string) => Promise<{ ok: boolean; error?: string }>;
+  toggleCheatView: (
+    enabled: boolean,
+    roomId?: string
+  ) => Promise<{ ok: boolean; enabled?: boolean; error?: string }>;
   leaveRoom: () => void;
   clearError: () => void;
 }
@@ -344,6 +348,34 @@ export function useSocketGame(options: SocketGameOptions = {}): UseSocketGameRet
     });
   }, []);
 
+  const toggleCheatView = useCallback(
+    (
+      enabled: boolean,
+      targetRoomId?: string
+    ): Promise<{ ok: boolean; enabled?: boolean; error?: string }> => {
+      return new Promise((resolve) => {
+        const socket = socketRef.current;
+        const roomId = targetRoomId || gameStateRef.current?.roomId;
+        if (!socket || !roomId) {
+          resolve({ ok: false, error: 'Missing socket or roomId' });
+          return;
+        }
+
+        socket.emit(
+          'TOGGLE_CHEAT_VIEW',
+          { roomId, enabled },
+          (res: { ok: boolean; enabled?: boolean; error?: string }) => {
+            if (!res?.ok && res?.error) {
+              setError(res.error);
+            }
+            resolve(res || { ok: false });
+          }
+        );
+      });
+    },
+    []
+  );
+
   const leaveRoom = useCallback(() => {
     const socket = socketRef.current;
     const roomId = gameStateRef.current?.roomId;
@@ -404,6 +436,7 @@ export function useSocketGame(options: SocketGameOptions = {}): UseSocketGameRet
     claimAction,
     declareKong,
     nextRound,
+    toggleCheatView,
     leaveRoom,
     clearError,
   };

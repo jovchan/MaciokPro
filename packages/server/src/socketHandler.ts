@@ -326,6 +326,40 @@ export function setupSocketHandlers(
     );
 
     socket.on(
+      'TOGGLE_CHEAT_VIEW',
+      (
+        data: { roomId?: string; enabled: boolean } = { enabled: false },
+        callback?: (res: { ok: boolean; enabled?: boolean; error?: string }) => void
+      ) => {
+        let room = data?.roomId ? rooms.get(data.roomId.toUpperCase()) : undefined;
+        if (!room && data?.roomId) {
+          room = rooms.get(data.roomId);
+        }
+        if (!room) {
+          for (const r of rooms.values()) {
+            if (
+              r.players.some((p) => p !== null && p.id === socket.id) ||
+              r.spectators.has(socket.id)
+            ) {
+              room = r;
+              break;
+            }
+          }
+        }
+
+        if (!room) {
+          callback?.({ ok: false, error: 'Room not found' });
+          return;
+        }
+
+        const enabled = Boolean(data?.enabled);
+        room.setCheatVision(socket.id, enabled);
+        io.to(socket.id).emit('ROOM_STATE', room.getSanitizedState(socket.id));
+        callback?.({ ok: true, enabled });
+      }
+    );
+
+    socket.on(
       'LEAVE_ROOM',
       (
         data?: { roomId?: string },
