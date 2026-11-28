@@ -9,8 +9,10 @@ import {
   PublicPlayerState,
 } from '@mahcok/shared';
 import { usePlayerProfile } from './hooks/usePlayerProfile.js';
+import { useLanguage } from './hooks/useLanguage.js';
 import { useLocalGame } from './hooks/useLocalGame.js';
 import { useSocketGame } from './hooks/useSocketGame.js';
+import { t } from './i18n/translations.js';
 import { NicknameModal } from './components/NicknameModal.js';
 import { LobbyView, WaitingRoomState } from './components/LobbyView.js';
 import { TableCenter } from './components/TableCenter.js';
@@ -43,6 +45,7 @@ export type AppView = 'lobby' | 'singleplayer' | 'multiplayer';
 
 export const App: React.FC = () => {
   const profile = usePlayerProfile();
+  const { language, setLanguage } = useLanguage();
   const [activeView, setActiveView] = useState<AppView>('lobby');
   const [selectedTileId, setSelectedTileId] = useState<string | null>(null);
   const [customHandOrder, setCustomHandOrder] = useState<Tile[] | null>(null);
@@ -282,7 +285,7 @@ export const App: React.FC = () => {
         ? [
             {
               seat: mySeat,
-              nickname: profile.nickname || 'Anda',
+              nickname: profile.nickname || t(language, 'common.you'),
               isBot: false,
               isHost: effectiveHostSeat === mySeat,
             },
@@ -304,7 +307,7 @@ export const App: React.FC = () => {
       canStart: allPlayers.length >= requiredSeats,
       tempo: socketGame.gameState.roomTempo,
     };
-  }, [socketGame.gameState, profile.nickname]);
+  }, [socketGame.gameState, profile.nickname, language]);
 
   // Compute map of player names and opponent positions for game table
   const playerNames = useMemo(() => {
@@ -312,7 +315,7 @@ export const App: React.FC = () => {
     if (!currentGameState) return names;
 
     if (currentGameState.mySeat !== undefined) {
-      names[currentGameState.mySeat] = profile.nickname || 'Anda';
+      names[currentGameState.mySeat] = profile.nickname || t(language, 'common.you');
     }
 
     currentGameState.opponents.forEach((opp) => {
@@ -320,7 +323,7 @@ export const App: React.FC = () => {
     });
 
     return names;
-  }, [currentGameState, profile.nickname]);
+  }, [currentGameState, profile.nickname, language]);
 
   // Position opponents: left, top, right, bottom
   const positionedOpponents = useMemo(() => {
@@ -480,8 +483,8 @@ export const App: React.FC = () => {
                 textOverflow: 'ellipsis',
               }}
             >
-              <span className="title-full">MaciokPro - Indonesian Mahjong</span>
-              <span className="title-short">MaciokPro</span>
+              <span className="title-full">{t(language, 'header.titleFull')}</span>
+              <span className="title-short">{t(language, 'header.titleShort')}</span>
             </h1>
             <span
               style={{
@@ -495,9 +498,9 @@ export const App: React.FC = () => {
             >
               {isInGame
                 ? isSingleplayer
-                  ? 'Singleplayer'
-                  : `Room ${currentGameState?.roomId}`
-                : 'Lobby'}
+                  ? t(language, 'lobby.singleplayer')
+                  : t(language, 'header.room', { roomId: currentGameState?.roomId ?? '' })
+                : t(language, 'header.lobby')}
             </span>
           </div>
         </div>
@@ -507,7 +510,7 @@ export const App: React.FC = () => {
           <button
             type="button"
             onClick={handleToggleAudio}
-            aria-label={audioMuted ? 'Mute Audio: Off' : 'Audio Sound: On'}
+            aria-label={t(language, audioMuted ? 'header.audioOffAria' : 'header.audioOnAria')}
             style={{
               padding: '5px 9px',
               borderRadius: '6px',
@@ -523,7 +526,9 @@ export const App: React.FC = () => {
             }}
           >
             {audioMuted ? <VolumeXIcon size={13} /> : <VolumeIcon size={13} />}
-            <span className="header-audio-text">{audioMuted ? 'Mute' : 'Audio'}</span>
+            <span className="header-audio-text">
+              {t(language, audioMuted ? 'header.audioOff' : 'header.audioOn')}
+            </span>
           </button>
 
           {/* Nickname / Change Name Button */}
@@ -532,7 +537,7 @@ export const App: React.FC = () => {
               <button
                 type="button"
                 onClick={() => profile.setIsEditing(true)}
-                title="Click to change nickname"
+                title={t(language, 'header.changeNicknameTitle')}
                 style={{
                   padding: '5px 9px',
                   borderRadius: '6px',
@@ -579,7 +584,7 @@ export const App: React.FC = () => {
               }}
             >
               <LogOutIcon size={12} />
-              <span>Leave Table</span>
+              <span>{t(language, 'header.leaveTable')}</span>
             </button>
           )}
         </div>
@@ -592,6 +597,8 @@ export const App: React.FC = () => {
           isOpen={profile.isEditing || !profile.hasProfile}
           initialNickname={profile.nickname}
           isInitial={!profile.hasProfile}
+          language={language}
+          onLanguageChange={setLanguage}
           onSave={(name) => {
             profile.setNickname(name);
             profile.setIsEditing(false);
@@ -608,7 +615,7 @@ export const App: React.FC = () => {
           <div
             role="dialog"
             aria-modal="true"
-            aria-label="Host Left Notification"
+            aria-label={t(language, 'hostLeft.dialogLabel')}
             style={{
               position: 'fixed',
               inset: 0,
@@ -639,7 +646,7 @@ export const App: React.FC = () => {
                   <LogOutIcon size={28} />
                 </span>
                 <h2 style={{ fontSize: '16px', fontWeight: 600, margin: '8px 0 4px 0', color: '#f8fafc' }}>
-                  Host has left the table. The game session has ended.
+                  {t(language, 'hostLeft.message')}
                 </h2>
               </div>
               <button
@@ -663,7 +670,7 @@ export const App: React.FC = () => {
                   transition: 'background 0.15s ease',
                 }}
               >
-                Exit to Lobby
+                {t(language, 'hostLeft.exitButton')}
               </button>
             </div>
           </div>
@@ -672,7 +679,7 @@ export const App: React.FC = () => {
         {/* View 1: Lobby */}
         {!isInGame && (
           <LobbyView
-            nickname={profile.nickname || 'Player'}
+            nickname={profile.nickname || t(language, 'common.player')}
             onChangeNickname={() => profile.setIsEditing(true)}
             onStartSingleplayer={handleStartSingleplayer}
             onCreateRoom={handleCreateRoom}
@@ -682,6 +689,7 @@ export const App: React.FC = () => {
             onStartGame={() => socketGame.startGame()}
             onLeaveRoom={() => socketGame.leaveRoom()}
             errorMessage={socketGame.error}
+            language={language}
           />
         )}
 
@@ -689,7 +697,7 @@ export const App: React.FC = () => {
         {isInGame && currentGameState && (
           <div
             role="region"
-            aria-label="Mahjong Game Table"
+            aria-label={t(language, 'game.tableLabel')}
             className={`mahjong-table ${isSpectator ? 'spectator-mode' : ''}`}
             style={{
               flex: 1,
@@ -784,6 +792,7 @@ export const App: React.FC = () => {
                   lastDiscardSeat={currentGameState.lastDiscardSeat}
                   discards={allDiscards}
                   playerNames={playerNames}
+                  language={language}
                 />
               </div>
 
@@ -838,11 +847,13 @@ export const App: React.FC = () => {
                 {/* Floating Spectator Status Banner */}
                 <div
                   role="status"
-                  aria-label="Spectator Status"
+                  aria-label={t(language, 'spectator.ariaLabel')}
                   className="spectator-banner"
                   data-testid="spectator-banner"
                 >
-                  Menonton Game (Antrean Masuk: #{currentGameState.spectatorQueuePosition ?? 1})
+                  {t(language, 'spectator.banner', {
+                    position: currentGameState.spectatorQueuePosition ?? 1,
+                  })}
                 </div>
               </div>
             ) : (
@@ -889,7 +900,12 @@ export const App: React.FC = () => {
                       }}
                     >
                       <TrashIcon size={13} />
-                      <span>Discard: {selectedTile.suit} {selectedTile.value}</span>
+                      <span>
+                        {t(language, 'game.discardTile', {
+                          suit: selectedTile.suit,
+                          value: selectedTile.value,
+                        })}
+                      </span>
                     </button>
                   )}
 
@@ -915,7 +931,12 @@ export const App: React.FC = () => {
                       }}
                     >
                       <BoxIcon size={13} />
-                      <span>Concealed Kong ({kongTiles[0].suit} {kongTiles[0].value})</span>
+                      <span>
+                        {t(language, 'game.concealedKong', {
+                          suit: kongTiles[0].suit,
+                          value: kongTiles[0].value,
+                        })}
+                      </span>
                     </button>
                   ))}
 
@@ -941,7 +962,12 @@ export const App: React.FC = () => {
                       }}
                     >
                       <PlusIcon size={13} />
-                      <span>Promoted Kong ({tile.suit} {tile.value})</span>
+                      <span>
+                        {t(language, 'game.promotedKong', {
+                          suit: tile.suit,
+                          value: tile.value,
+                        })}
+                      </span>
                     </button>
                   ))}
 
@@ -967,7 +993,7 @@ export const App: React.FC = () => {
                       }}
                     >
                       <MahjongTileIcon size={15} />
-                      <span>HU! (WIN)</span>
+                      <span>{t(language, 'game.huWin')}</span>
                     </button>
                   )}
                 </div>
@@ -1015,6 +1041,7 @@ export const App: React.FC = () => {
               onExit={handleLeaveGame}
               playerNames={playerNames}
               winStats={isSingleplayer ? localGame.winStats : {}}
+              language={language}
               canNextRound={
                 isSingleplayer ||
                 (isMultiplayer &&

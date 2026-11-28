@@ -2,6 +2,7 @@ import React from 'react';
 import { Tile, Wind } from '@mahcok/shared';
 import { TileView } from './TileView.js';
 import { BoxIcon } from './icons.js';
+import { Language, TranslationKey, t } from '../i18n/translations.js';
 
 export interface TableCenterProps {
   tableWind?: Wind;
@@ -14,14 +15,15 @@ export interface TableCenterProps {
   lastDiscardSeat?: number | null;
   discards?: Tile[] | Record<number, Tile[]>;
   playerNames?: Record<number, string>;
+  language?: Language;
   className?: string;
 }
 
-const WIND_LABELS: Record<Wind, { kanji: string; label: string }> = {
-  east: { kanji: '東', label: 'East' },
-  south: { kanji: '南', label: 'South' },
-  west: { kanji: '西', label: 'West' },
-  north: { kanji: '北', label: 'North' },
+const WIND_META: Record<Wind, { kanji: string; key: TranslationKey }> = {
+  east: { kanji: '東', key: 'wind.east' },
+  south: { kanji: '南', key: 'wind.south' },
+  west: { kanji: '西', key: 'wind.west' },
+  north: { kanji: '北', key: 'wind.north' },
 };
 
 export const TableCenter: React.FC<TableCenterProps> = ({
@@ -35,6 +37,7 @@ export const TableCenter: React.FC<TableCenterProps> = ({
   lastDiscardSeat = null,
   discards = [],
   playerNames = {},
+  language = 'en',
   className = '',
 }) => {
   // Normalize discards array
@@ -48,10 +51,11 @@ export const TableCenter: React.FC<TableCenterProps> = ({
   const isMyTurn = mySeat !== undefined && currentTurnSeat === mySeat;
   const currentTurnName =
     isMyTurn
-      ? 'Your Turn'
-      : playerNames[currentTurnSeat] || `Player ${currentTurnSeat + 1}`;
+      ? t(language, 'table.yourTurn')
+      : playerNames[currentTurnSeat] || t(language, 'common.playerNum', { num: currentTurnSeat + 1 });
 
-  const currentWindInfo = WIND_LABELS[tableWind] || { kanji: '東', label: 'East' };
+  const currentWindMeta = WIND_META[tableWind] || WIND_META.east;
+  const currentWindLabel = t(language, currentWindMeta.key);
 
   // Timer ring calculations
   const timerRadius = 16;
@@ -63,7 +67,7 @@ export const TableCenter: React.FC<TableCenterProps> = ({
   return (
     <div
       role="region"
-      aria-label="Mahjong Table Center"
+      aria-label={t(language, 'table.centerLabel')}
       className={`table-center flex flex-col items-center justify-center select-none ${className}`}
       style={{
         display: 'flex',
@@ -84,52 +88,56 @@ export const TableCenter: React.FC<TableCenterProps> = ({
           alignItems: 'center',
           justifyContent: 'space-between',
           width: '100%',
-          backgroundColor: 'rgba(15, 26, 20, 0.85)',
-          backdropFilter: 'blur(6px)',
-          border: '1px solid rgba(255, 255, 255, 0.08)',
-          borderRadius: '10px',
-          padding: '6px 14px',
-          boxShadow: '0 2px 8px rgba(0, 0, 0, 0.25)',
+          background: 'linear-gradient(135deg, rgba(22, 42, 32, 0.94) 0%, rgba(12, 24, 18, 0.94) 100%)',
+          backdropFilter: 'blur(8px)',
+          border: '1px solid rgba(255, 255, 255, 0.12)',
+          borderRadius: '12px',
+          padding: '8px 16px',
+          boxShadow: '0 4px 16px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.1)',
         }}
       >
         {/* Table Wind Badge */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
           <div
             style={{
-              width: 26,
-              height: 26,
-              borderRadius: '6px',
-              backgroundColor: 'rgba(217, 119, 6, 0.2)',
+              width: 30,
+              height: 30,
+              borderRadius: '8px',
+              background: 'linear-gradient(135deg, rgba(217, 119, 6, 0.3) 0%, rgba(217, 119, 6, 0.1) 100%)',
               color: '#fbbf24',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
               fontWeight: 600,
-              fontSize: '13px',
-              border: '1px solid rgba(217, 119, 6, 0.35)',
+              fontSize: '15px',
+              border: '1px solid rgba(245, 158, 11, 0.45)',
+              boxShadow: '0 2px 8px rgba(217, 119, 6, 0.25)',
             }}
           >
-            {currentWindInfo.kanji}
+            {currentWindMeta.kanji}
           </div>
           <div style={{ display: 'flex', flexDirection: 'column' }}>
-            <span style={{ fontSize: '10px', color: '#64748b', lineHeight: 1.2 }}>Ronde</span>
-            <span style={{ fontSize: '12px', fontWeight: 600, color: '#f3f4f6' }}>
-              {currentWindInfo.label}
+            <span style={{ fontSize: '10px', color: '#94a3b8', lineHeight: 1.2, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+              {t(language, 'table.round')}
+            </span>
+            <span style={{ fontSize: '13px', fontWeight: 600, color: '#f8fafc' }}>
+              {currentWindLabel}
             </span>
           </div>
         </div>
 
         {/* Turn Status & Timer */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
           <div style={{ textAlign: 'right' }}>
-            <span style={{ fontSize: '10px', color: '#64748b', display: 'block', lineHeight: 1.2 }}>
-              Giliran
+            <span style={{ fontSize: '10px', color: '#94a3b8', display: 'block', lineHeight: 1.2, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+              {t(language, 'table.turn')}
             </span>
             <span
               style={{
-                fontSize: '12px',
+                fontSize: '13px',
                 fontWeight: 600,
                 color: isMyTurn ? '#34d399' : '#e2e8f0',
+                textShadow: isMyTurn ? '0 0 8px rgba(52, 211, 153, 0.4)' : 'none',
               }}
             >
               {currentTurnName}
@@ -140,25 +148,25 @@ export const TableCenter: React.FC<TableCenterProps> = ({
             <div
               style={{
                 position: 'relative',
-                width: 34,
-                height: 34,
+                width: 36,
+                height: 36,
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
               }}
             >
-              <svg width="34" height="34" style={{ transform: 'rotate(-90deg)' }}>
+              <svg width="36" height="36" style={{ transform: 'rotate(-90deg)', filter: currentSecs <= 3 ? 'drop-shadow(0 0 4px #ef4444)' : 'none' }}>
                 <circle
-                  cx="17"
-                  cy="17"
+                  cx="18"
+                  cy="18"
                   r={timerRadius}
-                  stroke="rgba(255, 255, 255, 0.08)"
+                  stroke="rgba(255, 255, 255, 0.1)"
                   strokeWidth="2.5"
                   fill="transparent"
                 />
                 <circle
-                  cx="17"
-                  cy="17"
+                  cx="18"
+                  cy="18"
                   r={timerRadius}
                   stroke={currentSecs <= 3 ? '#ef4444' : '#10b981'}
                   strokeWidth="2.5"
@@ -166,15 +174,16 @@ export const TableCenter: React.FC<TableCenterProps> = ({
                   strokeDasharray={timerCircumference}
                   strokeDashoffset={timerOffset}
                   strokeLinecap="round"
+                  style={{ transition: 'stroke-dashoffset 0.8s linear, stroke 0.3s' }}
                 />
               </svg>
               <span
                 style={{
                   position: 'absolute',
-                  fontSize: '11px',
+                  fontSize: '12px',
                   fontWeight: 600,
                   fontVariantNumeric: 'tabular-nums',
-                  color: currentSecs <= 3 ? '#ef4444' : '#f3f4f6',
+                  color: currentSecs <= 3 ? '#f87171' : '#f8fafc',
                 }}
               >
                 {currentSecs}
@@ -184,11 +193,25 @@ export const TableCenter: React.FC<TableCenterProps> = ({
         </div>
 
         {/* Remaining Wall Count */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-          <BoxIcon size={14} color="#64748b" />
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <div
+            style={{
+              width: 26,
+              height: 26,
+              borderRadius: '6px',
+              backgroundColor: 'rgba(255, 255, 255, 0.06)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <BoxIcon size={14} color="#94a3b8" />
+          </div>
           <div style={{ display: 'flex', flexDirection: 'column' }}>
-            <span style={{ fontSize: '10px', color: '#64748b', lineHeight: 1.2 }}>Wall: Sisa</span>
-            <span style={{ fontSize: '13px', fontWeight: 600, color: '#f3f4f6', fontVariantNumeric: 'tabular-nums' }}>
+            <span style={{ fontSize: '10px', color: '#94a3b8', lineHeight: 1.2, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+              {t(language, 'table.wallRemaining')}
+            </span>
+            <span style={{ fontSize: '14px', fontWeight: 600, color: '#f8fafc', fontVariantNumeric: 'tabular-nums' }}>
               {wallCount}
             </span>
           </div>
@@ -203,9 +226,13 @@ export const TableCenter: React.FC<TableCenterProps> = ({
           minHeight: '100px',
           maxHeight: 'min(170px, 24vh)',
           overflowY: 'auto',
-          padding: '8px',
+          padding: '10px',
+          background: 'radial-gradient(ellipse at center, rgba(14, 32, 22, 0.7) 0%, rgba(8, 18, 12, 0.85) 100%)',
+          border: '1px solid rgba(255, 255, 255, 0.08)',
+          boxShadow: 'inset 0 2px 10px rgba(0, 0, 0, 0.55)',
+          borderRadius: '10px',
           display: 'grid',
-          gap: '4px',
+          gap: '5px',
           alignContent: 'start',
           justifyItems: 'center',
         }}
@@ -222,7 +249,7 @@ export const TableCenter: React.FC<TableCenterProps> = ({
               fontSize: '12px',
             }}
           >
-            Belum ada buangan
+            {t(language, 'table.noDiscards')}
           </div>
         ) : (
           flattenedDiscards.map((tile, idx) => {

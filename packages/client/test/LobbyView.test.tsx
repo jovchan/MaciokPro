@@ -68,7 +68,7 @@ describe('LobbyView Component', () => {
     const createRoomBtn = screen.getByRole('button', { name: /create room|buat room/i });
     fireEvent.click(createRoomBtn);
 
-    const fastTempoBtn = screen.getByRole('button', { name: /cepat/i });
+    const fastTempoBtn = screen.getByRole('button', { name: /^(fast|cepat)/i });
     fireEvent.click(fastTempoBtn);
 
     const mode3pBtn = screen.getByRole('button', { name: /3 players|3 pemain|3p/i });

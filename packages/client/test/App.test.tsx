@@ -185,7 +185,7 @@ describe('App Integration', () => {
       // 1. Spectator status banner
       const banner = screen.getByTestId('spectator-banner');
       expect(banner).toBeDefined();
-      expect(screen.getByText(/Menonton Game \(Antrean Masuk: #2\)/i)).toBeDefined();
+      expect(screen.getByText(/Spectating Game \(Queue: #2\)|Menonton Game \(Antrean Masuk: #2\)/i)).toBeDefined();
 
       // 2. Open hands for all 4 seats are rendered
       expect(screen.getByTestId('open-hand-0')).toBeDefined();
@@ -254,7 +254,7 @@ describe('App Integration', () => {
       });
 
       // Default queue position #1
-      expect(screen.getByText(/Menonton Game \(Antrean Masuk: #1\)/i)).toBeDefined();
+      expect(screen.getByText(/Spectating Game \(Queue: #1\)|Menonton Game \(Antrean Masuk: #1\)/i)).toBeDefined();
 
       // Top is omitted in 3P mode
       expect(document.querySelector('.opponent-top')).toBeNull();

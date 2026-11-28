@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { UserIcon } from './icons.js';
+import { Language, TranslationKey, t } from '../i18n/translations.js';
 
 export interface NicknameModalProps {
   isOpen: boolean;
@@ -7,6 +8,8 @@ export interface NicknameModalProps {
   onSave: (nickname: string) => void;
   onClose?: () => void;
   isInitial?: boolean;
+  language?: Language;
+  onLanguageChange?: (lang: Language) => void;
   className?: string;
 }
 
@@ -16,14 +19,16 @@ export const NicknameModal: React.FC<NicknameModalProps> = ({
   onSave,
   onClose,
   isInitial = false,
+  language = 'en',
+  onLanguageChange,
   className = '',
 }) => {
   const [nickname, setNickname] = useState(initialNickname);
-  const [error, setError] = useState<string | null>(null);
+  const [errorKey, setErrorKey] = useState<TranslationKey | null>(null);
 
   useEffect(() => {
     setNickname(initialNickname);
-    setError(null);
+    setErrorKey(null);
   }, [initialNickname, isOpen]);
 
   if (!isOpen) {
@@ -34,14 +39,14 @@ export const NicknameModal: React.FC<NicknameModalProps> = ({
     if (e) e.preventDefault();
     const trimmed = nickname.trim();
     if (!trimmed) {
-      setError('Nickname cannot be empty.');
+      setErrorKey('nickname.errorEmpty');
       return;
     }
     if (trimmed.length > 16) {
-      setError('Nickname maximum 16 characters.');
+      setErrorKey('nickname.errorTooLong');
       return;
     }
-    setError(null);
+    setErrorKey(null);
     onSave(trimmed);
   };
 
@@ -49,7 +54,7 @@ export const NicknameModal: React.FC<NicknameModalProps> = ({
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Set Nickname"
+      aria-label={t(language, 'nickname.dialogLabel')}
       className={`fixed inset-0 z-50 flex items-center justify-center animate-fade-in ${className}`}
       style={{
         position: 'fixed',
@@ -80,22 +85,85 @@ export const NicknameModal: React.FC<NicknameModalProps> = ({
             <UserIcon size={22} color="#f59e0b" strokeWidth={1.5} />
           </div>
           <h2 style={{ fontSize: '18px', fontWeight: 600, margin: '4px 0 2px 0' }}>
-            {isInitial ? 'Enter Nickname' : 'Change Nickname'}
+            {t(language, isInitial ? 'nickname.titleInitial' : 'nickname.titleEdit')}
           </h2>
           <p style={{ fontSize: '13px', color: '#94a3b8', margin: 0 }}>
-            {isInitial
-              ? 'Set your display nickname before playing.'
-              : 'Choose a new nickname visible to other players.'}
+            {t(language, isInitial ? 'nickname.subtitleInitial' : 'nickname.subtitleEdit')}
           </p>
         </div>
 
         <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+          {/* Language Segmented Toggle (Left = English default, Right = Indonesia) */}
+          <div>
+            <span
+              style={{
+                display: 'block',
+                fontSize: '12px',
+                fontWeight: 600,
+                color: '#cbd5e1',
+                marginBottom: '6px',
+              }}
+            >
+              {t(language, 'nickname.languageLabel')}
+            </span>
+            <div
+              role="group"
+              aria-label="Language"
+              style={{
+                display: 'grid',
+                gridTemplateColumns: '1fr 1fr',
+                gap: '6px',
+                backgroundColor: '#0c1611',
+                padding: '3px',
+                borderRadius: '8px',
+                border: '1px solid rgba(255, 255, 255, 0.1)',
+              }}
+            >
+              <button
+                type="button"
+                aria-pressed={language === 'en'}
+                onClick={() => onLanguageChange?.('en')}
+                style={{
+                  padding: '7px 10px',
+                  borderRadius: '6px',
+                  border: 'none',
+                  cursor: 'pointer',
+                  fontSize: '13px',
+                  fontWeight: language === 'en' ? 600 : 500,
+                  backgroundColor: language === 'en' ? 'rgba(217, 119, 6, 0.25)' : 'transparent',
+                  color: language === 'en' ? '#f59e0b' : '#94a3b8',
+                  transition: 'background 0.15s ease, color 0.15s ease',
+                }}
+              >
+                English
+              </button>
+              <button
+                type="button"
+                aria-pressed={language === 'id'}
+                onClick={() => onLanguageChange?.('id')}
+                style={{
+                  padding: '7px 10px',
+                  borderRadius: '6px',
+                  border: 'none',
+                  cursor: 'pointer',
+                  fontSize: '13px',
+                  fontWeight: language === 'id' ? 600 : 500,
+                  backgroundColor: language === 'id' ? 'rgba(217, 119, 6, 0.25)' : 'transparent',
+                  color: language === 'id' ? '#f59e0b' : '#94a3b8',
+                  transition: 'background 0.15s ease, color 0.15s ease',
+                }}
+              >
+                Indonesia
+              </button>
+            </div>
+          </div>
+
           <div>
             <label
               htmlFor="nickname-input"
               style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: '#cbd5e1', marginBottom: '4px' }}
             >
-              Nickname (Max 16 Characters)
+              {t(language, 'nickname.inputLabel')}
             </label>
             <input
               id="nickname-input"
@@ -103,9 +171,9 @@ export const NicknameModal: React.FC<NicknameModalProps> = ({
               value={nickname}
               onChange={(e) => {
                 setNickname(e.target.value);
-                if (error) setError(null);
+                if (errorKey) setErrorKey(null);
               }}
-              placeholder="Your nickname..."
+              placeholder={t(language, 'nickname.placeholder')}
               maxLength={16}
               autoFocus
               style={{
@@ -113,16 +181,16 @@ export const NicknameModal: React.FC<NicknameModalProps> = ({
                 padding: '10px 14px',
                 borderRadius: '6px',
                 backgroundColor: '#0c1611',
-                border: error ? '1px solid #ef4444' : '1px solid rgba(255, 255, 255, 0.15)',
+                border: errorKey ? '1px solid #ef4444' : '1px solid rgba(255, 255, 255, 0.15)',
                 color: '#f8fafc',
                 fontSize: '15px',
                 outline: 'none',
                 boxSizing: 'border-box',
               }}
             />
-            {error && (
+            {errorKey && (
               <span style={{ fontSize: '12px', color: '#ef4444', marginTop: '4px', display: 'block' }}>
-                {error}
+                {t(language, errorKey)}
               </span>
             )}
           </div>
@@ -143,7 +211,7 @@ export const NicknameModal: React.FC<NicknameModalProps> = ({
                   cursor: 'pointer',
                 }}
               >
-                Cancel
+                {t(language, 'common.cancel')}
               </button>
             )}
             <button
@@ -159,7 +227,7 @@ export const NicknameModal: React.FC<NicknameModalProps> = ({
                 cursor: 'pointer',
               }}
             >
-              {isInitial ? 'Save & Play' : 'Save'}
+              {t(language, isInitial ? 'nickname.saveAndPlay' : 'nickname.save')}
             </button>
           </div>
         </form>

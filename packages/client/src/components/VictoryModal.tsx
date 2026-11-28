@@ -2,6 +2,7 @@ import React from 'react';
 import { RoundResult, Tile } from '@mahcok/shared';
 import { TileView } from './TileView.js';
 import { TrophyIcon, ScaleIcon, ArrowRightIcon, LogOutIcon } from './icons.js';
+import { Language, t } from '../i18n/translations.js';
 
 export interface VictoryModalProps {
   isOpen: boolean;
@@ -11,6 +12,7 @@ export interface VictoryModalProps {
   playerNames?: Record<number, string>;
   winStats?: Record<number, number>;
   winningHand?: Tile[];
+  language?: Language;
   className?: string;
   canNextRound?: boolean;
 }
@@ -23,6 +25,7 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
   playerNames = {},
   winStats = {},
   winningHand = [],
+  language = 'en',
   className = '',
   canNextRound = true,
 }) => {
@@ -33,19 +36,19 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
   const { isDraw, winnerSeat, discarderSeat, winningTile, isTsumo, taiBreakdown } = roundResult;
   const winnerName =
     winnerSeat !== undefined
-      ? playerNames[winnerSeat] || `Player ${winnerSeat + 1}`
-      : 'Player';
+      ? playerNames[winnerSeat] || t(language, 'common.playerNum', { num: winnerSeat + 1 })
+      : t(language, 'common.player');
 
   const discarderName =
     discarderSeat !== undefined
-      ? playerNames[discarderSeat] || `Player ${discarderSeat + 1}`
+      ? playerNames[discarderSeat] || t(language, 'common.playerNum', { num: discarderSeat + 1 })
       : undefined;
 
   return (
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Round Results"
+      aria-label={t(language, 'victory.dialogLabel')}
       className={`victory-modal-overlay fixed inset-0 z-50 flex items-center justify-center animate-fade-in ${className}`}
       style={{
         position: 'fixed',
@@ -64,61 +67,64 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
         style={{
           width: '100%',
           maxWidth: '520px',
-          backgroundColor: '#112018',
-          border: '1px solid rgba(255, 255, 255, 0.12)',
-          borderRadius: '12px',
-          boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.7)',
-          padding: '24px',
+          background: 'linear-gradient(135deg, #14261c 0%, #0c1812 100%)',
+          border: '1px solid rgba(255, 255, 255, 0.16)',
+          borderRadius: '16px',
+          boxShadow: '0 25px 60px -10px rgba(0, 0, 0, 0.8), inset 0 1px 0 rgba(255, 255, 255, 0.15)',
+          padding: '28px',
           color: '#f8fafc',
           maxHeight: '90vh',
           overflowY: 'auto',
           display: 'flex',
           flexDirection: 'column',
-          gap: '16px',
+          gap: '18px',
         }}
       >
         {/* Banner Announcement */}
         <div style={{ textAlign: 'center' }}>
           {isDraw ? (
             <div>
-              <div style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: 48, height: 48, borderRadius: '12px', backgroundColor: 'rgba(217, 119, 6, 0.12)', border: '1px solid rgba(217, 119, 6, 0.3)', marginBottom: '8px' }}>
-                <ScaleIcon size={26} color="#f59e0b" strokeWidth={1.5} />
-              </div>
-              <h2
-                style={{
-                  fontSize: '20px',
-                  fontWeight: 600,
-                  color: '#facc15',
-                  margin: '4px 0 0 0',
-                }}
-              >
-                Round Draw (Huang Zhuang)
-              </h2>
-              <p style={{ fontSize: '13px', color: '#94a3b8', margin: '4px 0 0 0' }}>
-                The wall tiles have been exhausted without any player reaching Hu.
-              </p>
-            </div>
-          ) : (
-            <div>
-              <div style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: 48, height: 48, borderRadius: '12px', backgroundColor: 'rgba(217, 119, 6, 0.12)', border: '1px solid rgba(217, 119, 6, 0.3)', marginBottom: '8px' }}>
-                <TrophyIcon size={26} color="#f59e0b" strokeWidth={1.5} />
+              <div style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: 56, height: 56, borderRadius: '14px', background: 'linear-gradient(135deg, rgba(217, 119, 6, 0.25) 0%, rgba(217, 119, 6, 0.08) 100%)', border: '1px solid rgba(245, 158, 11, 0.4)', boxShadow: '0 4px 16px rgba(217, 119, 6, 0.25)', marginBottom: '10px' }}>
+                <ScaleIcon size={28} color="#fbbf24" strokeWidth={1.5} />
               </div>
               <h2
                 style={{
                   fontSize: '22px',
                   fontWeight: 600,
-                  color: '#f87171',
+                  color: '#fbbf24',
                   margin: '4px 0 0 0',
+                  letterSpacing: '0.02em',
                 }}
               >
-                {winnerName} HU!
+                {t(language, 'victory.drawTitle')}
               </h2>
-              <p style={{ fontSize: '14px', color: '#cbd5e1', margin: '4px 0 0 0' }}>
+              <p style={{ fontSize: '13px', color: '#94a3b8', margin: '6px 0 0 0' }}>
+                {t(language, 'victory.drawDesc')}
+              </p>
+            </div>
+          ) : (
+            <div>
+              <div style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: 56, height: 56, borderRadius: '14px', background: 'linear-gradient(135deg, rgba(217, 119, 6, 0.3) 0%, rgba(220, 38, 38, 0.2) 100%)', border: '1px solid rgba(245, 158, 11, 0.5)', boxShadow: '0 6px 20px rgba(217, 119, 6, 0.35)', marginBottom: '10px' }}>
+                <TrophyIcon size={30} color="#fbbf24" strokeWidth={1.5} />
+              </div>
+              <h2
+                style={{
+                  fontSize: '26px',
+                  fontWeight: 600,
+                  color: '#fca5a5',
+                  textShadow: '0 2px 12px rgba(220, 38, 38, 0.4)',
+                  margin: '4px 0 0 0',
+                  letterSpacing: '0.04em',
+                }}
+              >
+                {t(language, 'victory.winnerTitle', { winner: winnerName })}
+              </h2>
+              <p style={{ fontSize: '14px', color: '#e2e8f0', fontWeight: 500, margin: '6px 0 0 0' }}>
                 {isTsumo
-                  ? 'Self-Draw Win (Tsumo)'
+                  ? t(language, 'victory.winTsumo')
                   : discarderName
-                  ? `Discard Win off ${discarderName}`
-                  : 'Discard Win'}
+                  ? t(language, 'victory.winDiscardOff', { player: discarderName })
+                  : t(language, 'victory.winDiscard')}
               </p>
             </div>
           )}
@@ -137,8 +143,8 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
               borderRadius: '8px',
             }}
           >
-            <span style={{ fontSize: '12px', fontWeight: 700, color: '#94a3b8' }}>
-              Winning Tiles:
+            <span style={{ fontSize: '12px', fontWeight: 600, color: '#94a3b8' }}>
+              {t(language, 'victory.winningTiles')}
             </span>
             <div
               style={{
@@ -181,11 +187,11 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
                 alignItems: 'center',
               }}
             >
-              <span style={{ fontSize: '13px', fontWeight: 800, color: '#fef08a' }}>
-                Tai (Fa) Points Breakdown
+              <span style={{ fontSize: '13px', fontWeight: 600, color: '#fef08a' }}>
+                {t(language, 'victory.taiTitle')}
               </span>
-              <span style={{ fontSize: '14px', fontWeight: 900, color: '#facc15' }}>
-                {taiBreakdown.totalTai} Tai
+              <span style={{ fontSize: '14px', fontWeight: 600, color: '#facc15' }}>
+                {t(language, 'victory.taiTotal', { total: taiBreakdown.totalTai })}
               </span>
             </div>
 
@@ -204,11 +210,11 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
                       style={{
                         padding: '8px 12px',
                         textAlign: 'right',
-                        fontWeight: 700,
+                        fontWeight: 600,
                         color: '#facc15',
                       }}
                     >
-                      +{item.tai} Tai
+                      {t(language, 'victory.taiItem', { tai: item.tai })}
                     </td>
                   </tr>
                 ))}
@@ -230,18 +236,18 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
             <span
               style={{
                 fontSize: '12px',
-                fontWeight: 800,
+                fontWeight: 600,
                 color: '#94a3b8',
                 display: 'block',
                 marginBottom: '6px',
               }}
             >
-              Session Stats (Total Wins)
+              {t(language, 'victory.sessionStats')}
             </span>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
               {Object.entries(winStats).map(([seatStr, wins]) => {
                 const s = Number(seatStr);
-                const name = playerNames[s] || `Player ${s + 1}`;
+                const name = playerNames[s] || t(language, 'common.playerNum', { num: s + 1 });
                 return (
                   <div
                     key={s}
@@ -303,7 +309,7 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
               }}
             >
               <LogOutIcon size={15} />
-              <span>Exit</span>
+              <span>{t(language, 'victory.exit')}</span>
             </button>
           )}
 
@@ -314,30 +320,33 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
             style={{
               display: 'inline-flex',
               alignItems: 'center',
-              gap: '6px',
-              padding: '10px 26px',
-              borderRadius: '8px',
-              backgroundColor: canNextRound ? '#15803d' : '#334155',
+              gap: '8px',
+              padding: '11px 28px',
+              borderRadius: '10px',
+              background: canNextRound ? 'linear-gradient(135deg, #16a34a 0%, #15803d 100%)' : '#334155',
               color: canNextRound ? '#ffffff' : '#94a3b8',
               fontSize: '14px',
-              fontWeight: 500,
-              border: 'none',
+              fontWeight: 600,
+              border: canNextRound ? '1px solid rgba(255, 255, 255, 0.2)' : 'none',
+              boxShadow: canNextRound ? '0 4px 14px rgba(22, 163, 74, 0.45)' : 'none',
               cursor: canNextRound ? 'pointer' : 'not-allowed',
               transition: 'all 0.15s ease',
               opacity: canNextRound ? 1 : 0.7,
             }}
             onMouseEnter={(e) => {
               if (canNextRound) {
-                e.currentTarget.style.backgroundColor = '#166534';
+                e.currentTarget.style.transform = 'translateY(-1px)';
+                e.currentTarget.style.boxShadow = '0 6px 18px rgba(22, 163, 74, 0.55)';
               }
             }}
             onMouseLeave={(e) => {
               if (canNextRound) {
-                e.currentTarget.style.backgroundColor = '#15803d';
+                e.currentTarget.style.transform = 'translateY(0)';
+                e.currentTarget.style.boxShadow = '0 4px 14px rgba(22, 163, 74, 0.45)';
               }
             }}
           >
-            <span>{canNextRound ? 'Next Round' : 'Waiting for Host...'}</span>
+            <span>{t(language, canNextRound ? 'victory.nextRound' : 'victory.waitingHost')}</span>
             {canNextRound && <ArrowRightIcon size={15} />}
           </button>
         </div>

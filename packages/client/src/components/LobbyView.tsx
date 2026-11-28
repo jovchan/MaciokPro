@@ -16,6 +16,7 @@ import {
   ArrowRightIcon,
   PlusIcon,
 } from './icons.js';
+import { Language, t } from '../i18n/translations.js';
 
 export interface WaitingRoomPlayer {
   seat: number;
@@ -44,6 +45,7 @@ export interface LobbyViewProps {
   onStartGame?: () => void;
   onLeaveRoom?: () => void;
   errorMessage?: string | null;
+  language?: Language;
   className?: string;
 }
 
@@ -58,6 +60,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
   onStartGame,
   onLeaveRoom,
   errorMessage = null,
+  language = 'en',
   className = '',
 }) => {
   const [singleplayerModalOpen, setSingleplayerModalOpen] = useState(false);
@@ -89,7 +92,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
   return (
     <div
       role="region"
-      aria-label="Game Lobby"
+      aria-label={t(language, 'lobby.regionLabel')}
       className={`lobby-container flex flex-col items-center justify-center ${className}`}
       style={{
         display: 'flex',
@@ -140,7 +143,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
           </div>
           <div>
             <span style={{ fontSize: '11px', color: '#64748b', display: 'block', lineHeight: 1.2 }}>
-              Pemain
+              {t(language, 'common.player')}
             </span>
             <span style={{ fontSize: '14px', fontWeight: 600, color: '#f8fafc' }}>
               {nickname}
@@ -151,7 +154,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
         <button
           type="button"
           onClick={onChangeNickname}
-          aria-label="Change Name"
+          aria-label={t(language, 'lobby.changeName')}
           style={{
             display: 'inline-flex',
             alignItems: 'center',
@@ -168,7 +171,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
           }}
         >
           <EditIcon size={13} />
-          <span>Change Name</span>
+          <span>{t(language, 'lobby.changeName')}</span>
         </button>
       </div>
 
@@ -219,9 +222,9 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                 fontWeight: 600,
               }}
             >
-              Waiting Room ({waitingRoomState.mode}
+              {t(language, 'waiting.title')} ({waitingRoomState.mode}
               {waitingRoomState.tempo
-                ? ` • ${waitingRoomState.tempo === 'fast' ? 'Cepat' : 'Santai'}`
+                ? ` • ${t(language, waitingRoomState.tempo === 'fast' ? 'waiting.tempoFast' : 'waiting.tempoCasual')}`
                 : ''}
               )
             </span>
@@ -237,7 +240,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
               <h2
                 style={{
                   fontSize: '28px',
-                  fontWeight: 700,
+                  fontWeight: 600,
                   color: '#fbbf24',
                   letterSpacing: '0.1em',
                   margin: 0,
@@ -273,7 +276,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                 }}
               >
                 {copied ? <CheckIcon size={12} /> : <CopyIcon size={12} />}
-                <span>{copied ? 'Copied!' : 'Copy Code'}</span>
+                <span>{t(language, copied ? 'waiting.copied' : 'waiting.copyCode')}</span>
               </button>
             </div>
           </div>
@@ -281,8 +284,10 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
           {/* Seat List */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
             <span style={{ fontSize: '12px', fontWeight: 500, color: '#94a3b8' }}>
-              Kursi Pemain ({waitingRoomState.players.length} /{' '}
-              {waitingRoomState.mode === '3P' ? 3 : 4}):
+              {t(language, 'waiting.seats', {
+                count: waitingRoomState.players.length,
+                max: waitingRoomState.mode === '3P' ? 3 : 4,
+              })}
             </span>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
               {Array.from({ length: waitingRoomState.mode === '3P' ? 3 : 4 }).map((_, seatIdx) => {
@@ -334,7 +339,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                           overflow: 'hidden',
                         }}
                       >
-                        {player ? player.nickname : `Seat ${seatIdx + 1} (Empty)`}
+                        {player ? player.nickname : t(language, 'waiting.emptySeat', { num: seatIdx + 1 })}
                       </span>
                       {player && (
                         <span
@@ -347,7 +352,16 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                           }}
                         >
                           {player.isHost && <CrownIcon size={11} />}
-                          <span>{player.isHost ? 'Host' : player.isBot ? 'Bot' : 'Pemain'}</span>
+                          <span>
+                            {t(
+                              language,
+                              player.isHost
+                                ? 'waiting.roleHost'
+                                : player.isBot
+                                ? 'waiting.roleBot'
+                                : 'waiting.rolePlayer'
+                            )}
+                          </span>
                         </span>
                       )}
                     </div>
@@ -391,7 +405,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                       }}
                     >
                       <PlusIcon size={14} />
-                      <span>Add AI Bot</span>
+                      <span>{t(language, 'waiting.addBot')}</span>
                     </button>
                   )}
                 {onStartGame && (() => {
@@ -424,7 +438,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                       }}
                     >
                       <PlayIcon size={14} />
-                      <span>Start Game</span>
+                      <span>{t(language, 'waiting.startGame')}</span>
                     </button>
                   );
                 })()}
@@ -452,7 +466,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                 }}
               >
                 <LogOutIcon size={13} />
-                <span>Leave Room</span>
+                <span>{t(language, 'waiting.leaveRoom')}</span>
               </button>
             )}
           </div>
@@ -492,7 +506,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
               MaciokPro
             </h1>
             <p style={{ fontSize: '13px', color: '#94a3b8', margin: 0, letterSpacing: '0.02em' }}>
-              Traditional Indonesian Mahjong • 3P & 4P
+              {t(language, 'lobby.subtitle')}
             </p>
           </div>
 
@@ -552,10 +566,10 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                 </div>
                 <div>
                   <span style={{ fontSize: '16px', fontWeight: 600, display: 'block', color: '#f8fafc', letterSpacing: '0.01em' }}>
-                    Singleplayer
+                    {t(language, 'lobby.singleplayer')}
                   </span>
                   <span style={{ fontSize: '12px', color: '#94a3b8' }}>
-                    Latihan offline melawan AI Bot
+                    {t(language, 'lobby.singleplayerDesc')}
                   </span>
                 </div>
               </div>
@@ -610,10 +624,10 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                 </div>
                 <div>
                   <span style={{ fontSize: '16px', fontWeight: 600, display: 'block', color: '#f8fafc', letterSpacing: '0.01em' }}>
-                    Create Room
+                    {t(language, 'lobby.createRoom')}
                   </span>
                   <span style={{ fontSize: '12px', color: '#94a3b8' }}>
-                    Buat room online dan undang teman
+                    {t(language, 'lobby.createRoomDesc')}
                   </span>
                 </div>
               </div>
@@ -646,13 +660,13 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                   <LinkIcon size={14} />
                 </div>
                 <span style={{ fontSize: '14px', fontWeight: 600, color: '#f1f5f9', letterSpacing: '0.01em' }}>
-                  Join Room
+                  {t(language, 'lobby.joinRoom')}
                 </span>
               </div>
               <form onSubmit={handleJoinSubmit} style={{ display: 'flex', gap: '10px' }}>
                 <input
                   type="text"
-                  placeholder="KODE ROOM (MISAL: ROOM12)"
+                  placeholder={t(language, 'lobby.roomCodePlaceholder')}
                   value={roomCodeInput}
                   onChange={(e) => setRoomCodeInput(e.target.value)}
                   style={{
@@ -694,7 +708,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                     e.currentTarget.style.boxShadow = '0 2px 8px rgba(217, 119, 6, 0.4)';
                   }}
                 >
-                  Join Room
+                  {t(language, 'lobby.joinRoom')}
                 </button>
               </form>
             </div>
@@ -732,7 +746,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
             }}
           >
             <h3 style={{ fontSize: '16px', fontWeight: 600, color: '#f8fafc', margin: '0 0 16px 0' }}>
-              Select Singleplayer Mode
+              {t(language, 'lobby.selectSingleplayerMode')}
             </h3>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
               <button
@@ -753,7 +767,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                   transition: 'background 0.15s ease',
                 }}
               >
-                4 Players (4P) - Standard
+                {t(language, 'lobby.mode4p')}
               </button>
               <button
                 type="button"
@@ -773,7 +787,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                   transition: 'background 0.15s ease',
                 }}
               >
-                3 Players (3P) - Fast
+                {t(language, 'lobby.mode3p')}
               </button>
               <button
                 type="button"
@@ -790,7 +804,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                   marginTop: '4px',
                 }}
               >
-                Cancel
+                {t(language, 'common.cancel')}
               </button>
             </div>
           </div>
@@ -827,7 +841,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
             }}
           >
             <h3 style={{ fontSize: '16px', fontWeight: 600, color: '#f8fafc', margin: '0 0 16px 0' }}>
-              Create Room
+              {t(language, 'lobby.createRoom')}
             </h3>
 
             {/* Tempo Selector */}
@@ -843,11 +857,11 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                   marginBottom: '6px',
                 }}
               >
-                Tempo Permainan
+                {t(language, 'lobby.tempoLabel')}
               </label>
               <div
                 role="group"
-                aria-label="Room Tempo"
+                aria-label={t(language, 'lobby.tempoGroupAria')}
                 style={{
                   display: 'grid',
                   gridTemplateColumns: '1fr 1fr',
@@ -879,8 +893,8 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                     gap: '2px',
                   }}
                 >
-                  <span style={{ fontWeight: 600 }}>Santai (60s / 20s)</span>
-                  <span style={{ fontSize: '10px', opacity: 0.8 }}>Rekomendasi</span>
+                  <span style={{ fontWeight: 600 }}>{t(language, 'lobby.tempoCasual')}</span>
+                  <span style={{ fontSize: '10px', opacity: 0.8 }}>{t(language, 'lobby.tempoCasualSub')}</span>
                 </button>
                 <button
                   type="button"
@@ -903,8 +917,8 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                     gap: '2px',
                   }}
                 >
-                  <span style={{ fontWeight: 600 }}>Cepat (30s / 10s)</span>
-                  <span style={{ fontSize: '10px', opacity: 0.8 }}>Kompetitif</span>
+                  <span style={{ fontWeight: 600 }}>{t(language, 'lobby.tempoFast')}</span>
+                  <span style={{ fontSize: '10px', opacity: 0.8 }}>{t(language, 'lobby.tempoFastSub')}</span>
                 </button>
               </div>
             </div>
@@ -921,7 +935,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                   display: 'block',
                 }}
               >
-                Pilih Mode
+                {t(language, 'lobby.selectMode')}
               </label>
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
@@ -943,7 +957,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                   transition: 'background 0.15s ease',
                 }}
               >
-                4 Players (4P) - Standard
+                {t(language, 'lobby.mode4p')}
               </button>
               <button
                 type="button"
@@ -963,7 +977,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                   transition: 'background 0.15s ease',
                 }}
               >
-                3 Players (3P) - Fast
+                {t(language, 'lobby.mode3p')}
               </button>
               <button
                 type="button"
@@ -980,7 +994,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                   marginTop: '4px',
                 }}
               >
-                Cancel
+                {t(language, 'common.cancel')}
               </button>
             </div>
           </div>
