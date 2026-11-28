@@ -19,17 +19,35 @@ export const ClaimOverlay: React.FC<ClaimOverlayProps> = ({
 }) => {
   const [selectingChow, setSelectingChow] = useState(false);
 
+  const { canPong, canKong, canChow, canHu, validChows = [] } = options;
+
+  const optionsSignature = JSON.stringify({
+    canPong: Boolean(canPong),
+    canKong: Boolean(canKong),
+    canChow: Boolean(canChow),
+    canHu: Boolean(canHu),
+    chows: validChows.map((pair) => pair.map((tile) => tile.id)),
+  });
+
   useEffect(() => {
     setSelectingChow(false);
-  }, [options]);
-
-  const { canPong, canKong, canChow, canHu, validChows = [] } = options;
+  }, [optionsSignature]);
 
   // If no actions can be taken, don't render overlay
   const hasAnyAction = canPong || canKong || canChow || canHu;
   if (!hasAnyAction) {
     return null;
   }
+
+  const claimButtonBaseStyle: React.CSSProperties = {
+    minHeight: '44px',
+    minWidth: '64px',
+    padding: '10px 16px',
+    touchAction: 'manipulation',
+    WebkitTapHighlightColor: 'transparent',
+    cursor: 'pointer',
+    transition: 'all 0.15s ease',
+  };
 
   // Circular progress calculations
   const radius = 18;
@@ -66,7 +84,7 @@ export const ClaimOverlay: React.FC<ClaimOverlayProps> = ({
         marginRight: 'auto',
         width: 'max-content',
         maxWidth: 'calc(100vw - 20px)',
-        zIndex: 60,
+        zIndex: 80,
       }}
     >
       <div
@@ -149,14 +167,14 @@ export const ClaimOverlay: React.FC<ClaimOverlayProps> = ({
                 aria-label={`Select Chow combination ${idx + 1}`}
                 onClick={() => handleSelectChowOption(chowPair)}
                 style={{
+                  ...claimButtonBaseStyle,
                   display: 'flex',
                   alignItems: 'center',
-                  gap: '2px',
-                  padding: '4px 6px',
+                  justifyContent: 'center',
+                  gap: '4px',
                   backgroundColor: '#1e293b',
                   border: '1px solid #3b82f6',
-                  borderRadius: '6px',
-                  cursor: 'pointer',
+                  borderRadius: '8px',
                 }}
               >
                 {chowPair.map((t) => (
@@ -168,14 +186,13 @@ export const ClaimOverlay: React.FC<ClaimOverlayProps> = ({
               type="button"
               onClick={() => setSelectingChow(false)}
               style={{
-                padding: '6px 12px',
+                ...claimButtonBaseStyle,
                 borderRadius: '8px',
                 backgroundColor: '#374151',
                 color: '#e5e7eb',
-                fontSize: '12px',
-                fontWeight: 600,
-                border: 'none',
-                cursor: 'pointer',
+                fontSize: '13px',
+                fontWeight: 500,
+                border: '1px solid rgba(255, 255, 255, 0.12)',
               }}
             >
               Cancel
@@ -191,7 +208,7 @@ export const ClaimOverlay: React.FC<ClaimOverlayProps> = ({
                 type="button"
                 onClick={() => onAction('hu')}
                 style={{
-                  padding: '8px 18px',
+                  ...claimButtonBaseStyle,
                   borderRadius: '8px',
                   backgroundColor: '#b91c1c',
                   color: '#ffffff',
@@ -199,8 +216,7 @@ export const ClaimOverlay: React.FC<ClaimOverlayProps> = ({
                   fontWeight: 600,
                   letterSpacing: '0.04em',
                   border: '1px solid rgba(255, 255, 255, 0.2)',
-                  boxShadow: '0 2px 8px rgba(185, 28, 28, 0.4)',
-                  cursor: 'pointer',
+                  boxShadow: '0 2px 8px rgba(0, 0, 0, 0.35)',
                 }}
               >
                 HU
@@ -212,7 +228,7 @@ export const ClaimOverlay: React.FC<ClaimOverlayProps> = ({
                 type="button"
                 onClick={() => onAction('pong')}
                 style={{
-                  padding: '8px 16px',
+                  ...claimButtonBaseStyle,
                   borderRadius: '8px',
                   backgroundColor: '#1d4ed8',
                   color: '#ffffff',
@@ -220,7 +236,6 @@ export const ClaimOverlay: React.FC<ClaimOverlayProps> = ({
                   fontWeight: 600,
                   letterSpacing: '0.03em',
                   border: '1px solid rgba(255, 255, 255, 0.15)',
-                  cursor: 'pointer',
                 }}
               >
                 PONG
@@ -232,7 +247,7 @@ export const ClaimOverlay: React.FC<ClaimOverlayProps> = ({
                 type="button"
                 onClick={() => onAction('kong')}
                 style={{
-                  padding: '8px 16px',
+                  ...claimButtonBaseStyle,
                   borderRadius: '8px',
                   backgroundColor: '#6d28d9',
                   color: '#ffffff',
@@ -240,7 +255,6 @@ export const ClaimOverlay: React.FC<ClaimOverlayProps> = ({
                   fontWeight: 600,
                   letterSpacing: '0.03em',
                   border: '1px solid rgba(255, 255, 255, 0.15)',
-                  cursor: 'pointer',
                 }}
               >
                 KONG
@@ -252,7 +266,7 @@ export const ClaimOverlay: React.FC<ClaimOverlayProps> = ({
                 type="button"
                 onClick={handleChowClick}
                 style={{
-                  padding: '8px 16px',
+                  ...claimButtonBaseStyle,
                   borderRadius: '8px',
                   backgroundColor: '#047857',
                   color: '#ffffff',
@@ -260,7 +274,6 @@ export const ClaimOverlay: React.FC<ClaimOverlayProps> = ({
                   fontWeight: 600,
                   letterSpacing: '0.03em',
                   border: '1px solid rgba(255, 255, 255, 0.15)',
-                  cursor: 'pointer',
                 }}
               >
                 CHOW
@@ -271,14 +284,13 @@ export const ClaimOverlay: React.FC<ClaimOverlayProps> = ({
               type="button"
               onClick={() => onAction('pass')}
               style={{
-                padding: '8px 16px',
+                ...claimButtonBaseStyle,
                 borderRadius: '8px',
                 backgroundColor: '#334155',
                 color: '#e2e8f0',
                 fontSize: '14px',
                 fontWeight: 600,
                 border: '1px solid rgba(255, 255, 255, 0.12)',
-                cursor: 'pointer',
               }}
             >
               PASS

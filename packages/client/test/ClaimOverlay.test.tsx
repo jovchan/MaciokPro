@@ -164,4 +164,54 @@ describe('ClaimOverlay Component', () => {
     const normalSpan = screen.getByText('10');
     expect(normalSpan.style.color).toBe('rgb(243, 244, 246)'); // #f3f4f6
   });
+
+  it('preserves Chow combination selector across timer re-renders with fresh options object references', () => {
+    const validChows = [
+      [createTile('tong', 1, 0), createTile('tong', 2, 0)],
+      [createTile('tong', 4, 0), createTile('tong', 5, 0)],
+    ];
+    const onAction = vi.fn();
+    const { rerender } = render(
+      <ClaimOverlay
+        options={{ canPong: false, canKong: false, canChow: true, canHu: false, validChows }}
+        secondsLeft={20}
+        onAction={onAction}
+      />
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /CHOW/i }));
+    expect(screen.getByLabelText('Select Chow combination 1')).toBeDefined();
+
+    // Simulate 1-second server tick producing a new options object with identical contents
+    rerender(
+      <ClaimOverlay
+        options={{
+          canPong: false,
+          canKong: false,
+          canChow: true,
+          canHu: false,
+          validChows: validChows.map((pair) => [...pair]),
+        }}
+        secondsLeft={19}
+        onAction={onAction}
+      />
+    );
+
+    expect(screen.getByLabelText('Select Chow combination 1')).toBeDefined();
+  });
+
+  it('uses iOS-friendly 44px minimum touch target height and touch-action manipulation on claim buttons', () => {
+    render(
+      <ClaimOverlay
+        options={{ canPong: true, canKong: true, canChow: true, canHu: true }}
+        onAction={vi.fn()}
+      />
+    );
+
+    for (const label of [/HU/i, /PONG/i, /KONG/i, /CHOW/i, /PASS/i]) {
+      const btn = screen.getByRole('button', { name: label });
+      expect(btn.style.minHeight).toBe('44px');
+      expect(btn.style.touchAction).toBe('manipulation');
+    }
+  });
 });

@@ -669,6 +669,12 @@ button:active:not(:disabled) {
     flex-wrap: wrap !important;
     justify-content: center !important;
   }
+
+  /* Elevate ClaimOverlay cleanly above the 2-row hand rack on iOS/mobile portrait */
+  .claim-overlay-container {
+    bottom: clamp(190px, 27dvh, 240px) !important;
+    z-index: 80 !important;
+  }
 }
 
 /* Spectator God-Eye Open Hand Styles */
