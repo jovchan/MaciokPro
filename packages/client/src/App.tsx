@@ -8,6 +8,7 @@ import {
   PublicTableState,
   PublicPlayerState,
   RoomNotice,
+  TurnNudgePayload,
 } from '@mahcok/shared';
 import { usePlayerProfile } from './hooks/usePlayerProfile.js';
 import { useLanguage } from './hooks/useLanguage.js';
@@ -37,6 +38,7 @@ import {
   BookOpenIcon,
   LightbulbIcon,
   EyeIcon,
+  BellIcon,
 } from './components/icons.js';
 import {
   playTileClick,
@@ -109,11 +111,16 @@ export const App: React.FC = () => {
   const [spectateError, setSpectateError] = useState<string | null>(null);
   const [cheatEnabled, setCheatEnabled] = useState<boolean>(false);
   const [cheatModalOpen, setCheatModalOpen] = useState<boolean>(false);
+  const [localNudge, setLocalNudge] = useState<TurnNudgePayload | null>(null);
+  const [nudgeCooldown, setNudgeCooldown] = useState<boolean>(false);
   const [isMobileViewport, setIsMobileViewport] = useState<boolean>(() =>
     typeof window !== 'undefined' ? window.innerWidth <= 640 : false
   );
   const logoTapCountRef = useRef<number>(0);
   const logoTapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const localNudgeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const nudgeCooldownTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastSoundedNudgeIdRef = useRef<string | null>(null);
   const cheatSyncedRoomRef = useRef<string | null>(null);
   const cheatSyncInFlightRef = useRef<boolean>(false);
   const cheatSyncRequestIdRef = useRef<number>(0);
@@ -171,16 +178,35 @@ export const App: React.FC = () => {
   const concealedKongs = isSingleplayer ? localGame.concealedKongs : socketGame.concealedKongs;
   const promotedKongs = isSingleplayer ? localGame.promotedKongs : socketGame.promotedKongs;
   const isSpectator = Boolean(currentGameState?.isSpectator);
+  const currentNudge = isMultiplayer ? socketGame.activeNudge : localNudge;
 
-  // Cleanup secret logo tap reset timer on unmount
+  // Cleanup secret logo tap and nudge timers on unmount
   useEffect(() => {
     return () => {
       if (logoTapTimerRef.current) {
         clearTimeout(logoTapTimerRef.current);
         logoTapTimerRef.current = null;
       }
+      if (localNudgeTimerRef.current) {
+        clearTimeout(localNudgeTimerRef.current);
+        localNudgeTimerRef.current = null;
+      }
+      if (nudgeCooldownTimerRef.current) {
+        clearTimeout(nudgeCooldownTimerRef.current);
+        nudgeCooldownTimerRef.current = null;
+      }
     };
   }, []);
+
+  // Play sound & optional turn haptic when a turn nudge emote arrives
+  useEffect(() => {
+    if (!currentNudge || currentNudge.id === lastSoundedNudgeIdRef.current) return;
+    lastSoundedNudgeIdRef.current = currentNudge.id;
+    playTileClick();
+    if (!isSpectator && currentNudge.targetSeat === currentGameState?.mySeat) {
+      triggerHaptic('turn');
+    }
+  }, [currentNudge?.id, currentNudge?.targetSeat, isSpectator, currentGameState?.mySeat]);
 
   // Secret 15-tap logo sequence handler (3s rolling inactivity reset)
   const handleBrandLogoTap = useCallback(() => {
@@ -494,6 +520,16 @@ export const App: React.FC = () => {
   const handleLeaveGame = useCallback(() => {
     setCustomHandOrder(null);
     setTileGuideOpen(false);
+    if (localNudgeTimerRef.current) {
+      clearTimeout(localNudgeTimerRef.current);
+      localNudgeTimerRef.current = null;
+    }
+    setLocalNudge(null);
+    if (nudgeCooldownTimerRef.current) {
+      clearTimeout(nudgeCooldownTimerRef.current);
+      nudgeCooldownTimerRef.current = null;
+    }
+    setNudgeCooldown(false);
     cheatSyncRequestIdRef.current += 1;
     cheatSyncedRoomRef.current = null;
     cheatSyncInFlightRef.current = false;
@@ -611,6 +647,57 @@ export const App: React.FC = () => {
 
     return names;
   }, [currentGameState, profile.nickname, language]);
+
+  // Turn Nudge Emote handler (Multiplayer & Singleplayer)
+  const handleNudgeTurn = useCallback(() => {
+    if (nudgeCooldown || !isInGame || !currentGameState) return;
+    if (currentGameState.status !== 'PLAYING' && currentGameState.status !== 'CLAIM_PHASE') return;
+
+    setNudgeCooldown(true);
+    if (nudgeCooldownTimerRef.current) {
+      clearTimeout(nudgeCooldownTimerRef.current);
+    }
+    nudgeCooldownTimerRef.current = setTimeout(() => {
+      nudgeCooldownTimerRef.current = null;
+      setNudgeCooldown(false);
+    }, 2500);
+
+    if (isMultiplayer) {
+      void socketGame.nudgeTurn(currentGameState.roomId);
+      return;
+    }
+
+    const now = Date.now();
+    const targetSeat = currentGameState.currentTurnSeat;
+    const targetNickname =
+      playerNames[targetSeat] || t(language, 'common.playerNum', { num: targetSeat + 1 });
+    const fromNickname = profile.nickname || t(language, 'common.you');
+
+    setLocalNudge({
+      id: `${now}-${Math.random().toString(36).slice(2, 7)}`,
+      fromNickname,
+      targetSeat,
+      targetNickname,
+      timestamp: now,
+    });
+
+    if (localNudgeTimerRef.current) {
+      clearTimeout(localNudgeTimerRef.current);
+    }
+    localNudgeTimerRef.current = setTimeout(() => {
+      localNudgeTimerRef.current = null;
+      setLocalNudge(null);
+    }, 3000);
+  }, [
+    nudgeCooldown,
+    isInGame,
+    currentGameState,
+    isMultiplayer,
+    socketGame,
+    playerNames,
+    language,
+    profile.nickname,
+  ]);
 
   // Position opponents: left, top, right, bottom
   const positionedOpponents = useMemo(() => {
@@ -889,6 +976,39 @@ export const App: React.FC = () => {
               <EyeIcon size={14} />
             </button>
           )}
+
+          {/* In-Game Turn Nudge Emote Button */}
+          {isInGame &&
+            (currentGameState?.status === 'PLAYING' ||
+              currentGameState?.status === 'CLAIM_PHASE') && (
+              <button
+                type="button"
+                data-testid="turn-nudge-btn"
+                onClick={handleNudgeTurn}
+                disabled={nudgeCooldown}
+                aria-label={t(language, 'nudge.buttonAria')}
+                title={t(language, 'nudge.buttonTitle')}
+                style={{
+                  padding: '5px 8px',
+                  borderRadius: '6px',
+                  backgroundColor: nudgeCooldown
+                    ? 'rgba(255, 255, 255, 0.03)'
+                    : 'rgba(245, 158, 11, 0.12)',
+                  border: nudgeCooldown
+                    ? '1px solid rgba(255, 255, 255, 0.08)'
+                    : '1px solid rgba(245, 158, 11, 0.35)',
+                  color: nudgeCooldown ? '#64748b' : '#f59e0b',
+                  cursor: nudgeCooldown ? 'not-allowed' : 'pointer',
+                  opacity: nudgeCooldown ? 0.55 : 1,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  transition: 'opacity 0.15s ease, background-color 0.15s ease',
+                }}
+              >
+                <BellIcon size={14} />
+              </button>
+            )}
 
           {/* In-Game Hints Toggle Button (SVG-only, zero text) */}
           {isInGame && (
@@ -1404,6 +1524,49 @@ export const App: React.FC = () => {
               boxSizing: 'border-box',
             }}
           >
+            {/* Floating Turn Nudge Callout Toast */}
+            {currentNudge && (
+              <div
+                data-testid="turn-nudge-toast"
+                role="status"
+                aria-live="polite"
+                style={{
+                  position: 'fixed',
+                  top: '54px',
+                  left: '50%',
+                  transform: 'translateX(-50%)',
+                  zIndex: 76,
+                  pointerEvents: 'none',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '7px',
+                  padding: '6px 14px',
+                  borderRadius: '999px',
+                  backgroundColor: '#112018',
+                  border: '1px solid rgba(245, 158, 11, 0.45)',
+                  color: '#fef3c7',
+                  fontSize: '12px',
+                  fontWeight: 500,
+                  lineHeight: 1.3,
+                  boxShadow: '0 6px 18px rgba(0, 0, 0, 0.45)',
+                  whiteSpace: 'nowrap',
+                  maxWidth: 'calc(100vw - 24px)',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                }}
+              >
+                <BellIcon size={14} color="#f59e0b" style={{ flexShrink: 0 }} />
+                <span>
+                  {!isSpectator && currentNudge.targetSeat === currentGameState?.mySeat
+                    ? t(language, 'nudge.toastYourTurn', { from: currentNudge.fromNickname })
+                    : t(language, 'nudge.toastMessage', {
+                        from: currentNudge.fromNickname,
+                        target: currentNudge.targetNickname,
+                      })}
+                </span>
+              </div>
+            )}
+
             {/* Top-Right Compact Room Activity Notices */}
             {isMultiplayer && socketGame.notices.length > 0 && (
               <div
@@ -1458,6 +1621,7 @@ export const App: React.FC = () => {
                     position="top"
                     isCurrentTurn={o.isCurrentTurn}
                     isDealer={o.isDealer}
+                    isNudged={Boolean(currentNudge && currentNudge.targetSeat === o.opponent.seat)}
                     openHand={
                       isSpectator || cheatEnabled
                         ? currentGameState.openHands?.[o.opponent.seat]
@@ -1497,6 +1661,7 @@ export const App: React.FC = () => {
                       position="left"
                       isCurrentTurn={o.isCurrentTurn}
                       isDealer={o.isDealer}
+                      isNudged={Boolean(currentNudge && currentNudge.targetSeat === o.opponent.seat)}
                       openHand={
                         isSpectator || cheatEnabled
                           ? currentGameState.openHands?.[o.opponent.seat]
@@ -1559,6 +1724,7 @@ export const App: React.FC = () => {
                       position="right"
                       isCurrentTurn={o.isCurrentTurn}
                       isDealer={o.isDealer}
+                      isNudged={Boolean(currentNudge && currentNudge.targetSeat === o.opponent.seat)}
                       openHand={
                         isSpectator || cheatEnabled
                           ? currentGameState.openHands?.[o.opponent.seat]
@@ -1596,6 +1762,7 @@ export const App: React.FC = () => {
                       position="bottom"
                       isCurrentTurn={o.isCurrentTurn}
                       isDealer={o.isDealer}
+                      isNudged={Boolean(currentNudge && currentNudge.targetSeat === o.opponent.seat)}
                       openHand={currentGameState.openHands?.[o.opponent.seat]}
                       language={language}
                     />

@@ -7,6 +7,7 @@ import {
   RoomTempo,
   RoomNotice,
   RoomNoticeType,
+  TurnNudgePayload,
 } from '@mahcok/shared';
 
 export function emitRoomNotice(
@@ -57,6 +58,9 @@ export function setupSocketHandlers(
   io: Server,
   rooms: Map<string, GameRoom> = new Map<string, GameRoom>()
 ): { rooms: Map<string, GameRoom> } {
+  const lastNudgeAt = new Map<string, number>();
+  const NUDGE_COOLDOWN_MS = 2500;
+
   io.on('connection', (socket: Socket) => {
     const handleCreateRoom = (
       data: { mode?: GameMode; nickname?: string; tempo?: RoomTempo; clientId?: string } = {},
@@ -485,6 +489,76 @@ export function setupSocketHandlers(
     );
 
     socket.on(
+      'NUDGE_TURN',
+      (
+        data: { roomId?: string } = {},
+        callback?: (res: { ok: boolean; error?: string; cooldownMs?: number }) => void
+      ) => {
+        const rawRoomId = typeof data?.roomId === 'string' ? data.roomId.trim().toUpperCase() : undefined;
+        let room = rawRoomId ? rooms.get(rawRoomId) : undefined;
+        if (!room) {
+          for (const r of rooms.values()) {
+            if (
+              r.players.some((p) => p !== null && !p.isBot && p.id === socket.id) ||
+              r.spectators.has(socket.id)
+            ) {
+              room = r;
+              break;
+            }
+          }
+        }
+
+        if (!room) {
+          callback?.({ ok: false, error: 'Room not found' });
+          return;
+        }
+
+        const activeHuman = room.players.find((p) => p !== null && !p.isBot && p.id === socket.id);
+        const spectator = room.spectators.get(socket.id);
+        const isMember = Boolean(activeHuman || spectator);
+        if (!isMember) {
+          callback?.({ ok: false, error: 'Player not in room' });
+          return;
+        }
+
+        if (room.status !== 'PLAYING' && room.status !== 'CLAIM_PHASE') {
+          callback?.({ ok: false, error: 'Game is not active' });
+          return;
+        }
+
+        const now = Date.now();
+        const prev = lastNudgeAt.get(socket.id) ?? 0;
+        const elapsed = now - prev;
+        if (elapsed < NUDGE_COOLDOWN_MS) {
+          callback?.({
+            ok: false,
+            error: 'Cooldown active',
+            cooldownMs: NUDGE_COOLDOWN_MS - elapsed,
+          });
+          return;
+        }
+
+        const fromNickname = activeHuman?.nickname || spectator?.nickname || 'Player';
+        const targetSeat = room.currentTurnSeat;
+        const targetNickname =
+          room.players[targetSeat]?.nickname || `Player ${targetSeat + 1}`;
+
+        lastNudgeAt.set(socket.id, now);
+
+        const payload: TurnNudgePayload = {
+          id: `${now}-${Math.random().toString(36).slice(2, 7)}`,
+          fromNickname,
+          targetSeat,
+          targetNickname,
+          timestamp: now,
+        };
+
+        io.to(room.id).emit('TURN_NUDGE', payload);
+        callback?.({ ok: true });
+      }
+    );
+
+    socket.on(
       'LEAVE_ROOM',
       (
         data?: { roomId?: string },
@@ -535,6 +609,7 @@ export function setupSocketHandlers(
     );
 
     socket.on('disconnect', () => {
+      lastNudgeAt.delete(socket.id);
       for (const [roomId, room] of rooms.entries()) {
         const isPlayer = room.players.some((p) => p !== null && !p.isBot && p.id === socket.id);
         const isSpectator = room.spectators.has(socket.id);

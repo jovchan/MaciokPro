@@ -16,6 +16,7 @@ export interface OpponentViewProps {
   position: 'left' | 'top' | 'right' | 'bottom';
   isCurrentTurn?: boolean;
   isDealer?: boolean;
+  isNudged?: boolean;
   seatWind?: Wind;
   className?: string;
   openHand?: Tile[];
@@ -29,6 +30,7 @@ export const OpponentView: React.FC<OpponentViewProps> = ({
   position,
   isCurrentTurn = false,
   isDealer = false,
+  isNudged = false,
   seatWind,
   className = '',
   openHand,
@@ -100,6 +102,7 @@ export const OpponentView: React.FC<OpponentViewProps> = ({
     <div
       role="region"
       aria-label={`Opponent ${nickname}`}
+      data-nudged={isNudged ? 'true' : undefined}
       className={`opponent-view opponent-${position} ${canOpenPeekPopover ? 'opponent-cheat-peekable' : ''} ${className}`.trim()}
       onClick={canOpenPeekPopover ? handleOpenHandPopover : undefined}
       tabIndex={canOpenPeekPopover ? 0 : undefined}
@@ -121,14 +124,18 @@ export const OpponentView: React.FC<OpponentViewProps> = ({
         gap: '8px',
         padding: '6px 10px',
         backgroundColor: isCurrentTurn ? 'rgba(16, 185, 129, 0.1)' : 'rgba(15, 26, 20, 0.75)',
-        border: isCurrentTurn
-          ? '1.5px solid #10b981'
-          : canOpenPeekPopover
-            ? '1px solid rgba(245, 158, 11, 0.35)'
-            : '1px solid rgba(255, 255, 255, 0.08)',
+        border: isNudged
+          ? '2px solid #f59e0b'
+          : isCurrentTurn
+            ? '1.5px solid #10b981'
+            : canOpenPeekPopover
+              ? '1px solid rgba(245, 158, 11, 0.35)'
+              : '1px solid rgba(255, 255, 255, 0.08)',
         borderRadius: '10px',
-        boxShadow: '0 2px 6px rgba(0, 0, 0, 0.25)',
-        transition: 'border-color 0.15s ease, background-color 0.15s ease',
+        boxShadow: isNudged
+          ? '0 0 0 2px rgba(245, 158, 11, 0.35), 0 4px 12px rgba(0, 0, 0, 0.35)'
+          : '0 2px 6px rgba(0, 0, 0, 0.25)',
+        transition: 'border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease',
         maxWidth: isVertical ? '160px' : '420px',
         position: 'relative',
         cursor: canOpenPeekPopover ? 'pointer' : undefined,

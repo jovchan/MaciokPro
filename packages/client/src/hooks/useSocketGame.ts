@@ -10,6 +10,7 @@ import {
   ClaimOptions,
   RoundResult,
   RoomNotice,
+  TurnNudgePayload,
   findConcealedKongs,
   findPromotedKongs,
   checkAutoHu,
@@ -40,6 +41,7 @@ export interface UseSocketGameReturn {
   spectatorQueuePosition: number | null;
   openHands: Record<number, Tile[]> | null;
   notices: RoomNotice[];
+  activeNudge: TurnNudgePayload | null;
   createRoom: (
     mode?: GameMode,
     nickname?: string,
@@ -70,6 +72,7 @@ export interface UseSocketGameReturn {
     enabled: boolean,
     roomId?: string
   ) => Promise<{ ok: boolean; enabled?: boolean; error?: string }>;
+  nudgeTurn: (roomId?: string) => Promise<{ ok: boolean; error?: string; cooldownMs?: number }>;
   leaveRoom: () => void;
   clearError: () => void;
 }
@@ -113,6 +116,7 @@ export function useSocketGame(options: SocketGameOptions = {}): UseSocketGameRet
   const [error, setError] = useState<string | null>(null);
   const [hostLeft, setHostLeft] = useState<boolean>(false);
   const [notices, setNotices] = useState<RoomNotice[]>([]);
+  const [activeNudge, setActiveNudge] = useState<TurnNudgePayload | null>(null);
 
   const hasLeftRef = useRef<boolean>(false);
   const clientIdRef = useRef<string | null>(null);
@@ -121,6 +125,7 @@ export function useSocketGame(options: SocketGameOptions = {}): UseSocketGameRet
   }
   const activeSessionRef = useRef<{ roomId: string; nickname: string } | null>(null);
   const noticeTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
+  const nudgeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const clearAllNotices = useCallback(() => {
     for (const timer of noticeTimersRef.current.values()) {
@@ -128,6 +133,14 @@ export function useSocketGame(options: SocketGameOptions = {}): UseSocketGameRet
     }
     noticeTimersRef.current.clear();
     setNotices([]);
+  }, []);
+
+  const clearActiveNudge = useCallback(() => {
+    if (nudgeTimerRef.current) {
+      clearTimeout(nudgeTimerRef.current);
+      nudgeTimerRef.current = null;
+    }
+    setActiveNudge(null);
   }, []);
 
   // Keep ref to gameState to read current roomId without stale closure
@@ -211,6 +224,7 @@ export function useSocketGame(options: SocketGameOptions = {}): UseSocketGameRet
       hasLeftRef.current = true;
       activeSessionRef.current = null;
       clearAllNotices();
+      clearActiveNudge();
       setGameState(null);
       setHostLeft(true);
     });
@@ -242,6 +256,18 @@ export function useSocketGame(options: SocketGameOptions = {}): UseSocketGameRet
         setNotices((prev) => prev.filter((n) => n.id !== notice.id));
       }, 3500);
       noticeTimersRef.current.set(notice.id, timer);
+    });
+
+    socket.on('TURN_NUDGE', (payload: TurnNudgePayload) => {
+      if (hasLeftRef.current || !payload?.id) return;
+      setActiveNudge(payload);
+      if (nudgeTimerRef.current) {
+        clearTimeout(nudgeTimerRef.current);
+      }
+      nudgeTimerRef.current = setTimeout(() => {
+        nudgeTimerRef.current = null;
+        setActiveNudge(null);
+      }, 3000);
     });
 
     socket.on('ERROR', (data: { message?: string }) => {
@@ -281,14 +307,19 @@ export function useSocketGame(options: SocketGameOptions = {}): UseSocketGameRet
       socket.off('ROUND_OVER');
       socket.off('HOST_LEFT');
       socket.off('ROOM_NOTICE');
+      socket.off('TURN_NUDGE');
       socket.off('ERROR');
       for (const timer of noticeTimersRef.current.values()) {
         clearTimeout(timer);
       }
       noticeTimersRef.current.clear();
+      if (nudgeTimerRef.current) {
+        clearTimeout(nudgeTimerRef.current);
+        nudgeTimerRef.current = null;
+      }
       socket.disconnect();
     };
-  }, [url, autoConnect, clearAllNotices]);
+  }, [url, autoConnect, clearAllNotices, clearActiveNudge]);
 
   const clearError = useCallback(() => {
     setError(null);
@@ -313,6 +344,7 @@ export function useSocketGame(options: SocketGameOptions = {}): UseSocketGameRet
         setGameState(null);
         setHostLeft(false);
         clearAllNotices();
+        clearActiveNudge();
 
         socket.emit(
           'CREATE_ROOM',
@@ -328,7 +360,7 @@ export function useSocketGame(options: SocketGameOptions = {}): UseSocketGameRet
         );
       });
     },
-    [clearAllNotices]
+    [clearAllNotices, clearActiveNudge]
   );
 
   const joinRoom = useCallback(
@@ -346,6 +378,7 @@ export function useSocketGame(options: SocketGameOptions = {}): UseSocketGameRet
         setGameState(null);
         setHostLeft(false);
         clearAllNotices();
+        clearActiveNudge();
 
         const normalizedRoomId = roomId.trim().toUpperCase();
         socket.emit(
@@ -362,7 +395,7 @@ export function useSocketGame(options: SocketGameOptions = {}): UseSocketGameRet
         );
       });
     },
-    [clearAllNotices]
+    [clearAllNotices, clearActiveNudge]
   );
 
   const spectateRoom = useCallback(
@@ -383,6 +416,7 @@ export function useSocketGame(options: SocketGameOptions = {}): UseSocketGameRet
         setGameState(null);
         setHostLeft(false);
         clearAllNotices();
+        clearActiveNudge();
 
         const normalizedRoomId = roomId.trim().toUpperCase();
         socket.emit(
@@ -399,7 +433,7 @@ export function useSocketGame(options: SocketGameOptions = {}): UseSocketGameRet
         );
       });
     },
-    [clearAllNotices]
+    [clearAllNotices, clearActiveNudge]
   );
 
   const fillWithBots = useCallback((targetRoomId?: string): Promise<{ ok: boolean; error?: string }> => {
@@ -553,6 +587,28 @@ export function useSocketGame(options: SocketGameOptions = {}): UseSocketGameRet
     []
   );
 
+  const nudgeTurn = useCallback(
+    (targetRoomId?: string): Promise<{ ok: boolean; error?: string; cooldownMs?: number }> => {
+      return new Promise((resolve) => {
+        const socket = socketRef.current;
+        const roomId = targetRoomId || gameStateRef.current?.roomId;
+        if (!socket || !roomId) {
+          resolve({ ok: false, error: 'Missing socket or roomId' });
+          return;
+        }
+
+        socket.emit(
+          'NUDGE_TURN',
+          { roomId },
+          (res: { ok: boolean; error?: string; cooldownMs?: number }) => {
+            resolve(res || { ok: false });
+          }
+        );
+      });
+    },
+    []
+  );
+
   const leaveRoom = useCallback(() => {
     const socket = socketRef.current;
     const roomId = gameStateRef.current?.roomId;
@@ -562,11 +618,12 @@ export function useSocketGame(options: SocketGameOptions = {}): UseSocketGameRet
     setError(null);
     setHostLeft(false);
     clearAllNotices();
+    clearActiveNudge();
     hasLeftRef.current = true;
     if (socket) {
       socket.emit('LEAVE_ROOM', roomId ? { roomId } : {}, () => {});
     }
-  }, [clearAllNotices]);
+  }, [clearAllNotices, clearActiveNudge]);
 
   const isPlayerTurn = Boolean(
     gameState &&
@@ -608,6 +665,7 @@ export function useSocketGame(options: SocketGameOptions = {}): UseSocketGameRet
     spectatorQueuePosition,
     openHands,
     notices,
+    activeNudge,
     createRoom,
     joinRoom,
     spectateRoom,
@@ -618,6 +676,7 @@ export function useSocketGame(options: SocketGameOptions = {}): UseSocketGameRet
     declareKong,
     nextRound,
     toggleCheatView,
+    nudgeTurn,
     leaveRoom,
     clearError,
   };

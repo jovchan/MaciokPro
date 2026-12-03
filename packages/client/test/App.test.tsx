@@ -746,4 +746,100 @@ describe('App Integration', () => {
       expect(stack.textContent).toMatch(/Bob is watching|Bob mulai menonton/i);
     });
   });
+
+  describe('Turn Nudge Emote', () => {
+    it('triggers turn-nudge-toast on turn-nudge-btn click in active Singleplayer match and disables button during cooldown', () => {
+      vi.useFakeTimers();
+      try {
+        localStorage.setItem('mahcok_nickname', 'NudgePlayer');
+        render(<App />);
+
+        // Not visible in Lobby
+        expect(screen.queryByTestId('turn-nudge-btn')).toBeNull();
+
+        // Start Singleplayer 4P match
+        fireEvent.click(screen.getByText(/Singleplayer|Main Sendiri/i));
+        fireEvent.click(screen.getByRole('button', { name: /4 players|4 pemain/i }));
+
+        const nudgeBtn = screen.getByTestId('turn-nudge-btn') as HTMLButtonElement;
+        expect(nudgeBtn).toBeDefined();
+        expect(nudgeBtn.querySelector('svg')).not.toBeNull();
+        expect(nudgeBtn.disabled).toBe(false);
+
+        // Click nudge button (seat 0 is dealer so it is player's turn)
+        fireEvent.click(nudgeBtn);
+
+        const toast = screen.getByTestId('turn-nudge-toast');
+        expect(toast).toBeDefined();
+        expect(toast.getAttribute('role')).toBe('status');
+        expect(toast.textContent).toMatch(/Your turn to play!|Giliranmu jalan!|NudgePlayer/i);
+
+        // Button temporarily disabled during 2500ms cooldown
+        expect(nudgeBtn.disabled).toBe(true);
+
+        // Re-enabled after 2500ms cooldown
+        act(() => {
+          vi.advanceTimersByTime(2600);
+        });
+        expect(nudgeBtn.disabled).toBe(false);
+
+        // Toast auto-clears after 3000ms
+        act(() => {
+          vi.advanceTimersByTime(500);
+        });
+        expect(screen.queryByTestId('turn-nudge-toast')).toBeNull();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('highlights nudged opponent and displays target player name on multiplayer TURN_NUDGE', () => {
+      localStorage.setItem('mahcok_nickname', 'Alice');
+      render(<App />);
+
+      const t = (suit: any, val: any, idx = 0) => createTile(suit, val, idx);
+      const mpState: PublicTableState = {
+        roomId: 'NUDGEMP',
+        mode: '4P',
+        status: 'PLAYING',
+        dealerSeat: 0,
+        currentTurnSeat: 1,
+        tableWind: 'east',
+        wallCount: 68,
+        lastDiscard: null,
+        lastDiscardSeat: null,
+        isSpectator: false,
+        mySeat: 0,
+        myHand: [t('wan', 1, 0), t('wan', 2, 0)],
+        opponents: [
+          { seat: 1, nickname: 'Bob', isBot: false, tileCount: 13, melds: [], discards: [], winCount: 0, isConnected: true },
+          { seat: 2, nickname: 'Carol', isBot: true, tileCount: 13, melds: [], discards: [], winCount: 0, isConnected: true },
+          { seat: 3, nickname: 'Dave', isBot: true, tileCount: 13, melds: [], discards: [], winCount: 0, isConnected: true },
+        ],
+      };
+
+      act(() => {
+        socketHandlers['ROOM_STATE'](mpState);
+      });
+
+      act(() => {
+        socketHandlers['TURN_NUDGE']({
+          id: 'mp-nudge-1',
+          fromNickname: 'Alice',
+          targetSeat: 1,
+          targetNickname: 'Bob',
+          timestamp: Date.now(),
+        });
+      });
+
+      const toast = screen.getByTestId('turn-nudge-toast');
+      expect(toast.textContent).toMatch(/Alice: It's Bob's turn!|Alice: Giliran Bob jalan!/i);
+
+      const bobRegion = screen.getByRole('region', { name: 'Opponent Bob' });
+      expect(bobRegion.getAttribute('data-nudged')).toBe('true');
+
+      const carolRegion = screen.getByRole('region', { name: 'Opponent Carol' });
+      expect(carolRegion.getAttribute('data-nudged')).toBeNull();
+    });
+  });
 });

@@ -1066,4 +1066,96 @@ describe('Socket Handler Suite', () => {
       vi.useRealTimers();
     }
   });
+
+  it('handles NUDGE_TURN: broadcasts TURN_NUDGE to room, enforces 2500ms per-socket cooldown, and rejects outsiders', () => {
+    vi.useFakeTimers();
+    try {
+      const io = new MockServer();
+      const rooms = new Map<string, GameRoom>();
+      setupSocketHandlers(io as any, rooms);
+
+      const host = new MockSocket('host-1');
+      const guest = new MockSocket('guest-1');
+      const outsider = new MockSocket('outsider-1');
+      io.connectSocket(host);
+      io.connectSocket(guest);
+      io.connectSocket(outsider);
+
+      let roomId = '';
+      host.emit('CREATE_ROOM', { mode: '4P', nickname: 'Alice' }, (res: any) => {
+        roomId = res.roomId;
+      });
+      guest.emit('JOIN_ROOM', { roomId, nickname: 'Bob' });
+      host.emit('FILL_BOTS', { roomId });
+
+      // Nudge in WAITING_LOBBY is rejected because game is not active
+      let lobbyRes: any;
+      host.emit('NUDGE_TURN', { roomId }, (res: any) => {
+        lobbyRes = res;
+      });
+      expect(lobbyRes).toEqual({ ok: false, error: 'Game is not active' });
+
+      host.emit('START_GAME', { roomId });
+      const room = rooms.get(roomId)!;
+      room.currentTurnSeat = 1; // Bob's turn
+
+      host.emittedEvents = [];
+      guest.emittedEvents = [];
+      outsider.emittedEvents = [];
+
+      // 1. Active member emits NUDGE_TURN -> broadcasts TURN_NUDGE to room sockets and acks { ok: true }
+      let firstRes: any;
+      host.emit('NUDGE_TURN', { roomId }, (res: any) => {
+        firstRes = res;
+      });
+      expect(firstRes).toEqual({ ok: true });
+
+      const hostNudges = host.emittedEvents.filter((e) => e.event === 'TURN_NUDGE');
+      const guestNudges = guest.emittedEvents.filter((e) => e.event === 'TURN_NUDGE');
+      const outsiderNudges = outsider.emittedEvents.filter((e) => e.event === 'TURN_NUDGE');
+      expect(hostNudges).toHaveLength(1);
+      expect(guestNudges).toHaveLength(1);
+      expect(outsiderNudges).toHaveLength(0);
+
+      expect(guestNudges[0].args[0]).toMatchObject({
+        fromNickname: 'Alice',
+        targetSeat: 1,
+        targetNickname: 'Bob',
+      });
+      expect(typeof guestNudges[0].args[0].id).toBe('string');
+      expect(typeof guestNudges[0].args[0].timestamp).toBe('number');
+
+      // 2. Immediate second NUDGE_TURN within 2500ms cooldown -> rejected without broadcasting
+      host.emittedEvents = [];
+      guest.emittedEvents = [];
+      let secondRes: any;
+      host.emit('NUDGE_TURN', { roomId }, (res: any) => {
+        secondRes = res;
+      });
+      expect(secondRes.ok).toBe(false);
+      expect(secondRes.error).toBe('Cooldown active');
+      expect(secondRes.cooldownMs).toBeGreaterThan(0);
+      expect(guest.emittedEvents.filter((e) => e.event === 'TURN_NUDGE')).toHaveLength(0);
+
+      // After 2500ms cooldown elapses, host can nudge again
+      vi.advanceTimersByTime(2500);
+      let thirdRes: any;
+      host.emit('NUDGE_TURN', { roomId }, (res: any) => {
+        thirdRes = res;
+      });
+      expect(thirdRes).toEqual({ ok: true });
+      expect(guest.emittedEvents.filter((e) => e.event === 'TURN_NUDGE')).toHaveLength(1);
+
+      // 3. Outsider socket passing valid roomId is rejected with 'Player not in room'
+      guest.emittedEvents = [];
+      let outsiderRes: any;
+      outsider.emit('NUDGE_TURN', { roomId }, (res: any) => {
+        outsiderRes = res;
+      });
+      expect(outsiderRes).toEqual({ ok: false, error: 'Player not in room' });
+      expect(guest.emittedEvents.filter((e) => e.event === 'TURN_NUDGE')).toHaveLength(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

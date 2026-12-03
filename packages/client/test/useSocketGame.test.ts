@@ -550,4 +550,78 @@ describe('useSocketGame Hook', () => {
       vi.useRealTimers();
     }
   });
+
+  it('emits NUDGE_TURN on nudgeTurn() and sets/auto-clears activeNudge after 3000ms on TURN_NUDGE', async () => {
+    vi.useFakeTimers();
+    try {
+      const { result } = renderHook(() => useSocketGame({ autoConnect: true }));
+      expect(result.current.activeNudge).toBeNull();
+
+      const roomStateHandler = mockSocket.on.mock.calls.find((c) => c[0] === 'ROOM_STATE')?.[1];
+      act(() => {
+        roomStateHandler({
+          roomId: 'NUDGE1',
+          mode: '4P',
+          status: 'PLAYING',
+          dealerSeat: 0,
+          currentTurnSeat: 1,
+          tableWind: 'east',
+          wallCount: 70,
+          lastDiscard: null,
+          lastDiscardSeat: null,
+          mySeat: 0,
+          myHand: [],
+          opponents: [],
+        });
+      });
+
+      mockSocket.emit.mockImplementation((event, _data, callback) => {
+        if (event === 'NUDGE_TURN' && typeof callback === 'function') {
+          callback({ ok: true });
+        }
+      });
+
+      let nudgeRes: any;
+      await act(async () => {
+        nudgeRes = await result.current.nudgeTurn();
+      });
+
+      expect(mockSocket.emit).toHaveBeenCalledWith(
+        'NUDGE_TURN',
+        { roomId: 'NUDGE1' },
+        expect.any(Function)
+      );
+      expect(nudgeRes).toEqual({ ok: true });
+
+      const turnNudgeHandler = mockSocket.on.mock.calls.find((c) => c[0] === 'TURN_NUDGE')?.[1];
+      expect(turnNudgeHandler).toBeDefined();
+
+      const payload = {
+        id: 'nudge-1',
+        fromNickname: 'Alice',
+        targetSeat: 1,
+        targetNickname: 'Bob',
+        timestamp: Date.now(),
+      };
+
+      act(() => {
+        turnNudgeHandler(payload);
+      });
+      expect(result.current.activeNudge).toEqual(payload);
+
+      // Still active before 3000ms
+      act(() => {
+        vi.advanceTimersByTime(2900);
+      });
+      expect(result.current.activeNudge).toEqual(payload);
+
+      // Auto-clears after 3000ms
+      act(() => {
+        vi.advanceTimersByTime(200);
+      });
+      expect(result.current.activeNudge).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
