@@ -359,4 +359,80 @@ describe('LocalGameEngine Unit Logic', () => {
     expect(engine.roundResult?.discarderSeat).toBe(1);
     expect(engine.melds[0]).toHaveLength(0);
   });
+
+  it('populates roundResult.winnerNickname, sorted winningHand, and winningMelds on Tsumo and discard wins', () => {
+    const t = (suit: any, val: any, idx = 0) => createTile(suit, val, idx);
+    const engine = new LocalGameEngine({ nickname: 'Jovia', botDelayMs: 0 });
+    engine.startGame('4P');
+
+    // Case 1: Human Seat 0 Tsumo win with 1 exposed meld + 11 concealed tiles (14 total)
+    engine.melds[0] = [
+      {
+        type: 'pong',
+        tiles: [t('dragon', 'red', 0), t('dragon', 'red', 1), t('dragon', 'red', 2)],
+        sourceSeat: 1,
+        isConcealed: false,
+      },
+    ];
+    engine.hands[0] = [
+      t('tiao', 9, 1),
+      t('tong', 3, 0), t('tong', 1, 0), t('tong', 2, 0),
+      t('tiao', 6, 0), t('tiao', 4, 0), t('tiao', 5, 0),
+      t('wan', 9, 0), t('wan', 7, 0), t('wan', 8, 0),
+      t('tiao', 9, 0),
+    ];
+    engine.currentTurnSeat = 0;
+    engine.status = 'PLAYING';
+
+    engine.triggerAutoHu(0);
+
+    expect(engine.status).toBe('ROUND_OVER');
+    expect(engine.roundResult?.winnerNickname).toBe('Jovia');
+    expect(engine.roundResult?.winningMelds).toHaveLength(1);
+    expect(engine.roundResult?.winningMelds?.[0].tiles).toHaveLength(3);
+    expect(engine.roundResult?.winningHand).toHaveLength(11);
+    expect(engine.roundResult?.winningHand?.[0].suit).toBe('tong');
+    expect(
+      engine.roundResult?.winningHand?.some((tile) => tile.id === engine.roundResult?.winningTile?.id)
+    ).toBe(true);
+
+    // Case 2: Discard win appends winningTile to winningHand and sets winnerNickname
+    engine.startGame('4P');
+    engine.melds[0] = [
+      {
+        type: 'chow',
+        tiles: [t('tong', 1, 0), t('tong', 2, 0), t('tong', 3, 0)],
+        sourceSeat: 3,
+        isConcealed: false,
+      },
+    ];
+    engine.hands[0] = [
+      t('tiao', 4, 0), t('tiao', 5, 0), t('tiao', 6, 0),
+      t('wan', 7, 0), t('wan', 8, 0), t('wan', 9, 0),
+      t('dragon', 'white', 0), t('dragon', 'white', 1), t('dragon', 'white', 2),
+      t('tong', 9, 0),
+    ];
+    const discardWinTile = t('tong', 9, 1);
+    engine.hands[1] = [discardWinTile, t('wind', 'east', 0)];
+    engine.hands[2] = [t('wind', 'west', 0)];
+    engine.hands[3] = [t('wind', 'north', 0)];
+    engine.currentTurnSeat = 1;
+    engine.status = 'PLAYING';
+
+    engine.discardTile(1, discardWinTile.id);
+    expect(engine.status).toBe('CLAIM_PHASE');
+    engine.onClaimAction(0, 'hu');
+
+    expect(engine.status).toBe('ROUND_OVER');
+    expect(engine.roundResult?.winnerNickname).toBe('Jovia');
+    expect(engine.roundResult?.winningMelds).toHaveLength(1);
+    expect(engine.roundResult?.winningHand).toHaveLength(11);
+    expect(
+      engine.roundResult?.winningHand?.some((tile) => tile.id === discardWinTile.id)
+    ).toBe(true);
+    const total =
+      (engine.roundResult?.winningHand?.length ?? 0) +
+      (engine.roundResult?.winningMelds?.reduce((sum, m) => sum + m.tiles.length, 0) ?? 0);
+    expect(total).toBe(14);
+  });
 });

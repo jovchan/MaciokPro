@@ -35,14 +35,22 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
 
   const { isDraw, winnerSeat, discarderSeat, winningTile, isTsumo, taiBreakdown } = roundResult;
   const winnerName =
-    winnerSeat !== undefined
+    roundResult.winnerNickname ||
+    (winnerSeat !== undefined
       ? playerNames[winnerSeat] || t(language, 'common.playerNum', { num: winnerSeat + 1 })
-      : t(language, 'common.player');
+      : t(language, 'common.player'));
 
   const discarderName =
     discarderSeat !== undefined
       ? playerNames[discarderSeat] || t(language, 'common.playerNum', { num: discarderSeat + 1 })
       : undefined;
+
+  const resolvedWinningHand =
+    roundResult.winningHand && roundResult.winningHand.length > 0
+      ? roundResult.winningHand
+      : winningHand;
+
+  const resolvedWinningMelds = roundResult.winningMelds ?? [];
 
   return (
     <div
@@ -130,40 +138,117 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
           )}
         </div>
 
-        {/* Revealed Winning Hand Tiles */}
-        {!isDraw && winningHand.length > 0 && (
+        {/* Revealed Winning Hand & Exposed Melds */}
+        {!isDraw && (resolvedWinningHand.length > 0 || resolvedWinningMelds.length > 0) && (
           <div
             style={{
               display: 'flex',
               flexDirection: 'column',
               alignItems: 'center',
-              gap: '6px',
+              gap: '10px',
               backgroundColor: 'rgba(255, 255, 255, 0.05)',
+              border: '1px solid rgba(255, 255, 255, 0.08)',
               padding: '12px',
-              borderRadius: '8px',
+              borderRadius: '10px',
             }}
           >
-            <span style={{ fontSize: '12px', fontWeight: 600, color: '#94a3b8' }}>
-              {t(language, 'victory.winningTiles')}
-            </span>
-            <div
-              style={{
-                display: 'flex',
-                flexWrap: 'wrap',
-                justifyContent: 'center',
-                gap: '3px',
-              }}
-            >
-              {winningHand.map((tile, i) => (
-                <TileView
-                  key={`${tile.id}-${i}`}
-                  tile={tile}
-                  size="sm"
-                  asDiv={true}
-                  isLastDiscard={winningTile?.id === tile.id}
-                />
-              ))}
-            </div>
+            {resolvedWinningMelds.length > 0 && (
+              <div
+                style={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  gap: '6px',
+                  width: '100%',
+                }}
+              >
+                <span style={{ fontSize: '11px', fontWeight: 600, color: '#94a3b8' }}>
+                  {t(language, 'victory.exposedMelds')}
+                </span>
+                <div
+                  data-testid="victory-winning-melds"
+                  style={{
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    justifyContent: 'center',
+                    gap: '8px',
+                  }}
+                >
+                  {resolvedWinningMelds.map((meld, meldIdx) => (
+                    <div
+                      key={`meld-${meldIdx}-${meld.type}`}
+                      style={{
+                        display: 'inline-flex',
+                        flexDirection: 'column',
+                        alignItems: 'center',
+                        gap: '4px',
+                        padding: '5px 7px',
+                        borderRadius: '7px',
+                        backgroundColor: 'rgba(0, 0, 0, 0.28)',
+                        border: '1px solid rgba(255, 255, 255, 0.08)',
+                      }}
+                    >
+                      <span
+                        style={{
+                          fontSize: '10px',
+                          fontWeight: 600,
+                          color: '#cbd5e1',
+                          textTransform: 'uppercase',
+                          letterSpacing: '0.04em',
+                        }}
+                      >
+                        {meld.type}
+                      </span>
+                      <div style={{ display: 'flex', gap: '2px' }}>
+                        {meld.tiles.map((tile, tIdx) => (
+                          <TileView
+                            key={`${tile.id}-${tIdx}`}
+                            tile={tile}
+                            size="sm"
+                            asDiv={true}
+                          />
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {resolvedWinningHand.length > 0 && (
+              <div
+                style={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  gap: '6px',
+                  width: '100%',
+                }}
+              >
+                <span style={{ fontSize: '12px', fontWeight: 600, color: '#94a3b8' }}>
+                  {t(language, 'victory.winningTiles')}
+                </span>
+                <div
+                  data-testid="victory-winning-hand"
+                  style={{
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    justifyContent: 'center',
+                    gap: '3px',
+                  }}
+                >
+                  {resolvedWinningHand.map((tile, i) => (
+                    <TileView
+                      key={`${tile.id}-${i}`}
+                      tile={tile}
+                      size="sm"
+                      asDiv={true}
+                      isLastDiscard={winningTile?.id === tile.id}
+                    />
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         )}
 

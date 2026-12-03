@@ -118,6 +118,7 @@ const EN_TRANSLATIONS = {
   'victory.winDiscardOff': 'Discard Win off {player}',
   'victory.winDiscard': 'Discard Win',
   'victory.winningTiles': 'Winning Tiles:',
+  'victory.exposedMelds': 'Exposed Melds:',
   'victory.taiTitle': 'Tai (Fa) Points Breakdown',
   'victory.taiTotal': '{total} Tai',
   'victory.taiItem': '+{tai} Tai',
@@ -179,6 +180,39 @@ const EN_TRANSLATIONS = {
   'cheat.dialogLabel': 'Cheat Code',
   'cheat.activatePrompt': 'Activate cheats?',
   'cheat.deactivatePrompt': 'Deactivate cheats?',
+  'cheat.peekHandTitle': "{name}'s Hand",
+  'cheat.peekTapHint': 'Tap to inspect tiles',
+  'cheat.peekTileCount': '{count} tiles',
+
+  // Lobby Spectate Modal
+  'spectate.headerAria': 'Watch a Room',
+  'spectate.modalTitle': 'Watch a Room',
+  'spectate.modalDesc': 'Enter a room code to watch the match without taking a seat.',
+  'spectate.codeLabel': 'Room Code',
+  'spectate.codePlaceholder': 'E.G. ROOM12',
+  'spectate.watchBtn': 'Watch Room',
+  'spectate.watchOnlyBanner': 'Spectating (Watch Only)',
+
+  // Room Activity Notices
+  'notice.playerJoined': '{name} joined the room',
+  'notice.playerLeft': '{name} left the room',
+  'notice.spectatorJoined': '{name} is watching',
+  'notice.spectatorPromoted': '{name} joined the table',
+  'notice.playerDisconnected': '{name} disconnected (reconnecting...)',
+  'notice.playerReconnected': '{name} reconnected',
+
+  // Turn Nudge Emote
+  'nudge.buttonAria': 'Remind Turn',
+  'nudge.buttonTitle': 'Remind current player',
+  'nudge.toastMessage': "{from}: It's {target}'s turn!",
+  'nudge.toastYourTurn': '{from}: Your turn to play!',
+
+  // Audio / BGM Popover
+  'audio.title': 'Audio Controls',
+  'audio.musicLabel': 'Music Volume',
+  'audio.sfxLabel': 'Sound Effects',
+  'audio.on': 'On',
+  'audio.off': 'Off',
 } as const;
 
 export type TranslationKey = keyof typeof EN_TRANSLATIONS;
@@ -301,6 +335,7 @@ const ID_TRANSLATIONS: Record<TranslationKey, string> = {
   'victory.winDiscardOff': 'Menang dari Buangan {player}',
   'victory.winDiscard': 'Menang dari Buangan',
   'victory.winningTiles': 'Batu Kemenangan:',
+  'victory.exposedMelds': 'Meld Terbuka:',
   'victory.taiTitle': 'Rincian Poin Tai (Fa)',
   'victory.taiTotal': '{total} Tai',
   'victory.taiItem': '+{tai} Tai',
@@ -362,6 +397,39 @@ const ID_TRANSLATIONS: Record<TranslationKey, string> = {
   'cheat.dialogLabel': 'Kode Cheat',
   'cheat.activatePrompt': 'Aktifkan cheat?',
   'cheat.deactivatePrompt': 'Nonaktifkan cheat?',
+  'cheat.peekHandTitle': 'Tangan {name}',
+  'cheat.peekTapHint': 'Ketuk untuk lihat batu',
+  'cheat.peekTileCount': '{count} batu',
+
+  // Lobby Spectate Modal
+  'spectate.headerAria': 'Tonton Room',
+  'spectate.modalTitle': 'Tonton Room',
+  'spectate.modalDesc': 'Masukkan kode room untuk menonton pertandingan tanpa mengambil kursi.',
+  'spectate.codeLabel': 'Kode Room',
+  'spectate.codePlaceholder': 'MISAL: ROOM12',
+  'spectate.watchBtn': 'Tonton Room',
+  'spectate.watchOnlyBanner': 'Menonton (Khusus Tonton)',
+
+  // Room Activity Notices
+  'notice.playerJoined': '{name} bergabung ke room',
+  'notice.playerLeft': '{name} keluar dari room',
+  'notice.spectatorJoined': '{name} mulai menonton',
+  'notice.spectatorPromoted': '{name} masuk ke meja',
+  'notice.playerDisconnected': '{name} terputus (menyambung ulang...)',
+  'notice.playerReconnected': '{name} tersambung kembali',
+
+  // Turn Nudge Emote
+  'nudge.buttonAria': 'Ingatkan Giliran',
+  'nudge.buttonTitle': 'Ingatkan pemain saat ini',
+  'nudge.toastMessage': '{from}: Giliran {target} jalan!',
+  'nudge.toastYourTurn': '{from}: Giliranmu jalan!',
+
+  // Audio / BGM Popover
+  'audio.title': 'Pengaturan Audio',
+  'audio.musicLabel': 'Volume Musik',
+  'audio.sfxLabel': 'Efek Suara',
+  'audio.on': 'Aktif',
+  'audio.off': 'Mati',
 };
 
 export const TRANSLATIONS: Record<Language, Record<TranslationKey, string>> = {

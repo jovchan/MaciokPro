@@ -16,6 +16,7 @@ import {
   WINDS,
   generateDeck,
   shuffleDeck,
+  sortTiles,
   dealInitialHands,
   canPong,
   canKongFromDiscard,
@@ -927,11 +928,24 @@ export class GameRoom {
     const winner = this.players[winnerSeat]!;
     winner.winCount += 1;
 
+    const actualWinningTile =
+      winningTile ?? (winner.hand.length > 0 ? winner.hand[winner.hand.length - 1] : undefined);
+
+    const concealedTiles = [...winner.hand];
+    if (actualWinningTile && !concealedTiles.some((t) => t.id === actualWinningTile.id)) {
+      concealedTiles.push(actualWinningTile);
+    }
+    const sortedConcealed = sortTiles(concealedTiles);
+    const winningMelds: Meld[] = winner.melds.map((m) => ({
+      ...m,
+      tiles: [...m.tiles],
+    }));
+
     const seatWind = this.getSeatWind(winnerSeat);
     const taiBreakdown = calculateTai({
       hand: winner.hand,
       melds: winner.melds,
-      winningTile: winningTile ?? winner.hand[winner.hand.length - 1],
+      winningTile: actualWinningTile ?? winner.hand[winner.hand.length - 1],
       isTsumo,
       seatWind,
       tableWind: this.tableWind,
@@ -940,8 +954,11 @@ export class GameRoom {
     this.roundResult = {
       isDraw: false,
       winnerSeat,
+      winnerNickname: winner.nickname,
       discarderSeat,
-      winningTile,
+      winningTile: actualWinningTile,
+      winningHand: sortedConcealed,
+      winningMelds,
       isTsumo,
       taiBreakdown,
     };

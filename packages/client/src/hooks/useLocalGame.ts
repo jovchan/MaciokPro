@@ -13,6 +13,7 @@ import {
   WINDS,
   generateDeck,
   shuffleDeck,
+  sortTiles,
   dealInitialHands,
   canPong,
   canKongFromDiscard,
@@ -437,13 +438,12 @@ export class LocalGameEngine {
       return null;
     }
 
-    const botNames = ['Bot Alpha', 'Bot Beta', 'Bot Gamma'];
     const opponents: PublicPlayerState[] = [];
 
     for (let s = 1; s < this.capacity; s++) {
       opponents.push({
         seat: s,
-        nickname: botNames[s - 1] || `Bot ${s}`,
+        nickname: this.getPlayerNickname(s),
         isBot: true,
         tileCount: this.hands[s]?.length ?? 0,
         melds: this.melds[s] ? [...this.melds[s]] : [],
@@ -753,6 +753,14 @@ export class LocalGameEngine {
     }
   }
 
+  private getPlayerNickname(seat: number): string {
+    if (seat === 0) {
+      return this.nickname;
+    }
+    const botNames = ['Bot Alpha', 'Bot Beta', 'Bot Gamma'];
+    return botNames[seat - 1] || `Bot ${seat}`;
+  }
+
   private endRoundWithWin(
     winnerSeat: number,
     discarderSeat?: number,
@@ -767,6 +775,16 @@ export class LocalGameEngine {
     const winnerMelds = this.melds[winnerSeat] || [];
     const actualWinningTile =
       winningTile || (winnerHand.length > 0 ? winnerHand[winnerHand.length - 1] : undefined);
+
+    const concealedTiles = [...winnerHand];
+    if (actualWinningTile && !concealedTiles.some((t) => t.id === actualWinningTile.id)) {
+      concealedTiles.push(actualWinningTile);
+    }
+    const sortedConcealed = sortTiles(concealedTiles);
+    const copiedMelds: Meld[] = winnerMelds.map((m) => ({
+      ...m,
+      tiles: [...m.tiles],
+    }));
 
     let taiBreakdown = undefined;
     if (actualWinningTile) {
@@ -783,8 +801,11 @@ export class LocalGameEngine {
     this.roundResult = {
       isDraw: false,
       winnerSeat,
+      winnerNickname: this.getPlayerNickname(winnerSeat),
       discarderSeat,
       winningTile: actualWinningTile,
+      winningHand: sortedConcealed,
+      winningMelds: copiedMelds,
       isTsumo,
       taiBreakdown,
     };

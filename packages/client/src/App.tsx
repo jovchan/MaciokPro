@@ -1461,12 +1461,13 @@ export const App: React.FC = () => {
                       socketGame.gameState?.spectatorQueuePosition === 1)))
               }
               winningHand={
-                currentGameState.roundResult?.winnerSeat !== undefined &&
+                currentGameState.roundResult?.winningHand ??
+                (currentGameState.roundResult?.winnerSeat !== undefined &&
                 currentGameState.openHands?.[currentGameState.roundResult.winnerSeat]
                   ? currentGameState.openHands[currentGameState.roundResult.winnerSeat]
                   : currentGameState.roundResult?.winnerSeat === currentGameState.mySeat
                   ? currentGameState.myHand
-                  : undefined
+                  : undefined)
               }
             />
           </div>

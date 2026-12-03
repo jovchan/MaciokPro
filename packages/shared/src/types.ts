@@ -75,6 +75,32 @@ export interface SpectatorInfo {
   id: string;
   nickname: string;
   joinedAt: number;
+  pureSpectator?: boolean;
+  clientId?: string;
+  isConnected?: boolean;
+}
+
+export type RoomNoticeType =
+  | 'player_joined'
+  | 'player_left'
+  | 'spectator_joined'
+  | 'spectator_promoted'
+  | 'player_disconnected'
+  | 'player_reconnected';
+
+export interface RoomNotice {
+  id: string;
+  type: RoomNoticeType;
+  nickname: string;
+  timestamp: number;
+}
+
+export interface TurnNudgePayload {
+  id: string;
+  fromNickname: string;
+  targetSeat: PlayerSeat;
+  targetNickname: string;
+  timestamp: number;
 }
 
 export interface TaiItem {
@@ -90,8 +116,11 @@ export interface TaiBreakdown {
 export interface RoundResult {
   isDraw: boolean;
   winnerSeat?: PlayerSeat;
+  winnerNickname?: string;
   discarderSeat?: PlayerSeat;
   winningTile?: Tile;
+  winningHand?: Tile[];
+  winningMelds?: Meld[];
   isTsumo?: boolean;
   taiBreakdown?: TaiBreakdown;
   scores?: Record<PlayerSeat, number>;
@@ -121,6 +150,7 @@ export interface PublicTableState {
   claimOptions?: ClaimOptions | null;
   roundResult?: RoundResult | null;
   isSpectator?: boolean;
+  isPureSpectator?: boolean;
   spectatorQueuePosition?: number;
   openHands?: Record<number, Tile[]>;
 }

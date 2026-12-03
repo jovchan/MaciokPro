@@ -96,4 +96,48 @@ describe('VictoryModal Component', () => {
     fireEvent.click(btn);
     expect(onNextRound).not.toHaveBeenCalled();
   });
+
+  it('renders winnerNickname, exposed melds, and full 14 winning tiles directly from roundResult even without winningHand prop', () => {
+    const winningTile = t('tong', 9, 1);
+    const roundResult: RoundResult = {
+      isDraw: false,
+      winnerSeat: 2,
+      winnerNickname: 'Budi',
+      discarderSeat: 0,
+      winningTile,
+      winningMelds: [
+        {
+          type: 'pong',
+          tiles: [t('dragon', 'red', 0), t('dragon', 'red', 1), t('dragon', 'red', 2)],
+          sourceSeat: 1,
+          isConcealed: false,
+        },
+      ],
+      winningHand: [
+        t('tong', 1, 0), t('tong', 2, 0), t('tong', 3, 0),
+        t('tong', 9, 0), winningTile,
+        t('tiao', 4, 0), t('tiao', 5, 0), t('tiao', 6, 0),
+        t('wan', 7, 0), t('wan', 8, 0), t('wan', 9, 0),
+      ],
+      taiBreakdown: {
+        totalTai: 2,
+        items: [{ name: 'Base Win', tai: 1 }, { name: 'Red Dragon Pong', tai: 1 }],
+      },
+    };
+
+    render(<VictoryModal isOpen={true} roundResult={roundResult} onNextRound={() => {}} />);
+
+    expect(screen.getByText(/Budi HU!/i)).toBeDefined();
+
+    const meldsContainer = screen.getByTestId('victory-winning-melds');
+    const handContainer = screen.getByTestId('victory-winning-hand');
+    expect(meldsContainer).toBeDefined();
+    expect(handContainer).toBeDefined();
+
+    const meldTiles = meldsContainer.querySelectorAll('.mahjong-tile');
+    const handTiles = handContainer.querySelectorAll('.mahjong-tile');
+    expect(meldTiles.length).toBe(3);
+    expect(handTiles.length).toBe(11);
+    expect(meldTiles.length + handTiles.length).toBe(14);
+  });
 });

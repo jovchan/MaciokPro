@@ -897,4 +897,123 @@ describe('Authoritative GameRoom Lifecycle', () => {
       expect(room.getSanitizedState('p0').openHands).toBeUndefined();
     });
   });
+
+  describe('Full 14-Tile Winner Reveal in RoundResult', () => {
+    it('delivers winnerNickname, sorted winningHand (including winningTile), and winningMelds to non-winner seated players on discard HU', () => {
+      const t = (suit: any, val: any, idx = 0) => createTile(suit, val, idx);
+      room.addPlayer('s0', 'Alice');
+      room.addPlayer('s1', 'Bob');
+      room.addPlayer('s2', 'Charlie');
+      room.fillWithBots();
+      room.dealerSeat = 0;
+      room.startGame();
+
+      // Seat 0 has 1 exposed Pong meld (3 tiles) + 10 concealed tiles waiting on Tong 9
+      room.players[0]!.melds = [
+        {
+          type: 'pong',
+          tiles: [t('dragon', 'red', 0), t('dragon', 'red', 1), t('dragon', 'red', 2)],
+          sourceSeat: 3,
+          isConcealed: false,
+        },
+      ];
+      room.players[0]!.hand = [
+        t('wan', 9, 0), t('wan', 7, 0), t('wan', 8, 0),
+        t('tiao', 6, 0), t('tiao', 4, 0), t('tiao', 5, 0),
+        t('tong', 9, 0), t('tong', 3, 0), t('tong', 1, 0), t('tong', 2, 0),
+      ];
+      room.hands[0] = room.players[0]!.hand;
+
+      // Keep other seats clear of claims
+      room.players[1]!.hand = [t('wind', 'east', 0)];
+      room.hands[1] = room.players[1]!.hand;
+      room.players[3]!.hand = [t('wind', 'north', 0)];
+      room.hands[3] = room.players[3]!.hand;
+
+      // Seat 2 discards Tong 9
+      const winningDiscard = t('tong', 9, 1);
+      room.players[2]!.hand = [winningDiscard, t('wind', 'west', 0)];
+      room.hands[2] = room.players[2]!.hand;
+      room.currentTurnSeat = 2;
+
+      room.onTurnDiscard(2, winningDiscard.id);
+      expect(room.status).toBe('CLAIM_PHASE');
+      expect(room.eligibleClaimants.get(0)?.canHu).toBe(true);
+
+      room.onClaimAction(0, 'hu');
+      expect(room.status).toBe('ROUND_OVER');
+
+      // Seat 1 (normal seated non-winner, no cheat vision) receives full 14-tile reveal
+      const seat1State = room.getSanitizedState('s1');
+      expect(seat1State.openHands).toBeUndefined();
+      expect(seat1State.roundResult).toBeDefined();
+      expect(seat1State.roundResult?.winnerSeat).toBe(0);
+      expect(seat1State.roundResult?.winnerNickname).toBe('Alice');
+      expect(seat1State.roundResult?.winningTile?.id).toBe(winningDiscard.id);
+      expect(seat1State.roundResult?.winningMelds).toHaveLength(1);
+      expect(seat1State.roundResult?.winningMelds?.[0].tiles).toHaveLength(3);
+      expect(seat1State.roundResult?.winningHand).toHaveLength(11);
+      expect(
+        seat1State.roundResult?.winningHand?.some((tile) => tile.id === winningDiscard.id)
+      ).toBe(true);
+
+      const totalRevealedTiles =
+        (seat1State.roundResult?.winningHand?.length ?? 0) +
+        (seat1State.roundResult?.winningMelds?.reduce((sum, m) => sum + m.tiles.length, 0) ?? 0);
+      expect(totalRevealedTiles).toBeGreaterThanOrEqual(14);
+    });
+
+    it('delivers winnerNickname, winningHand, and winningMelds to non-winner seated players on Tsumo HU', () => {
+      const t = (suit: any, val: any, idx = 0) => createTile(suit, val, idx);
+      room.addPlayer('s0', 'Alice');
+      room.addPlayer('s1', 'Bob');
+      room.fillWithBots();
+      room.dealerSeat = 0;
+      room.startGame();
+
+      // Seat 1 has 1 exposed meld + 10 concealed tiles waiting on Tong 9
+      room.players[1]!.melds = [
+        {
+          type: 'chow',
+          tiles: [t('tong', 1, 0), t('tong', 2, 0), t('tong', 3, 0)],
+          sourceSeat: 0,
+          isConcealed: false,
+        },
+      ];
+      room.players[1]!.hand = [
+        t('tiao', 4, 0), t('tiao', 5, 0), t('tiao', 6, 0),
+        t('wan', 7, 0), t('wan', 8, 0), t('wan', 9, 0),
+        t('dragon', 'green', 0), t('dragon', 'green', 1), t('dragon', 'green', 2),
+        t('tong', 9, 0),
+      ];
+      room.hands[1] = room.players[1]!.hand;
+
+      // Clear bots so Seat 0's discard auto-passes straight to Seat 1 drawing from wall
+      room.players[2]!.hand = [t('wind', 'west', 0)];
+      room.players[3]!.hand = [t('wind', 'north', 0)];
+
+      const drawnWinningTile = t('tong', 9, 1);
+      room.wall = [drawnWinningTile, t('wan', 1, 0)];
+
+      const safeDiscard = t('wind', 'east', 0);
+      room.players[0]!.hand = [safeDiscard, t('wind', 'south', 0)];
+      room.hands[0] = room.players[0]!.hand;
+      room.currentTurnSeat = 0;
+
+      room.onTurnDiscard(0, safeDiscard.id);
+      expect(room.status).toBe('ROUND_OVER');
+
+      // Seat 0 (non-winner) sees Seat 1's complete winning hand + melds
+      const seat0State = room.getSanitizedState('s0');
+      expect(seat0State.roundResult?.isTsumo).toBe(true);
+      expect(seat0State.roundResult?.winnerSeat).toBe(1);
+      expect(seat0State.roundResult?.winnerNickname).toBe('Bob');
+      expect(seat0State.roundResult?.winningTile?.id).toBe(drawnWinningTile.id);
+      expect(seat0State.roundResult?.winningMelds).toHaveLength(1);
+      expect(seat0State.roundResult?.winningHand).toHaveLength(11);
+      expect(
+        seat0State.roundResult?.winningHand?.some((tile) => tile.id === drawnWinningTile.id)
+      ).toBe(true);
+    });
+  });
 });
