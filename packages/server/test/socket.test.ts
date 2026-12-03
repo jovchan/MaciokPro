@@ -1158,4 +1158,266 @@ describe('Socket Handler Suite', () => {
       vi.useRealTimers();
     }
   });
+
+  describe('Admin Auth & Real-Time Room Broadcast', () => {
+    it('rejects unauthenticated ADMIN_GET_ROOMS and sends zero ADMIN_ROOMS_UPDATE events', () => {
+      const io = new MockServer();
+      const rooms = new Map<string, GameRoom>();
+      setupSocketHandlers(io as any, rooms);
+
+      const outsider = new MockSocket('outsider-1');
+      const host = new MockSocket('host-1');
+      io.connectSocket(outsider);
+      io.connectSocket(host);
+
+      // Both 1-arg and 2-arg ADMIN_GET_ROOMS must be rejected when unauthenticated
+      let getRoomsRes1: any;
+      outsider.emit('ADMIN_GET_ROOMS', (res: any) => {
+        getRoomsRes1 = res;
+      });
+      expect(getRoomsRes1).toEqual({ ok: false, error: 'Unauthorized' });
+
+      let getRoomsRes2: any;
+      outsider.emit('ADMIN_GET_ROOMS', {}, (res: any) => {
+        getRoomsRes2 = res;
+      });
+      expect(getRoomsRes2).toEqual({ ok: false, error: 'Unauthorized' });
+
+      // Room activity must not push ADMIN_ROOMS_UPDATE to unauthenticated sockets
+      outsider.emittedEvents = [];
+      host.emit('CREATE_ROOM', { mode: '4P', nickname: 'Alice' });
+      expect(outsider.emittedEvents.filter((e) => e.event === 'ADMIN_ROOMS_UPDATE')).toHaveLength(0);
+    });
+
+    it('rejects ADMIN_LOGIN with invalid credentials without subscribing socket', () => {
+      const io = new MockServer();
+      const rooms = new Map<string, GameRoom>();
+      setupSocketHandlers(io as any, rooms);
+
+      const admin = new MockSocket('admin-bad');
+      const host = new MockSocket('host-1');
+      io.connectSocket(admin);
+      io.connectSocket(host);
+
+      let badPassRes: any;
+      admin.emit('ADMIN_LOGIN', { username: 'admin', password: 'wrong' }, (res: any) => {
+        badPassRes = res;
+      });
+      expect(badPassRes).toEqual({ ok: false, error: 'Invalid username or password' });
+
+      let badUserRes: any;
+      admin.emit('ADMIN_LOGIN', { username: 'root', password: 'admin' }, (res: any) => {
+        badUserRes = res;
+      });
+      expect(badUserRes).toEqual({ ok: false, error: 'Invalid username or password' });
+
+      // Must still be unauthorized and not receive broadcasts
+      admin.emittedEvents = [];
+      host.emit('CREATE_ROOM', { mode: '4P', nickname: 'Alice' });
+      expect(admin.emittedEvents.filter((e) => e.event === 'ADMIN_ROOMS_UPDATE')).toHaveLength(0);
+
+      let getRes: any;
+      admin.emit('ADMIN_GET_ROOMS', {}, (res: any) => {
+        getRes = res;
+      });
+      expect(getRes).toEqual({ ok: false, error: 'Unauthorized' });
+    });
+
+    it('authenticates ADMIN_LOGIN, streams live ADMIN_ROOMS_UPDATE on create/spectate/destroy, and stops after ADMIN_LOGOUT', () => {
+      const io = new MockServer();
+      const rooms = new Map<string, GameRoom>();
+      setupSocketHandlers(io as any, rooms);
+
+      const admin = new MockSocket('admin-1');
+      const host1 = new MockSocket('host-1');
+      const host2 = new MockSocket('host-2');
+      const spec1 = new MockSocket('spec-1');
+      io.connectSocket(admin);
+      io.connectSocket(host1);
+      io.connectSocket(host2);
+      io.connectSocket(spec1);
+
+      // Create an initial room before admin logs in
+      let room1Id = '';
+      host1.emit('CREATE_ROOM', { mode: '4P', nickname: 'Alice' }, (res: any) => {
+        room1Id = res.roomId;
+      });
+
+      // Login with default admin/admin
+      let loginRes: any;
+      admin.emit('ADMIN_LOGIN', { username: 'admin', password: 'admin' }, (res: any) => {
+        loginRes = res;
+      });
+      expect(loginRes?.ok).toBe(true);
+      expect(loginRes?.rooms).toHaveLength(1);
+      expect(loginRes.rooms[0]).toMatchObject({
+        roomId: room1Id,
+        mode: '4P',
+        status: 'WAITING_LOBBY',
+        capacity: 4,
+        onlineHumanCount: 1,
+        seatedCount: 1,
+        spectatorCount: 0,
+      });
+      expect(loginRes.rooms[0].players[0]).toMatchObject({
+        seat: 0,
+        nickname: 'Alice',
+        isBot: false,
+        isConnected: true,
+        isHost: true,
+      });
+
+      // Spectator joins room 1 -> admin receives live ADMIN_ROOMS_UPDATE
+      admin.emittedEvents = [];
+      spec1.emit('JOIN_ROOM', { roomId: room1Id, nickname: 'Watcher', asSpectator: true });
+
+      const afterSpectatorUpdates = admin.emittedEvents.filter((e) => e.event === 'ADMIN_ROOMS_UPDATE');
+      expect(afterSpectatorUpdates.length).toBeGreaterThanOrEqual(1);
+      const latestAfterSpec = afterSpectatorUpdates[afterSpectatorUpdates.length - 1].args[0];
+      expect(latestAfterSpec).toHaveLength(1);
+      expect(latestAfterSpec[0].spectatorCount).toBe(1);
+      expect(latestAfterSpec[0].spectators).toEqual([
+        { nickname: 'Watcher', isPureSpectator: true, isConnected: true, queuePosition: undefined },
+      ]);
+
+      // Second room created -> admin receives live ADMIN_ROOMS_UPDATE with 2 rooms
+      admin.emittedEvents = [];
+      let room2Id = '';
+      host2.emit('CREATE_ROOM', { mode: '3P', nickname: 'Bob' }, (res: any) => {
+        room2Id = res.roomId;
+      });
+
+      const afterCreateUpdates = admin.emittedEvents.filter((e) => e.event === 'ADMIN_ROOMS_UPDATE');
+      expect(afterCreateUpdates.length).toBeGreaterThanOrEqual(1);
+      const latestAfterCreate = afterCreateUpdates[afterCreateUpdates.length - 1].args[0];
+      expect(latestAfterCreate).toHaveLength(2);
+      expect(latestAfterCreate.map((r: any) => r.roomId)).toContain(room1Id);
+      expect(latestAfterCreate.map((r: any) => r.roomId)).toContain(room2Id);
+
+      // Verify ADMIN_GET_ROOMS returns current live summaries while logged in (both 1-arg and 2-arg)
+      let getRes: any;
+      admin.emit('ADMIN_GET_ROOMS', (res: any) => {
+        getRes = res;
+      });
+      expect(getRes?.ok).toBe(true);
+      expect(getRes?.rooms).toHaveLength(2);
+
+      // Destroy room 2 via host2 leaving -> admin receives live update with 1 room remaining
+      admin.emittedEvents = [];
+      host2.emit('LEAVE_ROOM', { roomId: room2Id });
+      expect(rooms.has(room2Id)).toBe(false);
+
+      const afterDestroyUpdates = admin.emittedEvents.filter((e) => e.event === 'ADMIN_ROOMS_UPDATE');
+      expect(afterDestroyUpdates.length).toBeGreaterThanOrEqual(1);
+      const latestAfterDestroy = afterDestroyUpdates[afterDestroyUpdates.length - 1].args[0];
+      expect(latestAfterDestroy).toHaveLength(1);
+      expect(latestAfterDestroy[0].roomId).toBe(room1Id);
+
+      // Admin logs out -> further updates stop and ADMIN_GET_ROOMS returns Unauthorized
+      let logoutRes: any;
+      admin.emit('ADMIN_LOGOUT', (res: any) => {
+        logoutRes = res;
+      });
+      expect(logoutRes).toEqual({ ok: true });
+
+      admin.emittedEvents = [];
+      host2.emit('CREATE_ROOM', { mode: '4P', nickname: 'Charlie' });
+      expect(admin.emittedEvents.filter((e) => e.event === 'ADMIN_ROOMS_UPDATE')).toHaveLength(0);
+
+      let afterLogoutGetRes: any;
+      admin.emit('ADMIN_GET_ROOMS', {}, (res: any) => {
+        afterLogoutGetRes = res;
+      });
+      expect(afterLogoutGetRes).toEqual({ ok: false, error: 'Unauthorized' });
+    });
+
+    it('broadcasts room destruction after disconnect grace expiry and cleans up disconnected admin sockets', () => {
+      vi.useFakeTimers();
+      try {
+        const io = new MockServer();
+        const rooms = new Map<string, GameRoom>();
+        setupSocketHandlers(io as any, rooms);
+
+        const admin = new MockSocket('admin-grace');
+        const host = new MockSocket('host-grace');
+        io.connectSocket(admin);
+        io.connectSocket(host);
+
+        admin.emit('ADMIN_LOGIN', { username: 'admin', password: 'admin' }, (res: any) => {
+          expect(res.ok).toBe(true);
+        });
+
+        let roomId = '';
+        host.emit('CREATE_ROOM', { mode: '4P', nickname: 'GraceHost', clientId: 'cid-grace' }, (res: any) => {
+          roomId = res.roomId;
+        });
+
+        // Host disconnects -> grace window starts -> admin sees onlineHumanCount = 0
+        admin.emittedEvents = [];
+        host.emit('disconnect');
+        const disconnectUpdates = admin.emittedEvents.filter((e) => e.event === 'ADMIN_ROOMS_UPDATE');
+        expect(disconnectUpdates.length).toBeGreaterThanOrEqual(1);
+        const latestDuringGrace = disconnectUpdates[disconnectUpdates.length - 1].args[0];
+        expect(latestDuringGrace).toHaveLength(1);
+        expect(latestDuringGrace[0].onlineHumanCount).toBe(0);
+
+        // Grace expires -> room destroyed -> admin sees 0 rooms
+        admin.emittedEvents = [];
+        vi.advanceTimersByTime(60_000);
+        expect(rooms.has(roomId)).toBe(false);
+        const expiredUpdates = admin.emittedEvents.filter((e) => e.event === 'ADMIN_ROOMS_UPDATE');
+        expect(expiredUpdates.length).toBeGreaterThanOrEqual(1);
+        expect(expiredUpdates[expiredUpdates.length - 1].args[0]).toEqual([]);
+
+        // Admin socket disconnects -> cleaned up from adminSockets
+        admin.emit('disconnect');
+        admin.emittedEvents = [];
+        const host2 = new MockSocket('host-after');
+        io.connectSocket(host2);
+        host2.emit('CREATE_ROOM', { mode: '4P', nickname: 'After' });
+        expect(admin.emittedEvents.filter((e) => e.event === 'ADMIN_ROOMS_UPDATE')).toHaveLength(0);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('honors ADMIN_USERNAME and ADMIN_PASSWORD environment overrides dynamically', () => {
+      const prevUser = process.env.ADMIN_USERNAME;
+      const prevPass = process.env.ADMIN_PASSWORD;
+      try {
+        process.env.ADMIN_USERNAME = 'superadmin';
+        process.env.ADMIN_PASSWORD = 'secret-pass';
+
+        const io = new MockServer();
+        const rooms = new Map<string, GameRoom>();
+        setupSocketHandlers(io as any, rooms);
+
+        const admin = new MockSocket('admin-env');
+        io.connectSocket(admin);
+
+        let defaultRes: any;
+        admin.emit('ADMIN_LOGIN', { username: 'admin', password: 'admin' }, (res: any) => {
+          defaultRes = res;
+        });
+        expect(defaultRes).toEqual({ ok: false, error: 'Invalid username or password' });
+
+        let envRes: any;
+        admin.emit('ADMIN_LOGIN', { username: 'superadmin', password: 'secret-pass' }, (res: any) => {
+          envRes = res;
+        });
+        expect(envRes).toEqual({ ok: true, rooms: [] });
+      } finally {
+        if (prevUser === undefined) {
+          delete process.env.ADMIN_USERNAME;
+        } else {
+          process.env.ADMIN_USERNAME = prevUser;
+        }
+        if (prevPass === undefined) {
+          delete process.env.ADMIN_PASSWORD;
+        } else {
+          process.env.ADMIN_PASSWORD = prevPass;
+        }
+      }
+    });
+  });
 });

@@ -8,7 +8,26 @@ import {
   RoomNotice,
   RoomNoticeType,
   TurnNudgePayload,
+  AdminRoomSummary,
 } from '@mahcok/shared';
+
+export function getAdminRoomSummaries(rooms: Map<string, GameRoom>): AdminRoomSummary[] {
+  return Array.from(rooms.values())
+    .map((room) => room.getAdminSummary())
+    .sort((a, b) => a.createdAt - b.createdAt);
+}
+
+export function broadcastAdminRooms(
+  io: Server,
+  rooms: Map<string, GameRoom>,
+  adminSockets: Set<string>
+): void {
+  if (adminSockets.size === 0) return;
+  const summaries = getAdminRoomSummaries(rooms);
+  for (const adminId of adminSockets) {
+    io.to(adminId).emit('ADMIN_ROOMS_UPDATE', summaries);
+  }
+}
 
 export function emitRoomNotice(
   io: Server,
@@ -25,7 +44,11 @@ export function emitRoomNotice(
   io.to(roomId).emit('ROOM_NOTICE', payload);
 }
 
-export function broadcastRoomState(io: Server, room: GameRoom): void {
+export function broadcastRoomState(
+  io: Server,
+  room: GameRoom,
+  onAfterBroadcast?: () => void
+): void {
   const seatedIds = new Set<string>();
   for (const player of room.players) {
     if (player && !player.isBot && player.id) {
@@ -43,6 +66,7 @@ export function broadcastRoomState(io: Server, room: GameRoom): void {
 
   const spectatorState = room.getSanitizedState('__spectator__');
   io.to(room.id).except(Array.from(seatedIds)).emit('ROOM_STATE', spectatorState);
+  onAfterBroadcast?.();
 }
 
 function generateRoomCode(): string {
@@ -60,8 +84,62 @@ export function setupSocketHandlers(
 ): { rooms: Map<string, GameRoom> } {
   const lastNudgeAt = new Map<string, number>();
   const NUDGE_COOLDOWN_MS = 2500;
+  const adminSockets = new Set<string>();
+  const syncRoomState = (room: GameRoom): void => {
+    broadcastRoomState(io, room, () => broadcastAdminRooms(io, rooms, adminSockets));
+  };
 
   io.on('connection', (socket: Socket) => {
+    socket.on(
+      'ADMIN_LOGIN',
+      (
+        data: { username?: string; password?: string } = {},
+        callback?: (res: { ok: boolean; rooms?: AdminRoomSummary[]; error?: string }) => void
+      ) => {
+        const cb = typeof data === 'function' ? (data as unknown as typeof callback) : callback;
+        const payload = typeof data === 'object' && data !== null ? data : {};
+        const expectedUsername = process.env.ADMIN_USERNAME || 'admin';
+        const expectedPassword = process.env.ADMIN_PASSWORD || 'admin';
+
+        if (
+          typeof payload.username !== 'string' ||
+          typeof payload.password !== 'string' ||
+          payload.username !== expectedUsername ||
+          payload.password !== expectedPassword
+        ) {
+          cb?.({ ok: false, error: 'Invalid username or password' });
+          return;
+        }
+
+        adminSockets.add(socket.id);
+        cb?.({ ok: true, rooms: getAdminRoomSummaries(rooms) });
+      }
+    );
+
+    socket.on(
+      'ADMIN_GET_ROOMS',
+      (
+        data?: unknown,
+        callback?: (res: { ok: boolean; rooms?: AdminRoomSummary[]; error?: string }) => void
+      ) => {
+        const cb = typeof data === 'function' ? (data as typeof callback) : callback;
+        if (!adminSockets.has(socket.id)) {
+          cb?.({ ok: false, error: 'Unauthorized' });
+          return;
+        }
+        cb?.({ ok: true, rooms: getAdminRoomSummaries(rooms) });
+      }
+    );
+
+    socket.on(
+      'ADMIN_LOGOUT',
+      (data?: unknown, callback?: (res: { ok: boolean }) => void) => {
+        const cb = typeof data === 'function' ? (data as typeof callback) : callback;
+        adminSockets.delete(socket.id);
+        cb?.({ ok: true });
+      }
+    );
+
     const handleCreateRoom = (
       data: { mode?: GameMode; nickname?: string; tempo?: RoomTempo; clientId?: string } = {},
       callback?: (res: { ok: boolean; roomId?: string; error?: string }) => void
@@ -77,18 +155,18 @@ export function setupSocketHandlers(
 
       const room = new GameRoom(roomId, mode, tempo);
       room.hostId = socket.id;
-      room.onStateChange = () => {
-        broadcastRoomState(io, room);
-      };
       room.onSpectatorPromoted = (promotedName) => {
         emitRoomNotice(io, room.id, 'spectator_promoted', promotedName);
       };
 
       room.addPlayer(socket.id, nickname, data.clientId);
       rooms.set(roomId, room);
+      room.onStateChange = () => {
+        syncRoomState(room);
+      };
 
       socket.join(roomId);
-      broadcastRoomState(io, room);
+      syncRoomState(room);
 
       if (callback) {
         callback({ ok: true, roomId });
@@ -125,7 +203,7 @@ export function setupSocketHandlers(
           const rejoinRes = room.rejoinByClientId(socket.id, clientId, nickname?.trim());
           if (rejoinRes.ok) {
             socket.join(room.id);
-            broadcastRoomState(io, room);
+            syncRoomState(room);
             emitRoomNotice(io, room.id, 'player_reconnected', rejoinRes.nickname || 'Player');
             const specInfo = rejoinRes.isSpectator ? room.spectators.get(socket.id) : undefined;
             const queuePosition = specInfo
@@ -151,7 +229,7 @@ export function setupSocketHandlers(
             clientId,
           });
           socket.join(room.id);
-          broadcastRoomState(io, room);
+          syncRoomState(room);
           emitRoomNotice(io, room.id, 'spectator_joined', cleanNickname);
           callback?.({
             ok: true,
@@ -170,7 +248,7 @@ export function setupSocketHandlers(
             clientId,
           });
           socket.join(room.id);
-          broadcastRoomState(io, room);
+          syncRoomState(room);
           emitRoomNotice(io, room.id, 'spectator_joined', cleanNickname);
           callback?.({ ok: true, roomId: room.id, isSpectator: true, queuePosition });
           return;
@@ -186,7 +264,7 @@ export function setupSocketHandlers(
         }
 
         socket.join(room.id);
-        broadcastRoomState(io, room);
+        syncRoomState(room);
         emitRoomNotice(io, room.id, 'player_joined', cleanNickname);
         callback?.({ ok: true, roomId: room.id });
       }
@@ -224,7 +302,7 @@ export function setupSocketHandlers(
         }
 
         socket.join(room.id);
-        broadcastRoomState(io, room);
+        syncRoomState(room);
         emitRoomNotice(io, room.id, 'player_reconnected', res.nickname || 'Player');
         callback?.({ ok: true, roomId: room.id, isSpectator: res.isSpectator });
       }
@@ -240,7 +318,7 @@ export function setupSocketHandlers(
         }
 
         room.fillWithBots();
-        broadcastRoomState(io, room);
+        syncRoomState(room);
         callback?.({ ok: true });
       }
     );
@@ -279,7 +357,7 @@ export function setupSocketHandlers(
 
         try {
           room.startGame();
-          broadcastRoomState(io, room);
+          syncRoomState(room);
           callback?.({ ok: true });
         } catch (e: any) {
           socket.emit('ERROR', { message: e.message });
@@ -343,7 +421,7 @@ export function setupSocketHandlers(
           return;
         }
 
-        broadcastRoomState(io, room);
+        syncRoomState(room);
         callback?.({ ok: true });
       }
     );
@@ -382,7 +460,7 @@ export function setupSocketHandlers(
         }
 
         room.onTurnDiscard(player.seat, data.tileId);
-        broadcastRoomState(io, room);
+        syncRoomState(room);
         callback?.({ ok: true });
       }
     );
@@ -406,7 +484,7 @@ export function setupSocketHandlers(
         }
 
         room.onClaimAction(player.seat, data.action, data.tiles);
-        broadcastRoomState(io, room);
+        syncRoomState(room);
         callback?.({ ok: true });
       }
     );
@@ -437,7 +515,7 @@ export function setupSocketHandlers(
         }
 
         const promotedNicknames = room.nextRound();
-        broadcastRoomState(io, room);
+        syncRoomState(room);
         for (const promotedName of promotedNicknames) {
           emitRoomNotice(io, room.id, 'spectator_promoted', promotedName);
         }
@@ -594,8 +672,9 @@ export function setupSocketHandlers(
             (io as any).socketsLeave(room.id);
           }
           rooms.delete(room.id);
+          broadcastAdminRooms(io, rooms, adminSockets);
         } else {
-          broadcastRoomState(io, room);
+          syncRoomState(room);
           if (departedNickname) {
             emitRoomNotice(io, room.id, 'player_left', departedNickname);
           }
@@ -610,6 +689,7 @@ export function setupSocketHandlers(
 
     socket.on('disconnect', () => {
       lastNudgeAt.delete(socket.id);
+      adminSockets.delete(socket.id);
       for (const [roomId, room] of rooms.entries()) {
         const isPlayer = room.players.some((p) => p !== null && !p.isBot && p.id === socket.id);
         const isSpectator = room.spectators.has(socket.id);
@@ -621,8 +701,9 @@ export function setupSocketHandlers(
                 (io as any).socketsLeave(room.id);
               }
               rooms.delete(roomId);
+              broadcastAdminRooms(io, rooms, adminSockets);
             } else {
-              broadcastRoomState(io, room);
+              syncRoomState(room);
               if (res.departedNickname) {
                 emitRoomNotice(io, room.id, 'player_left', res.departedNickname);
               }
@@ -632,7 +713,7 @@ export function setupSocketHandlers(
             }
           });
           if (pendingRes.pending) {
-            broadcastRoomState(io, room);
+            syncRoomState(room);
             if (pendingRes.nickname) {
               emitRoomNotice(io, room.id, 'player_disconnected', pendingRes.nickname);
             }

@@ -155,6 +155,34 @@ export interface PublicTableState {
   openHands?: Record<number, Tile[]>;
 }
 
+export interface AdminPlayerSummary {
+  seat: PlayerSeat;
+  nickname: string;
+  isBot: boolean;
+  isConnected: boolean;
+  isHost: boolean;
+}
+
+export interface AdminSpectatorSummary {
+  nickname: string;
+  isPureSpectator: boolean;
+  isConnected: boolean;
+  queuePosition?: number;
+}
+
+export interface AdminRoomSummary {
+  roomId: string;
+  mode: GameMode;
+  status: GameStatus;
+  createdAt: number;
+  capacity: number;
+  onlineHumanCount: number;
+  seatedCount: number;
+  players: AdminPlayerSummary[];
+  spectatorCount: number;
+  spectators: AdminSpectatorSummary[];
+}
+
 export interface ScoringParams {
   hand: Tile[];
   melds: Meld[];

@@ -8,6 +8,9 @@ import {
   PublicTableState,
   PublicPlayerState,
   SpectatorInfo,
+  AdminRoomSummary,
+  AdminPlayerSummary,
+  AdminSpectatorSummary,
   ClaimOptions,
   ClaimActionType,
   RoundResult,
@@ -41,6 +44,7 @@ export class GameRoom {
   public readonly id: string;
   public readonly mode: GameMode;
   public readonly capacity: number;
+  public readonly createdAt: number = Date.now();
   public hostId: string | null = null;
   public hostSeat: number = 0;
   public status: GameStatus = 'WAITING_LOBBY';
@@ -1308,6 +1312,52 @@ export class GameRoom {
     };
 
     return state;
+  }
+
+  public getAdminSummary(): AdminRoomSummary {
+    const players: AdminPlayerSummary[] = [];
+    let onlineHumanCount = 0;
+
+    for (let seat = 0; seat < this.capacity; seat++) {
+      const p = this.players[seat];
+      if (!p) continue;
+      const isConnected = Boolean(p.isConnected);
+      if (!p.isBot && isConnected) {
+        onlineHumanCount += 1;
+      }
+      players.push({
+        seat: p.seat,
+        nickname: p.nickname,
+        isBot: p.isBot,
+        isConnected,
+        isHost: p.seat === this.hostSeat && !p.isBot,
+      });
+    }
+
+    const spectators: AdminSpectatorSummary[] = [];
+    for (const s of this.spectators.values()) {
+      const isPureSpectator = Boolean(s.pureSpectator);
+      const queueIdx = isPureSpectator ? -1 : this.spectatorQueue.indexOf(s.id);
+      spectators.push({
+        nickname: s.nickname,
+        isPureSpectator,
+        isConnected: s.isConnected !== false,
+        queuePosition: !isPureSpectator && queueIdx >= 0 ? queueIdx + 1 : undefined,
+      });
+    }
+
+    return {
+      roomId: this.id,
+      mode: this.mode,
+      status: this.status,
+      createdAt: this.createdAt,
+      capacity: this.capacity,
+      onlineHumanCount,
+      seatedCount: players.length,
+      players,
+      spectatorCount: spectators.length,
+      spectators,
+    };
   }
 
   public checkRoundOverAutoAdvance(): void {

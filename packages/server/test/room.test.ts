@@ -1291,4 +1291,90 @@ describe('Authoritative GameRoom Lifecycle', () => {
       }
     });
   });
+
+  describe('Admin Room Summary (getAdminSummary)', () => {
+    it('returns createdAt, onlineHumanCount, seatedCount, players, and spectators with exact queuePosition', () => {
+      vi.useFakeTimers();
+      try {
+        const baseTime = 1_700_000_000_000;
+        vi.setSystemTime(baseTime);
+
+        const adminRoom = new GameRoom('ADM01', '4P');
+        expect(adminRoom.createdAt).toBe(baseTime);
+
+        adminRoom.addPlayer('s0', 'Alice', 'c0');
+        adminRoom.addPlayer('s1', 'Bob', 'c1');
+        adminRoom.fillWithBots();
+
+        // Disconnect Bob (seat 1) during grace window
+        adminRoom.handleSocketDisconnect('s1');
+
+        // Add queued spectators and pure spectator
+        adminRoom.addSpectator('spec-q1', 'Charlie', { pureSpectator: false, clientId: 'c-q1' });
+        adminRoom.addSpectator('spec-pure', 'Diana', { pureSpectator: true, clientId: 'c-pure' });
+        adminRoom.addSpectator('spec-q2', 'Evan', { pureSpectator: false, clientId: 'c-q2' });
+
+        // Disconnect pure spectator to verify spectator isConnected reporting
+        adminRoom.handleSocketDisconnect('spec-pure');
+
+        const summary = adminRoom.getAdminSummary();
+
+        expect(summary.roomId).toBe('ADM01');
+        expect(summary.mode).toBe('4P');
+        expect(summary.status).toBe('WAITING_LOBBY');
+        expect(summary.createdAt).toBe(baseTime);
+        expect(summary.capacity).toBe(4);
+        expect(summary.seatedCount).toBe(4);
+        expect(summary.onlineHumanCount).toBe(1); // Alice online; Bob disconnected; seats 2-3 are bots
+
+        expect(summary.players).toEqual([
+          { seat: 0, nickname: 'Alice', isBot: false, isConnected: true, isHost: true },
+          { seat: 1, nickname: 'Bob', isBot: false, isConnected: false, isHost: false },
+          { seat: 2, nickname: 'Bot 2', isBot: true, isConnected: true, isHost: false },
+          { seat: 3, nickname: 'Bot 3', isBot: true, isConnected: true, isHost: false },
+        ]);
+
+        expect(summary.spectatorCount).toBe(3);
+        expect(summary.spectators).toEqual([
+          { nickname: 'Charlie', isPureSpectator: false, isConnected: true, queuePosition: 1 },
+          { nickname: 'Diana', isPureSpectator: true, isConnected: false, queuePosition: undefined },
+          { nickname: 'Evan', isPureSpectator: false, isConnected: true, queuePosition: 2 },
+        ]);
+
+        adminRoom.destroy();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('reports partial seating in WAITING_LOBBY and never marks bots as host', () => {
+      room.addPlayer('s0', 'HostPlayer');
+      const lobbySummary = room.getAdminSummary();
+      expect(lobbySummary.capacity).toBe(4);
+      expect(lobbySummary.seatedCount).toBe(1);
+      expect(lobbySummary.onlineHumanCount).toBe(1);
+      expect(lobbySummary.players).toEqual([
+        { seat: 0, nickname: 'HostPlayer', isBot: false, isConnected: true, isHost: true },
+      ]);
+      expect(lobbySummary.spectatorCount).toBe(0);
+      expect(lobbySummary.spectators).toEqual([]);
+
+      // Start game with bots + spectator, then host leaves -> seat 0 becomes bot while hostSeat is -1
+      room.fillWithBots();
+      room.startGame();
+      room.addSpectator('spec-1', 'Watcher');
+      room.handlePlayerLeave('s0');
+
+      const afterLeave = room.getAdminSummary();
+      expect(afterLeave.onlineHumanCount).toBe(0);
+      expect(afterLeave.players.every((p) => p.isBot && !p.isHost)).toBe(true);
+      expect(afterLeave.spectatorCount).toBe(1);
+      expect(afterLeave.spectators[0]).toEqual({
+        nickname: 'Watcher',
+        isPureSpectator: false,
+        isConnected: true,
+        queuePosition: 1,
+      });
+    });
+  });
 });
