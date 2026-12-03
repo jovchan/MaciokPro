@@ -219,6 +219,7 @@ export function useSocketGame(options: SocketGameOptions = {}): UseSocketGameRet
         'ADMIN_LOGIN',
         { username: creds.username, password: creds.password },
         (res?: { ok: boolean; rooms?: AdminRoomSummary[]; error?: string }) => {
+          if (!adminCredsRef.current) return;
           if (res?.ok) {
             adminAuthenticatedRef.current = true;
             setAdminAuthenticated(true);
@@ -756,7 +757,9 @@ export function useSocketGame(options: SocketGameOptions = {}): UseSocketGameRet
         {},
         (res?: { ok: boolean; rooms?: AdminRoomSummary[]; error?: string }) => {
           if (res?.ok) {
-            setAdminRooms(Array.isArray(res.rooms) ? res.rooms : []);
+            if (adminCredsRef.current) {
+              setAdminRooms(Array.isArray(res.rooms) ? res.rooms : []);
+            }
             resolve({ ok: true });
           } else {
             resolve({ ok: false, error: res?.error || 'Unauthorized' });

@@ -185,18 +185,32 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     [zoomScale]
   );
 
-  const handleTouchMove = useCallback((e: React.TouchEvent<HTMLDivElement>) => {
-    if (e.touches.length === 2 && pinchRef.current.startDist > 0) {
-      const dx = e.touches[0].clientX - e.touches[1].clientX;
-      const dy = e.touches[0].clientY - e.touches[1].clientY;
-      const dist = Math.hypot(dx, dy);
-      const nextScale = clampZoom(pinchRef.current.startScale * (dist / pinchRef.current.startDist));
-      setZoomScale(nextScale);
-      if (e.cancelable) {
-        e.preventDefault();
+  // Bind native non-passive touchmove listener so 2-finger pinch preventDefault works on Chrome & iOS Safari
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    const el = viewportRef.current;
+    if (!el) return;
+
+    const handleNativeTouchMove = (e: TouchEvent) => {
+      if (e.touches.length === 2 && pinchRef.current.startDist > 0) {
+        const dx = e.touches[0].clientX - e.touches[1].clientX;
+        const dy = e.touches[0].clientY - e.touches[1].clientY;
+        const dist = Math.hypot(dx, dy);
+        const nextScale = clampZoom(
+          pinchRef.current.startScale * (dist / pinchRef.current.startDist)
+        );
+        setZoomScale(nextScale);
+        if (e.cancelable) {
+          e.preventDefault();
+        }
       }
-    }
-  }, []);
+    };
+
+    el.addEventListener('touchmove', handleNativeTouchMove, { passive: false });
+    return () => {
+      el.removeEventListener('touchmove', handleNativeTouchMove);
+    };
+  }, [isAuthenticated]);
 
   const handleTouchEndOrCancel = useCallback((e: React.TouchEvent<HTMLDivElement>) => {
     if (e.touches.length < 2) {
@@ -580,7 +594,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         onMouseUp={endMouseDrag}
         onMouseLeave={endMouseDrag}
         onTouchStart={handleTouchStart}
-        onTouchMove={handleTouchMove}
         onTouchEnd={handleTouchEndOrCancel}
         onTouchCancel={handleTouchEndOrCancel}
         style={{

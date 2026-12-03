@@ -710,4 +710,94 @@ describe('useSocketGame Hook', () => {
     expect(result.current.adminRooms).toEqual([]);
     expect(sessionStorage.getItem('maciok_admin_session')).toBeNull();
   });
+
+  it('clears stored admin sessionStorage on failed reconnect auth and ignores late reauth ack after logout', async () => {
+    sessionStorage.setItem(
+      'maciok_admin_session',
+      JSON.stringify({ username: 'admin', password: 'stale-password' })
+    );
+
+    mockSocket.emit.mockImplementation((event, _data, callback) => {
+      if (event === 'ADMIN_LOGIN' && typeof callback === 'function') {
+        callback({ ok: false, error: 'Invalid username or password' });
+      }
+    });
+
+    const { result, unmount } = renderHook(() => useSocketGame({ autoConnect: true }));
+    const connectHandler = mockSocket.on.mock.calls.find((c) => c[0] === 'connect')?.[1];
+    expect(connectHandler).toBeDefined();
+
+    // First reconnect attempts ADMIN_LOGIN with stored creds -> fails -> clears sessionStorage
+    act(() => {
+      connectHandler();
+    });
+
+    expect(mockSocket.emit).toHaveBeenCalledWith(
+      'ADMIN_LOGIN',
+      { username: 'admin', password: 'stale-password' },
+      expect.any(Function)
+    );
+    expect(result.current.adminAuthenticated).toBe(false);
+    expect(sessionStorage.getItem('maciok_admin_session')).toBeNull();
+
+    // Second reconnect must NOT retry ADMIN_LOGIN (no infinite retry loop)
+    mockSocket.emit.mockClear();
+    act(() => {
+      connectHandler();
+    });
+    expect(mockSocket.emit).not.toHaveBeenCalledWith('ADMIN_LOGIN', expect.anything(), expect.anything());
+    unmount();
+
+    // Logout-during-reauth race: late ack after adminLogout() must NOT re-enable adminAuthenticated
+    vi.clearAllMocks();
+    sessionStorage.setItem(
+      'maciok_admin_session',
+      JSON.stringify({ username: 'admin', password: 'admin' })
+    );
+    let pendingReauthCallback: ((res: any) => void) | null = null;
+    mockSocket.emit.mockImplementation((event, _data, callback) => {
+      if (event === 'ADMIN_LOGIN' && typeof callback === 'function') {
+        pendingReauthCallback = callback;
+      } else if (event === 'ADMIN_LOGOUT' && typeof callback === 'function') {
+        callback({ ok: true });
+      }
+    });
+
+    const { result: raceResult } = renderHook(() => useSocketGame({ autoConnect: true }));
+    const raceConnectHandler = mockSocket.on.mock.calls.find((c) => c[0] === 'connect')?.[1];
+
+    act(() => {
+      raceConnectHandler?.();
+    });
+    expect(pendingReauthCallback).not.toBeNull();
+
+    await act(async () => {
+      await raceResult.current.adminLogout();
+    });
+    expect(raceResult.current.adminAuthenticated).toBe(false);
+
+    // Late ack arrives after logout -> ignored
+    act(() => {
+      pendingReauthCallback?.({
+        ok: true,
+        rooms: [
+          {
+            roomId: 'LATE1',
+            mode: '4P',
+            status: 'WAITING_LOBBY',
+            createdAt: 1000,
+            capacity: 4,
+            onlineHumanCount: 1,
+            seatedCount: 1,
+            players: [],
+            spectatorCount: 0,
+            spectators: [],
+          },
+        ],
+      });
+    });
+
+    expect(raceResult.current.adminAuthenticated).toBe(false);
+    expect(raceResult.current.adminRooms).toEqual([]);
+  });
 });
