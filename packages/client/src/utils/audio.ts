@@ -417,13 +417,16 @@ export function setMusicMuted(val: boolean): void {
 }
 
 export function toggleMusicMuted(): boolean {
-  const newVal = !musicMuted;
-  if (!newVal && musicVolume <= 0) {
-    setMusicVolume(DEFAULT_MUSIC_VOLUME);
+  if (musicMuted || musicVolume <= 0) {
+    if (musicVolume <= 0) {
+      setMusicVolume(DEFAULT_MUSIC_VOLUME);
+    } else {
+      setMusicMuted(false);
+    }
     return false;
   }
-  setMusicMuted(newVal);
-  return newVal;
+  setMusicMuted(true);
+  return true;
 }
 
 export function startBackgroundMusicIfAllowed(): void {

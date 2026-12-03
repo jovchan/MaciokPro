@@ -148,6 +148,17 @@ describe('Background Music Controller', () => {
     expect(localStorage.getItem(MUSIC_MUTED_STORAGE_KEY)).toBe('false');
   });
 
+  it('restores DEFAULT_MUSIC_VOLUME on single toggleMusicMuted when volume was set to 0', () => {
+    setMusicVolume(0);
+    expect(getMusicVolume()).toBe(0);
+    expect(isMusicMuted()).toBe(false);
+
+    expect(toggleMusicMuted()).toBe(false);
+    expect(isMusicMuted()).toBe(false);
+    expect(getMusicVolume()).toBe(DEFAULT_MUSIC_VOLUME);
+    expect(localStorage.getItem(MUSIC_VOLUME_STORAGE_KEY)).toBe(String(DEFAULT_MUSIC_VOLUME));
+  });
+
   it('starts looping BGM at configured volume and handles playback/pause safely', () => {
     const mockPlay = vi.fn().mockRejectedValue(new Error('Autoplay blocked'));
     const mockPause = vi.fn();

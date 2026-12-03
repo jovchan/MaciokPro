@@ -168,7 +168,7 @@ export const App: React.FC = () => {
   // Close header audio control popover on outside click or Escape
   useEffect(() => {
     if (!audioMenuOpen) return;
-    const handlePointerDown = (e: MouseEvent) => {
+    const handlePointerDown = (e: PointerEvent) => {
       if (audioControlRef.current && !audioControlRef.current.contains(e.target as Node)) {
         setAudioMenuOpen(false);
       }
@@ -178,10 +178,10 @@ export const App: React.FC = () => {
         setAudioMenuOpen(false);
       }
     };
-    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('pointerdown', handlePointerDown);
     document.addEventListener('keydown', handleKeyDown);
     return () => {
-      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('pointerdown', handlePointerDown);
       document.removeEventListener('keydown', handleKeyDown);
     };
   }, [audioMenuOpen]);
