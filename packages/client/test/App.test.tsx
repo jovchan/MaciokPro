@@ -915,5 +915,57 @@ describe('App Integration', () => {
 
       turnSpy.mockRestore();
     });
+
+    it('attempts BGM autoplay immediately on mount and retries on pointerdown only when blocked', async () => {
+      const bgmSpy = vi
+        .spyOn(audioUtils, 'startBackgroundMusicIfAllowed')
+        .mockResolvedValueOnce(false)
+        .mockResolvedValueOnce(true);
+
+      try {
+        localStorage.setItem('mahcok_nickname', 'AutoplayBlockedUser');
+        render(<App />);
+
+        expect(bgmSpy).toHaveBeenCalledTimes(1);
+
+        await act(async () => {
+          await Promise.resolve();
+        });
+
+        fireEvent.pointerDown(window);
+        expect(bgmSpy).toHaveBeenCalledTimes(2);
+
+        // Fallback listeners should be detached after first unlock attempt
+        fireEvent.pointerDown(window);
+        fireEvent.keyDown(window, { key: 'Enter' });
+        expect(bgmSpy).toHaveBeenCalledTimes(2);
+      } finally {
+        bgmSpy.mockRestore();
+      }
+    });
+
+    it('does not redundantly re-invoke BGM autoplay on pointerdown when immediate mount autoplay succeeds', async () => {
+      const bgmSpy = vi
+        .spyOn(audioUtils, 'startBackgroundMusicIfAllowed')
+        .mockResolvedValue(true);
+
+      try {
+        localStorage.setItem('mahcok_nickname', 'AutoplayAllowedUser');
+        render(<App />);
+
+        expect(bgmSpy).toHaveBeenCalledTimes(1);
+
+        await act(async () => {
+          await Promise.resolve();
+        });
+
+        fireEvent.pointerDown(window);
+        fireEvent.touchStart(window);
+        fireEvent.keyDown(window, { key: ' ' });
+        expect(bgmSpy).toHaveBeenCalledTimes(1);
+      } finally {
+        bgmSpy.mockRestore();
+      }
+    });
   });
 });

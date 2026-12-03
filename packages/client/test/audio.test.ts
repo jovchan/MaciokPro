@@ -198,4 +198,42 @@ describe('Background Music Controller', () => {
       window.Audio = originalAudio;
     }
   });
+
+  it('resolves startBackgroundMusicIfAllowed to true when play() resolves and false when play() rejects with NotAllowedError', async () => {
+    const notAllowedError = Object.assign(new Error('Autoplay blocked by browser policy'), {
+      name: 'NotAllowedError',
+    });
+    const mockPlay = vi
+      .fn()
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValueOnce(notAllowedError);
+    const mockInstance = {
+      src: '',
+      loop: false,
+      preload: '',
+      volume: 1,
+      muted: false,
+      paused: true,
+      currentTime: 0,
+      play: mockPlay,
+      pause: vi.fn(),
+    };
+
+    const originalAudio = window.Audio;
+    // @ts-expect-error Mocking Audio constructor
+    window.Audio = vi.fn((src: string) => {
+      mockInstance.src = src;
+      return mockInstance;
+    });
+
+    try {
+      await expect(startBackgroundMusicIfAllowed()).resolves.toBe(true);
+      expect(mockPlay).toHaveBeenCalledTimes(1);
+
+      await expect(startBackgroundMusicIfAllowed()).resolves.toBe(false);
+      expect(mockPlay).toHaveBeenCalledTimes(2);
+    } finally {
+      window.Audio = originalAudio;
+    }
+  });
 });

@@ -149,19 +149,36 @@ export const App: React.FC = () => {
     return () => window.removeEventListener('resize', handleResize);
   }, []);
 
-  // Unlock background music autoplay on first user interaction
+  // Attempt immediate background music autoplay on mount; fall back to first interaction if blocked
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    const handleFirstInteraction = () => {
-      startBackgroundMusicIfAllowed();
-      window.removeEventListener('pointerdown', handleFirstInteraction);
-      window.removeEventListener('keydown', handleFirstInteraction);
+    let cancelled = false;
+    let listenersAttached = false;
+
+    const removeUnlockListeners = () => {
+      if (!listenersAttached) return;
+      listenersAttached = false;
+      window.removeEventListener('pointerdown', handleUnlock);
+      window.removeEventListener('touchstart', handleUnlock);
+      window.removeEventListener('keydown', handleUnlock);
     };
-    window.addEventListener('pointerdown', handleFirstInteraction, { passive: true });
-    window.addEventListener('keydown', handleFirstInteraction, { passive: true });
+
+    const handleUnlock = () => {
+      removeUnlockListeners();
+      void startBackgroundMusicIfAllowed();
+    };
+
+    void startBackgroundMusicIfAllowed().then((started) => {
+      if (cancelled || started) return;
+      listenersAttached = true;
+      window.addEventListener('pointerdown', handleUnlock, { passive: true });
+      window.addEventListener('touchstart', handleUnlock, { passive: true });
+      window.addEventListener('keydown', handleUnlock, { passive: true });
+    });
+
     return () => {
-      window.removeEventListener('pointerdown', handleFirstInteraction);
-      window.removeEventListener('keydown', handleFirstInteraction);
+      cancelled = true;
+      removeUnlockListeners();
     };
   }, []);
 
@@ -474,7 +491,7 @@ export const App: React.FC = () => {
     setMusicVolumeState(getMusicVolume());
     setMusicMutedState(isMusicMuted());
     if (nextVol > 0) {
-      startBackgroundMusicIfAllowed();
+      void startBackgroundMusicIfAllowed();
     }
   };
 
@@ -483,7 +500,7 @@ export const App: React.FC = () => {
     setMusicMutedState(nextMuted);
     setMusicVolumeState(getMusicVolume());
     if (!nextMuted) {
-      startBackgroundMusicIfAllowed();
+      void startBackgroundMusicIfAllowed();
     }
   };
 

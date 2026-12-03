@@ -64,19 +64,24 @@ function isUnmockedJsdomMediaMethod(fn: unknown, protoFn: unknown): boolean {
   return false;
 }
 
-function safePlayMedia(audio: HTMLAudioElement): void {
+function safePlayMedia(audio: HTMLAudioElement): Promise<boolean> {
   try {
     const protoPlay =
       typeof HTMLMediaElement !== 'undefined' ? HTMLMediaElement.prototype.play : undefined;
     if (isUnmockedJsdomMediaMethod(audio.play, protoPlay)) {
-      return;
+      return Promise.resolve(false);
     }
-    const p = audio.play();
-    if (p && typeof p.catch === 'function') {
-      p.catch(() => {});
+    const result = audio.play();
+    if (result && typeof (result as Promise<unknown>).then === 'function') {
+      return (result as Promise<unknown>).then(
+        () => true,
+        () => false
+      );
     }
+    return Promise.resolve(true);
   } catch {
     // Graceful fallback when autoplay or media playback is blocked
+    return Promise.resolve(false);
   }
 }
 
@@ -387,7 +392,7 @@ export function setMusicVolume(volume: number): void {
   } else if (clamped === 0 && bgmAudio) {
     safePauseMedia(bgmAudio);
   } else if (clamped > 0 && bgmAudio && bgmAudio.paused && !musicMuted) {
-    safePlayMedia(bgmAudio);
+    void safePlayMedia(bgmAudio);
   }
 }
 
@@ -411,7 +416,7 @@ export function setMusicMuted(val: boolean): void {
       safePauseMedia(bgmAudio);
     } else if (musicVolume > 0) {
       bgmAudio.volume = musicVolume;
-      safePlayMedia(bgmAudio);
+      void safePlayMedia(bgmAudio);
     }
   }
 }
@@ -429,9 +434,13 @@ export function toggleMusicMuted(): boolean {
   return true;
 }
 
-export function startBackgroundMusicIfAllowed(): void {
-  if (typeof window === 'undefined' || typeof Audio === 'undefined') return;
-  if (musicMuted || musicVolume <= 0) return;
+export function startBackgroundMusicIfAllowed(): Promise<boolean> {
+  if (typeof window === 'undefined' || typeof Audio === 'undefined') {
+    return Promise.resolve(false);
+  }
+  if (musicMuted || musicVolume <= 0) {
+    return Promise.resolve(false);
+  }
 
   try {
     if (!bgmAudio) {
@@ -442,11 +451,14 @@ export function startBackgroundMusicIfAllowed(): void {
     bgmAudio.volume = musicVolume;
     bgmAudio.muted = musicMuted;
 
-    if (bgmAudio.paused) {
-      safePlayMedia(bgmAudio);
+    if (!bgmAudio.paused) {
+      return Promise.resolve(true);
     }
+
+    return safePlayMedia(bgmAudio);
   } catch {
     // Graceful fallback
+    return Promise.resolve(false);
   }
 }
 
