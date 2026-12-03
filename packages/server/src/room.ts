@@ -61,6 +61,7 @@ export class GameRoom {
   public cheatSockets: Set<string> = new Set();
 
   public onStateChange?: () => void;
+  public onSpectatorPromoted?: (nickname: string) => void;
   public botDelayMs: number;
 
   private turnInterval: NodeJS.Timeout | null = null;
@@ -122,22 +123,32 @@ export class GameRoom {
     return true;
   }
 
-  public addSpectator(socketId: string, nickname: string): number {
+  public addSpectator(
+    socketId: string,
+    nickname: string,
+    options?: { pureSpectator?: boolean; clientId?: string }
+  ): number {
     if (this.spectators.has(socketId)) {
-      return this.spectatorQueue.indexOf(socketId) + 1;
+      const existing = this.spectators.get(socketId)!;
+      return existing.pureSpectator ? 0 : this.spectatorQueue.indexOf(socketId) + 1;
     }
     const info: SpectatorInfo = {
       id: socketId,
       nickname,
       joinedAt: Date.now(),
+      pureSpectator: Boolean(options?.pureSpectator),
+      clientId: options?.clientId,
+      isConnected: true,
     };
     this.spectators.set(socketId, info);
-    this.spectatorQueue.push(socketId);
+    if (!info.pureSpectator) {
+      this.spectatorQueue.push(socketId);
+    }
     if (this.status === 'ROUND_OVER') {
       this.checkRoundOverAutoAdvance();
     }
     this.notifyStateChange();
-    return this.spectatorQueue.length;
+    return info.pureSpectator ? 0 : this.spectatorQueue.length;
   }
 
   public setCheatVision(socketId: string, enabled: boolean): void {
@@ -196,7 +207,11 @@ export class GameRoom {
     this.triggerBotTurn(seat);
   }
 
-  public handlePlayerLeave(socketId: string): { roomDestroyed: boolean; migratedHostId?: string } {
+  public handlePlayerLeave(socketId: string): {
+    roomDestroyed: boolean;
+    migratedHostId?: string;
+    departedNickname?: string;
+  } {
     this.cheatSockets.delete(socketId);
     const seat = this.players.findIndex((p) => p !== null && p.id === socketId);
     const wasHost = this.hostId === socketId;
@@ -204,6 +219,7 @@ export class GameRoom {
 
     if (seat === -1) {
       if (this.spectators.has(socketId)) {
+        const departedNickname = this.spectators.get(socketId)?.nickname;
         this.removeSpectator(socketId);
         if (wasHost) {
           migratedHostId = this.migrateHost(socketId) ?? undefined;
@@ -212,14 +228,15 @@ export class GameRoom {
         const hasSpectators = this.spectators.size > 0;
         if (!hasHumans && !hasSpectators) {
           this.destroy();
-          return { roomDestroyed: true };
+          return { roomDestroyed: true, departedNickname };
         }
-        return { roomDestroyed: false, migratedHostId };
+        return { roomDestroyed: false, migratedHostId, departedNickname };
       }
       return { roomDestroyed: false };
     }
 
     const player = this.players[seat]!;
+    const departedNickname = player.nickname;
 
     if (this.status === 'WAITING_LOBBY') {
       this.players[seat] = null;
@@ -230,10 +247,10 @@ export class GameRoom {
       const hasSpectators = this.spectators.size > 0;
       if (!hasHumans && !hasSpectators) {
         this.destroy();
-        return { roomDestroyed: true };
+        return { roomDestroyed: true, departedNickname };
       }
       this.notifyStateChange();
-      return { roomDestroyed: false, migratedHostId };
+      return { roomDestroyed: false, migratedHostId, departedNickname };
     } else {
       // Active game (status !== 'WAITING_LOBBY')
       player.isBot = true;
@@ -248,7 +265,7 @@ export class GameRoom {
       const hasSpectators = this.spectators.size > 0;
       if (!hasHumans && !hasSpectators) {
         this.destroy();
-        return { roomDestroyed: true };
+        return { roomDestroyed: true, departedNickname };
       }
 
       if (this.status === 'ROUND_OVER') {
@@ -278,7 +295,7 @@ export class GameRoom {
       }
 
       this.notifyStateChange();
-      return { roomDestroyed: false, migratedHostId };
+      return { roomDestroyed: false, migratedHostId, departedNickname };
     }
   }
 
@@ -965,10 +982,12 @@ export class GameRoom {
     this.checkRoundOverAutoAdvance();
   }
 
-  public nextRound(): void {
-    if (this.status !== 'ROUND_OVER') return;
+  public nextRound(): string[] {
+    if (this.status !== 'ROUND_OVER') return [];
 
     this.clearRoundOverTimer();
+
+    const promotedNicknames: string[] = [];
 
     // Check if any seats in this.players are bots and promote queued spectators
     for (let seat = 0; seat < this.capacity; seat++) {
@@ -983,6 +1002,7 @@ export class GameRoom {
           player.isConnected = true;
           player.winCount = 0;
           this.spectators.delete(nextSpectatorId);
+          promotedNicknames.push(spectatorInfo.nickname);
         }
       }
     }
@@ -1020,12 +1040,14 @@ export class GameRoom {
     this.pendingClaims.clear();
 
     this.startGame();
+    return promotedNicknames;
   }
 
   public getSanitizedState(socketId?: string): PublicTableState {
     const isSpectator = Boolean(
       socketId && (this.spectators.has(socketId) || socketId === '__spectator__')
     );
+    const isPureSpectator = Boolean(socketId && this.spectators.get(socketId)?.pureSpectator);
     const hasCheatVision = Boolean(socketId && this.cheatSockets.has(socketId));
     const me = (!isSpectator && socketId)
       ? this.players.find((p) => p !== null && p.id === socketId)
@@ -1047,7 +1069,7 @@ export class GameRoom {
           openHands[s] = [...p.hand];
         }
       }
-      if (isSpectator && socketId && this.spectators.has(socketId)) {
+      if (!isPureSpectator && isSpectator && socketId && this.spectators.has(socketId)) {
         spectatorQueuePosition = this.spectatorQueue.indexOf(socketId) + 1;
       }
     }
@@ -1095,6 +1117,7 @@ export class GameRoom {
           : null,
       roundResult: this.roundResult,
       isSpectator: isSpectator ? true : false,
+      isPureSpectator: isPureSpectator ? true : undefined,
       spectatorQueuePosition,
       openHands,
     };
@@ -1108,7 +1131,10 @@ export class GameRoom {
     const allBots = this.players.every((p) => p !== null && p.isBot);
     if (allBots && this.spectatorQueue.length > 0) {
       this.roundOverTimer = setTimeout(() => {
-        this.nextRound();
+        const promoted = this.nextRound();
+        for (const name of promoted) {
+          this.onSpectatorPromoted?.(name);
+        }
       }, 8000);
     }
   }
@@ -1241,5 +1267,6 @@ export class GameRoom {
     }
     this.cheatSockets.clear();
     this.onStateChange = undefined;
+    this.onSpectatorPromoted = undefined;
   }
 }

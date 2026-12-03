@@ -411,4 +411,62 @@ describe('useSocketGame Hook', () => {
     expect(result.current.spectatorQueuePosition).toBeNull();
     expect(result.current.openHands).toBeNull();
   });
+
+  it('emits JOIN_ROOM with asSpectator: true on spectateRoom()', async () => {
+    const { result } = renderHook(() => useSocketGame({ autoConnect: true }));
+
+    mockSocket.emit.mockImplementation((event, _data, callback) => {
+      if (event === 'JOIN_ROOM' && typeof callback === 'function') {
+        callback({ ok: true, roomId: 'ROOM1', isSpectator: true, isPureSpectator: true, queuePosition: 0 });
+      }
+    });
+
+    let res: any;
+    await act(async () => {
+      res = await result.current.spectateRoom(' room1 ', 'Watcher');
+    });
+
+    expect(mockSocket.emit).toHaveBeenCalledWith(
+      'JOIN_ROOM',
+      { roomId: 'ROOM1', nickname: 'Watcher', asSpectator: true },
+      expect.any(Function)
+    );
+    expect(res.ok).toBe(true);
+  });
+
+  it('tracks ROOM_NOTICE events up to max 3 and auto-expires each after 3500ms', () => {
+    vi.useFakeTimers();
+    try {
+      const { result } = renderHook(() => useSocketGame({ autoConnect: true }));
+      expect(result.current.notices).toEqual([]);
+
+      const noticeHandler = mockSocket.on.mock.calls.find((c) => c[0] === 'ROOM_NOTICE')?.[1];
+      expect(noticeHandler).toBeDefined();
+
+      act(() => {
+        noticeHandler({ id: 'n1', type: 'player_joined', nickname: 'Alice', timestamp: 1 });
+        noticeHandler({ id: 'n2', type: 'spectator_joined', nickname: 'Bob', timestamp: 2 });
+        noticeHandler({ id: 'n3', type: 'player_left', nickname: 'Charlie', timestamp: 3 });
+        noticeHandler({ id: 'n4', type: 'spectator_promoted', nickname: 'Dana', timestamp: 4 });
+      });
+
+      // Capped at 3 most recent notices
+      expect(result.current.notices).toHaveLength(3);
+      expect(result.current.notices.map((n) => n.id)).toEqual(['n2', 'n3', 'n4']);
+
+      // Still present before 3500ms
+      act(() => {
+        vi.advanceTimersByTime(3400);
+      });
+      expect(result.current.notices).toHaveLength(3);
+
+      // Auto-removed after 3500ms
+      act(() => {
+        vi.advanceTimersByTime(200);
+      });
+      expect(result.current.notices).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

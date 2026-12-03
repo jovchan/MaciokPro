@@ -808,4 +808,99 @@ describe('Socket Handler Suite', () => {
     expect(outsider.emittedEvents.filter((e) => e.event === 'ROOM_STATE')).toHaveLength(0);
     expect(room.cheatSockets.has('outsider-1')).toBe(false);
   });
+
+  it('supports pure spectator JOIN_ROOM on non-full WAITING_LOBBY and emits ROOM_NOTICE events on join, leave, and promotion', () => {
+    const io = new MockServer();
+    const rooms = new Map<string, GameRoom>();
+    setupSocketHandlers(io as any, rooms);
+
+    const host = new MockSocket('host-1');
+    const guest = new MockSocket('guest-1');
+    const pureSpec = new MockSocket('pure-spec-1');
+    const queuedSpec = new MockSocket('queued-spec-1');
+    io.connectSocket(host);
+    io.connectSocket(guest);
+    io.connectSocket(pureSpec);
+    io.connectSocket(queuedSpec);
+
+    let roomId = '';
+    host.emit('CREATE_ROOM', { mode: '4P', nickname: 'Host' }, (res: any) => {
+      roomId = res.roomId;
+    });
+    const room = rooms.get(roomId)!;
+
+    // 1. Pure spectator joins a non-full WAITING_LOBBY room via asSpectator: true
+    let pureRes: any;
+    pureSpec.emit(
+      'JOIN_ROOM',
+      { roomId, nickname: 'Observer', asSpectator: true },
+      (res: any) => {
+        pureRes = res;
+      }
+    );
+
+    expect(pureRes).toEqual({
+      ok: true,
+      roomId,
+      isSpectator: true,
+      isPureSpectator: true,
+      queuePosition: 0,
+    });
+    expect(room.playerCount).toBe(1);
+    expect(room.spectatorQueue).toEqual([]);
+    expect(room.spectators.get('pure-spec-1')?.pureSpectator).toBe(true);
+
+    const pureStateEvents = pureSpec.emittedEvents.filter((e) => e.event === 'ROOM_STATE');
+    expect(pureStateEvents.length).toBeGreaterThanOrEqual(1);
+    const pureState = pureStateEvents[pureStateEvents.length - 1].args[0];
+    expect(pureState.isSpectator).toBe(true);
+    expect(pureState.isPureSpectator).toBe(true);
+    expect(pureState.spectatorQueuePosition).toBeUndefined();
+
+    // Host received ROOM_NOTICE spectator_joined for Observer
+    const specJoinNotices = host.emittedEvents.filter(
+      (e) => e.event === 'ROOM_NOTICE' && e.args[0]?.type === 'spectator_joined'
+    );
+    expect(specJoinNotices.length).toBeGreaterThanOrEqual(1);
+    expect(specJoinNotices[specJoinNotices.length - 1].args[0].nickname).toBe('Observer');
+
+    // 2. Regular player joins open seat in WAITING_LOBBY -> emits player_joined
+    host.emittedEvents = [];
+    guest.emit('JOIN_ROOM', { roomId, nickname: 'GuestPlayer' }, (res: any) => {
+      expect(res.ok).toBe(true);
+      expect(res.isSpectator).toBeUndefined();
+    });
+    const playerJoinNotices = host.emittedEvents.filter(
+      (e) => e.event === 'ROOM_NOTICE' && e.args[0]?.type === 'player_joined'
+    );
+    expect(playerJoinNotices).toHaveLength(1);
+    expect(playerJoinNotices[0].args[0].nickname).toBe('GuestPlayer');
+
+    // 3. Start game, queued spectator joins, guest leaves -> emits player_left
+    host.emit('FILL_BOTS', { roomId });
+    host.emit('START_GAME', { roomId });
+    queuedSpec.emit('JOIN_ROOM', { roomId, nickname: 'QueuedWatch' });
+
+    host.emittedEvents = [];
+    guest.emit('LEAVE_ROOM', { roomId });
+    const leaveNotices = host.emittedEvents.filter(
+      (e) => e.event === 'ROOM_NOTICE' && e.args[0]?.type === 'player_left'
+    );
+    expect(leaveNotices).toHaveLength(1);
+    expect(leaveNotices[0].args[0].nickname).toBe('GuestPlayer');
+
+    // 4. Next round promotes queued spectator -> emits spectator_promoted (pure spectator untouched)
+    room.status = 'ROUND_OVER';
+    room.roundResult = { isDraw: true };
+    host.emittedEvents = [];
+    host.emit('NEXT_ROUND', { roomId }, (res: any) => {
+      expect(res.ok).toBe(true);
+    });
+    const promotedNotices = host.emittedEvents.filter(
+      (e) => e.event === 'ROOM_NOTICE' && e.args[0]?.type === 'spectator_promoted'
+    );
+    expect(promotedNotices).toHaveLength(1);
+    expect(promotedNotices[0].args[0].nickname).toBe('QueuedWatch');
+    expect(room.spectators.has('pure-spec-1')).toBe(true);
+  });
 });

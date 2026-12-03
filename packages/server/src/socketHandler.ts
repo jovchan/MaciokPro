@@ -1,6 +1,28 @@
 import { Server, Socket } from 'socket.io';
 import { GameRoom } from './room.js';
-import { GameMode, ClaimActionType, Tile, RoomTempo } from '@mahcok/shared';
+import {
+  GameMode,
+  ClaimActionType,
+  Tile,
+  RoomTempo,
+  RoomNotice,
+  RoomNoticeType,
+} from '@mahcok/shared';
+
+export function emitRoomNotice(
+  io: Server,
+  roomId: string,
+  type: RoomNoticeType,
+  nickname: string
+): void {
+  const payload: RoomNotice = {
+    id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    type,
+    nickname,
+    timestamp: Date.now(),
+  };
+  io.to(roomId).emit('ROOM_NOTICE', payload);
+}
 
 export function broadcastRoomState(io: Server, room: GameRoom): void {
   const seatedIds = new Set<string>();
@@ -54,6 +76,9 @@ export function setupSocketHandlers(
       room.onStateChange = () => {
         broadcastRoomState(io, room);
       };
+      room.onSpectatorPromoted = (promotedName) => {
+        emitRoomNotice(io, room.id, 'spectator_promoted', promotedName);
+      };
 
       room.addPlayer(socket.id, nickname);
       rooms.set(roomId, room);
@@ -72,17 +97,18 @@ export function setupSocketHandlers(
     socket.on(
       'JOIN_ROOM',
       (
-        data: { roomId: string; nickname?: string },
+        data: { roomId: string; nickname?: string; asSpectator?: boolean; clientId?: string },
         callback?: (res: {
           ok: boolean;
           roomId?: string;
           error?: string;
           isSpectator?: boolean;
+          isPureSpectator?: boolean;
           queuePosition?: number;
         }) => void
       ) => {
-        const { roomId, nickname } = data;
-        const room = rooms.get(roomId?.toUpperCase());
+        const { roomId, nickname, asSpectator, clientId } = data;
+        const room = rooms.get(roomId?.trim().toUpperCase());
 
         if (!room) {
           const err = 'Room not found';
@@ -91,15 +117,40 @@ export function setupSocketHandlers(
           return;
         }
 
-        if (room.isFull || room.status !== 'WAITING_LOBBY') {
-          const queuePosition = room.addSpectator(socket.id, nickname?.trim() || 'Spectator');
+        if (asSpectator === true) {
+          const cleanNickname = nickname?.trim() || 'Spectator';
+          const queuePosition = room.addSpectator(socket.id, cleanNickname, {
+            pureSpectator: true,
+            clientId,
+          });
           socket.join(room.id);
           broadcastRoomState(io, room);
+          emitRoomNotice(io, room.id, 'spectator_joined', cleanNickname);
+          callback?.({
+            ok: true,
+            roomId: room.id,
+            isSpectator: true,
+            isPureSpectator: true,
+            queuePosition,
+          });
+          return;
+        }
+
+        if (room.isFull || room.status !== 'WAITING_LOBBY') {
+          const cleanNickname = nickname?.trim() || 'Spectator';
+          const queuePosition = room.addSpectator(socket.id, cleanNickname, {
+            pureSpectator: false,
+            clientId,
+          });
+          socket.join(room.id);
+          broadcastRoomState(io, room);
+          emitRoomNotice(io, room.id, 'spectator_joined', cleanNickname);
           callback?.({ ok: true, roomId: room.id, isSpectator: true, queuePosition });
           return;
         }
 
-        const success = room.addPlayer(socket.id, nickname?.trim() || 'Player');
+        const cleanNickname = nickname?.trim() || 'Player';
+        const success = room.addPlayer(socket.id, cleanNickname);
         if (!success) {
           const err = 'Failed to join room';
           socket.emit('ERROR', { message: err });
@@ -109,6 +160,7 @@ export function setupSocketHandlers(
 
         socket.join(room.id);
         broadcastRoomState(io, room);
+        emitRoomNotice(io, room.id, 'player_joined', cleanNickname);
         callback?.({ ok: true, roomId: room.id });
       }
     );
@@ -319,8 +371,11 @@ export function setupSocketHandlers(
           return;
         }
 
-        room.nextRound();
+        const promotedNicknames = room.nextRound();
         broadcastRoomState(io, room);
+        for (const promotedName of promotedNicknames) {
+          emitRoomNotice(io, room.id, 'spectator_promoted', promotedName);
+        }
         callback?.({ ok: true });
       }
     );
@@ -397,7 +452,7 @@ export function setupSocketHandlers(
 
         socket.leave(room.id);
 
-        const { roomDestroyed } = room.handlePlayerLeave(socket.id);
+        const { roomDestroyed, departedNickname } = room.handlePlayerLeave(socket.id);
 
         if (roomDestroyed) {
           if (typeof (io as any).socketsLeave === 'function') {
@@ -406,6 +461,9 @@ export function setupSocketHandlers(
           rooms.delete(room.id);
         } else {
           broadcastRoomState(io, room);
+          if (departedNickname) {
+            emitRoomNotice(io, room.id, 'player_left', departedNickname);
+          }
         }
 
         callback?.({ ok: true });
@@ -418,7 +476,7 @@ export function setupSocketHandlers(
         const isSpectator = room.spectators.has(socket.id);
         if (isPlayer || isSpectator) {
           socket.leave(room.id);
-          const { roomDestroyed } = room.handlePlayerLeave(socket.id);
+          const { roomDestroyed, departedNickname } = room.handlePlayerLeave(socket.id);
           if (roomDestroyed) {
             if (typeof (io as any).socketsLeave === 'function') {
               (io as any).socketsLeave(room.id);
@@ -426,6 +484,9 @@ export function setupSocketHandlers(
             rooms.delete(roomId);
           } else {
             broadcastRoomState(io, room);
+            if (departedNickname) {
+              emitRoomNotice(io, room.id, 'player_left', departedNickname);
+            }
           }
         }
       }

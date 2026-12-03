@@ -7,6 +7,7 @@ import {
   Meld,
   PublicTableState,
   PublicPlayerState,
+  RoomNotice,
 } from '@mahcok/shared';
 import { usePlayerProfile } from './hooks/usePlayerProfile.js';
 import { useLanguage } from './hooks/useLanguage.js';
@@ -76,6 +77,23 @@ function formatTileHintLabel(tile: Tile, language: Language): string {
   return `${suitName} ${tile.value}`;
 }
 
+function formatRoomNoticeText(notice: RoomNotice, language: Language): string {
+  switch (notice.type) {
+    case 'player_joined':
+      return t(language, 'notice.playerJoined', { name: notice.nickname });
+    case 'player_left':
+      return t(language, 'notice.playerLeft', { name: notice.nickname });
+    case 'spectator_joined':
+      return t(language, 'notice.spectatorJoined', { name: notice.nickname });
+    case 'spectator_promoted':
+      return t(language, 'notice.spectatorPromoted', { name: notice.nickname });
+    case 'player_disconnected':
+      return t(language, 'notice.playerDisconnected', { name: notice.nickname });
+    case 'player_reconnected':
+      return t(language, 'notice.playerReconnected', { name: notice.nickname });
+  }
+}
+
 export const App: React.FC = () => {
   const profile = usePlayerProfile();
   const { language, setLanguage } = useLanguage();
@@ -86,6 +104,9 @@ export const App: React.FC = () => {
   const [audioMuted, setAudioMuted] = useState<boolean>(() => isMuted());
   const [howToPlayOpen, setHowToPlayOpen] = useState<boolean>(false);
   const [tileGuideOpen, setTileGuideOpen] = useState<boolean>(false);
+  const [spectateModalOpen, setSpectateModalOpen] = useState<boolean>(false);
+  const [spectateCodeInput, setSpectateCodeInput] = useState<string>('');
+  const [spectateError, setSpectateError] = useState<string | null>(null);
   const [cheatEnabled, setCheatEnabled] = useState<boolean>(false);
   const [cheatModalOpen, setCheatModalOpen] = useState<boolean>(false);
   const logoTapCountRef = useRef<number>(0);
@@ -102,11 +123,15 @@ export const App: React.FC = () => {
       if (
         socketGame.gameState.status === 'PLAYING' ||
         socketGame.gameState.status === 'CLAIM_PHASE' ||
-        socketGame.gameState.status === 'ROUND_OVER'
+        socketGame.gameState.status === 'ROUND_OVER' ||
+        socketGame.gameState.isPureSpectator ||
+        socketGame.gameState.isSpectator
       ) {
         if (activeView !== 'multiplayer') {
           setActiveView('multiplayer');
-          playDiceRoll();
+          if (socketGame.gameState.status !== 'WAITING_LOBBY') {
+            playDiceRoll();
+          }
         }
       }
     }
@@ -430,6 +455,25 @@ export const App: React.FC = () => {
     [socketGame, profile.nickname]
   );
 
+  const handleSpectateSubmit = useCallback(
+    async (e?: React.FormEvent) => {
+      if (e) e.preventDefault();
+      const cleanCode = spectateCodeInput.trim().toUpperCase();
+      if (!cleanCode) return;
+      setSpectateError(null);
+      const res = await socketGame.spectateRoom(cleanCode, profile.nickname || t(language, 'common.player'));
+      if (res.ok) {
+        setSpectateModalOpen(false);
+        setSpectateCodeInput('');
+        setSpectateError(null);
+        setActiveView('multiplayer');
+      } else if (res.error) {
+        setSpectateError(res.error);
+      }
+    },
+    [spectateCodeInput, socketGame, profile.nickname, language]
+  );
+
   // Build WaitingRoomState for LobbyView if socket is in WAITING_LOBBY
   const waitingRoomState: WaitingRoomState | null = useMemo(() => {
     if (!socketGame.gameState || socketGame.gameState.status !== 'WAITING_LOBBY') {
@@ -735,6 +779,33 @@ export const App: React.FC = () => {
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
+          {/* Lobby Pure Spectator Eye Button */}
+          {!isInGame && (
+            <button
+              type="button"
+              data-testid="header-spectate-btn"
+              onClick={() => {
+                setSpectateError(null);
+                setSpectateModalOpen(true);
+              }}
+              aria-label={t(language, 'spectate.headerAria')}
+              title={t(language, 'spectate.headerAria')}
+              style={{
+                padding: '5px 8px',
+                borderRadius: '6px',
+                backgroundColor: 'rgba(255, 255, 255, 0.05)',
+                border: '1px solid rgba(255, 255, 255, 0.1)',
+                color: '#e2e8f0',
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <EyeIcon size={14} />
+            </button>
+          )}
+
           {/* In-Game Hints Toggle Button (SVG-only, zero text) */}
           {isInGame && (
             <button
@@ -974,6 +1045,151 @@ export const App: React.FC = () => {
           mode={currentGameState?.mode}
         />
 
+        {/* Spectate Room Modal (Watch Only) */}
+        {spectateModalOpen && (
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={t(language, 'spectate.modalTitle')}
+            data-testid="spectate-room-modal"
+            style={{
+              position: 'fixed',
+              inset: 0,
+              backgroundColor: 'rgba(0, 0, 0, 0.65)',
+              backdropFilter: 'blur(4px)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              zIndex: 105,
+              padding: '16px',
+            }}
+          >
+            <form
+              onSubmit={handleSpectateSubmit}
+              style={{
+                width: '100%',
+                maxWidth: '360px',
+                backgroundColor: '#112018',
+                border: '1px solid rgba(255, 255, 255, 0.12)',
+                borderRadius: '12px',
+                boxShadow: '0 16px 32px rgba(0, 0, 0, 0.5)',
+                padding: '22px',
+                color: '#f8fafc',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
+                <EyeIcon size={18} color="#f59e0b" />
+                <h2 style={{ fontSize: '16px', fontWeight: 600, margin: 0, color: '#f8fafc' }}>
+                  {t(language, 'spectate.modalTitle')}
+                </h2>
+              </div>
+              <p
+                style={{
+                  fontSize: '12px',
+                  fontWeight: 400,
+                  color: '#94a3b8',
+                  margin: '0 0 14px 0',
+                  lineHeight: 1.45,
+                }}
+              >
+                {t(language, 'spectate.modalDesc')}
+              </p>
+
+              <label
+                htmlFor="spectate-room-code-input"
+                style={{
+                  display: 'block',
+                  fontSize: '11px',
+                  fontWeight: 500,
+                  color: '#cbd5e1',
+                  marginBottom: '6px',
+                }}
+              >
+                {t(language, 'spectate.codeLabel')}
+              </label>
+              <input
+                id="spectate-room-code-input"
+                type="text"
+                value={spectateCodeInput}
+                onChange={(e) => {
+                  setSpectateCodeInput(e.target.value.toUpperCase());
+                  if (spectateError) setSpectateError(null);
+                }}
+                placeholder={t(language, 'spectate.codePlaceholder')}
+                autoFocus
+                style={{
+                  width: '100%',
+                  boxSizing: 'border-box',
+                  padding: '9px 12px',
+                  borderRadius: '8px',
+                  backgroundColor: 'rgba(255, 255, 255, 0.06)',
+                  border: '1px solid rgba(255, 255, 255, 0.14)',
+                  color: '#f8fafc',
+                  fontSize: '13px',
+                  fontWeight: 500,
+                  letterSpacing: '0.06em',
+                  outline: 'none',
+                  marginBottom: spectateError ? '8px' : '16px',
+                }}
+              />
+
+              {spectateError && (
+                <div
+                  role="alert"
+                  style={{
+                    fontSize: '12px',
+                    fontWeight: 400,
+                    color: '#fca5a5',
+                    marginBottom: '14px',
+                  }}
+                >
+                  {spectateError}
+                </div>
+              )}
+
+              <div style={{ display: 'flex', gap: '10px' }}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSpectateModalOpen(false);
+                    setSpectateError(null);
+                  }}
+                  style={{
+                    flex: 1,
+                    padding: '9px 14px',
+                    borderRadius: '8px',
+                    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+                    border: '1px solid rgba(255, 255, 255, 0.14)',
+                    color: '#e2e8f0',
+                    fontSize: '13px',
+                    fontWeight: 500,
+                    cursor: 'pointer',
+                  }}
+                >
+                  {t(language, 'common.cancel')}
+                </button>
+                <button
+                  type="submit"
+                  disabled={!spectateCodeInput.trim()}
+                  style={{
+                    flex: 1,
+                    padding: '9px 14px',
+                    borderRadius: '8px',
+                    backgroundColor: spectateCodeInput.trim() ? '#d97706' : 'rgba(217, 119, 6, 0.35)',
+                    border: '1px solid rgba(245, 158, 11, 0.6)',
+                    color: '#ffffff',
+                    fontSize: '13px',
+                    fontWeight: 600,
+                    cursor: spectateCodeInput.trim() ? 'pointer' : 'not-allowed',
+                  }}
+                >
+                  {t(language, 'spectate.watchBtn')}
+                </button>
+              </div>
+            </form>
+          </div>
+        )}
+
         {/* Secret Cheat Confirmation Modal */}
         {cheatModalOpen && (
           <div
@@ -1104,6 +1320,49 @@ export const App: React.FC = () => {
               boxSizing: 'border-box',
             }}
           >
+            {/* Top-Right Compact Room Activity Notices */}
+            {isMultiplayer && socketGame.notices.length > 0 && (
+              <div
+                data-testid="room-notices-stack"
+                aria-live="polite"
+                style={{
+                  position: 'fixed',
+                  top: '52px',
+                  right: '10px',
+                  zIndex: 75,
+                  pointerEvents: 'none',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'flex-end',
+                  gap: '6px',
+                }}
+              >
+                {socketGame.notices.map((notice) => (
+                  <div
+                    key={notice.id}
+                    data-testid={`room-notice-${notice.type}`}
+                    style={{
+                      fontSize: '11px',
+                      fontWeight: 500,
+                      lineHeight: 1.3,
+                      padding: '4px 10px',
+                      borderRadius: '999px',
+                      backgroundColor: '#112018',
+                      border: '1px solid rgba(255, 255, 255, 0.14)',
+                      color: '#e2e8f0',
+                      boxShadow: '0 4px 12px rgba(0, 0, 0, 0.35)',
+                      whiteSpace: 'nowrap',
+                      maxWidth: '260px',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                    }}
+                  >
+                    {formatRoomNoticeText(notice, language)}
+                  </div>
+                ))}
+              </div>
+            )}
+
             {/* Top Area: Top Opponent */}
             <div style={{ display: 'flex', justifyContent: 'center', width: '100%', flexShrink: 0 }}>
               {positionedOpponents
@@ -1255,9 +1514,11 @@ export const App: React.FC = () => {
                   className="spectator-banner"
                   data-testid="spectator-banner"
                 >
-                  {t(language, 'spectator.banner', {
-                    position: currentGameState.spectatorQueuePosition ?? 1,
-                  })}
+                  {currentGameState.isPureSpectator
+                    ? t(language, 'spectate.watchOnlyBanner')
+                    : t(language, 'spectator.banner', {
+                        position: currentGameState.spectatorQueuePosition ?? 1,
+                      })}
                 </div>
               </div>
             ) : (
@@ -1456,8 +1717,10 @@ export const App: React.FC = () => {
               canNextRound={
                 isSingleplayer ||
                 (isMultiplayer &&
-                  (socketGame.gameState?.hostSeat === socketGame.gameState?.mySeat ||
+                  ((socketGame.gameState?.mySeat !== undefined &&
+                    socketGame.gameState?.hostSeat === socketGame.gameState?.mySeat) ||
                     (socketGame.gameState?.isSpectator &&
+                      !socketGame.gameState?.isPureSpectator &&
                       socketGame.gameState?.spectatorQueuePosition === 1)))
               }
               winningHand={

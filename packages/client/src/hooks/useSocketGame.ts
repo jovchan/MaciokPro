@@ -9,6 +9,7 @@ import {
   PublicTableState,
   ClaimOptions,
   RoundResult,
+  RoomNotice,
   findConcealedKongs,
   findPromotedKongs,
   checkAutoHu,
@@ -38,12 +39,17 @@ export interface UseSocketGameReturn {
   isSpectator: boolean;
   spectatorQueuePosition: number | null;
   openHands: Record<number, Tile[]> | null;
+  notices: RoomNotice[];
   createRoom: (
     mode?: GameMode,
     nickname?: string,
     tempo?: RoomTempo
   ) => Promise<{ ok: boolean; roomId?: string; error?: string }>;
   joinRoom: (
+    roomId: string,
+    nickname?: string
+  ) => Promise<{ ok: boolean; roomId?: string; error?: string }>;
+  spectateRoom: (
     roomId: string,
     nickname?: string
   ) => Promise<{ ok: boolean; roomId?: string; error?: string }>;
@@ -76,8 +82,18 @@ export function useSocketGame(options: SocketGameOptions = {}): UseSocketGameRet
   const [gameState, setGameState] = useState<PublicTableState | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [hostLeft, setHostLeft] = useState<boolean>(false);
+  const [notices, setNotices] = useState<RoomNotice[]>([]);
 
   const hasLeftRef = useRef<boolean>(false);
+  const noticeTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
+
+  const clearAllNotices = useCallback(() => {
+    for (const timer of noticeTimersRef.current.values()) {
+      clearTimeout(timer);
+    }
+    noticeTimersRef.current.clear();
+    setNotices([]);
+  }, []);
 
   // Keep ref to gameState to read current roomId without stale closure
   const gameStateRef = useRef<PublicTableState | null>(null);
@@ -142,8 +158,38 @@ export function useSocketGame(options: SocketGameOptions = {}): UseSocketGameRet
     socket.on('HOST_LEFT', (_data?: { message?: string }) => {
       if (hasLeftRef.current) return;
       hasLeftRef.current = true;
+      clearAllNotices();
       setGameState(null);
       setHostLeft(true);
+    });
+
+    socket.on('ROOM_NOTICE', (notice: RoomNotice) => {
+      if (hasLeftRef.current || !notice?.id) return;
+      setNotices((prev) => {
+        const next = [...prev.filter((n) => n.id !== notice.id), notice];
+        if (next.length > 3) {
+          const evicted = next.slice(0, next.length - 3);
+          for (const old of evicted) {
+            const oldTimer = noticeTimersRef.current.get(old.id);
+            if (oldTimer) {
+              clearTimeout(oldTimer);
+              noticeTimersRef.current.delete(old.id);
+            }
+          }
+          return next.slice(-3);
+        }
+        return next;
+      });
+
+      const existingTimer = noticeTimersRef.current.get(notice.id);
+      if (existingTimer) {
+        clearTimeout(existingTimer);
+      }
+      const timer = setTimeout(() => {
+        noticeTimersRef.current.delete(notice.id);
+        setNotices((prev) => prev.filter((n) => n.id !== notice.id));
+      }, 3500);
+      noticeTimersRef.current.set(notice.id, timer);
     });
 
     socket.on('ERROR', (data: { message?: string }) => {
@@ -162,10 +208,15 @@ export function useSocketGame(options: SocketGameOptions = {}): UseSocketGameRet
       socket.off('CLAIM_PROMPT');
       socket.off('ROUND_OVER');
       socket.off('HOST_LEFT');
+      socket.off('ROOM_NOTICE');
       socket.off('ERROR');
+      for (const timer of noticeTimersRef.current.values()) {
+        clearTimeout(timer);
+      }
+      noticeTimersRef.current.clear();
       socket.disconnect();
     };
-  }, [url, autoConnect]);
+  }, [url, autoConnect, clearAllNotices]);
 
   const clearError = useCallback(() => {
     setError(null);
@@ -188,6 +239,7 @@ export function useSocketGame(options: SocketGameOptions = {}): UseSocketGameRet
         gameStateRef.current = null;
         setGameState(null);
         setHostLeft(false);
+        clearAllNotices();
 
         socket.emit('CREATE_ROOM', { mode, nickname, tempo }, (res: { ok: boolean; roomId?: string; error?: string }) => {
           if (!res?.ok && res?.error) {
@@ -197,7 +249,7 @@ export function useSocketGame(options: SocketGameOptions = {}): UseSocketGameRet
         });
       });
     },
-    []
+    [clearAllNotices]
   );
 
   const joinRoom = useCallback(
@@ -213,6 +265,7 @@ export function useSocketGame(options: SocketGameOptions = {}): UseSocketGameRet
         gameStateRef.current = null;
         setGameState(null);
         setHostLeft(false);
+        clearAllNotices();
 
         socket.emit('JOIN_ROOM', { roomId: roomId.trim().toUpperCase(), nickname }, (res: { ok: boolean; roomId?: string; error?: string }) => {
           if (!res?.ok && res?.error) {
@@ -222,7 +275,40 @@ export function useSocketGame(options: SocketGameOptions = {}): UseSocketGameRet
         });
       });
     },
-    []
+    [clearAllNotices]
+  );
+
+  const spectateRoom = useCallback(
+    (
+      roomId: string,
+      nickname: string = 'Spectator'
+    ): Promise<{ ok: boolean; roomId?: string; error?: string }> => {
+      return new Promise((resolve) => {
+        const socket = socketRef.current;
+        if (!socket) {
+          resolve({ ok: false, error: 'Socket not connected' });
+          return;
+        }
+
+        hasLeftRef.current = false;
+        gameStateRef.current = null;
+        setGameState(null);
+        setHostLeft(false);
+        clearAllNotices();
+
+        socket.emit(
+          'JOIN_ROOM',
+          { roomId: roomId.trim().toUpperCase(), nickname, asSpectator: true },
+          (res: { ok: boolean; roomId?: string; error?: string }) => {
+            if (!res?.ok && res?.error) {
+              setError(res.error);
+            }
+            resolve(res || { ok: false });
+          }
+        );
+      });
+    },
+    [clearAllNotices]
   );
 
   const fillWithBots = useCallback((targetRoomId?: string): Promise<{ ok: boolean; error?: string }> => {
@@ -383,11 +469,12 @@ export function useSocketGame(options: SocketGameOptions = {}): UseSocketGameRet
     setGameState(null);
     setError(null);
     setHostLeft(false);
+    clearAllNotices();
     hasLeftRef.current = true;
     if (socket) {
       socket.emit('LEAVE_ROOM', roomId ? { roomId } : {}, () => {});
     }
-  }, []);
+  }, [clearAllNotices]);
 
   const isPlayerTurn = Boolean(
     gameState &&
@@ -428,8 +515,10 @@ export function useSocketGame(options: SocketGameOptions = {}): UseSocketGameRet
     isSpectator,
     spectatorQueuePosition,
     openHands,
+    notices,
     createRoom,
     joinRoom,
+    spectateRoom,
     fillWithBots,
     startGame,
     discardTile,

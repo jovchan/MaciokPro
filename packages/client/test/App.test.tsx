@@ -507,4 +507,104 @@ describe('App Integration', () => {
       );
     });
   });
+
+  describe('Lobby Pure Spectator Eye Button & Top-Right Room Activity Notices', () => {
+    it('renders header-spectate-btn in Lobby, opens spectate-room-modal, and emits JOIN_ROOM with asSpectator: true', async () => {
+      localStorage.setItem('mahcok_nickname', 'WatchTester');
+      mockSocket.emit.mockImplementation((event: string, _data: any, cb?: Function) => {
+        if (event === 'JOIN_ROOM' && typeof cb === 'function') {
+          cb({ ok: true, roomId: 'ROOM9', isSpectator: true, isPureSpectator: true, queuePosition: 0 });
+        }
+      });
+
+      render(<App />);
+
+      const eyeBtn = screen.getByTestId('header-spectate-btn');
+      expect(eyeBtn).toBeDefined();
+      expect(eyeBtn.querySelector('svg')).not.toBeNull();
+
+      fireEvent.click(eyeBtn);
+
+      const modal = screen.getByTestId('spectate-room-modal');
+      expect(modal).toBeDefined();
+      expect(modal.getAttribute('role')).toBe('dialog');
+
+      const input = screen.getByLabelText(/Room Code|Kode Room/i);
+      fireEvent.change(input, { target: { value: 'room9' } });
+
+      const watchBtn = screen.getByRole('button', { name: /Watch Room|Tonton Room/i });
+      fireEvent.click(watchBtn);
+
+      await waitFor(() => {
+        expect(mockSocket.emit).toHaveBeenCalledWith(
+          'JOIN_ROOM',
+          { roomId: 'ROOM9', nickname: 'WatchTester', asSpectator: true },
+          expect.any(Function)
+        );
+      });
+      expect(screen.queryByTestId('spectate-room-modal')).toBeNull();
+    });
+
+    it('renders Watch-Only banner for pure spectator and displays ROOM_NOTICE pills in room-notices-stack', () => {
+      localStorage.setItem('mahcok_nickname', 'PureSpecUser');
+      render(<App />);
+
+      const t = (suit: any, val: any, idx = 0) => createTile(suit, val, idx);
+
+      const pureSpectatorState: PublicTableState = {
+        roomId: 'PURE1',
+        mode: '4P',
+        status: 'PLAYING',
+        dealerSeat: 0,
+        currentTurnSeat: 0,
+        tableWind: 'east',
+        wallCount: 64,
+        lastDiscard: null,
+        lastDiscardSeat: null,
+        isSpectator: true,
+        isPureSpectator: true,
+        openHands: {
+          0: [t('wan', 1, 0)],
+          1: [t('tong', 2, 0)],
+          2: [t('tiao', 3, 0)],
+          3: [t('wind', 'east', 0)],
+        },
+        opponents: [
+          { seat: 0, nickname: 'P0', isBot: false, tileCount: 1, melds: [], discards: [], winCount: 0, isConnected: true },
+          { seat: 1, nickname: 'P1', isBot: true, tileCount: 1, melds: [], discards: [], winCount: 0, isConnected: true },
+          { seat: 2, nickname: 'P2', isBot: true, tileCount: 1, melds: [], discards: [], winCount: 0, isConnected: true },
+          { seat: 3, nickname: 'P3', isBot: true, tileCount: 1, melds: [], discards: [], winCount: 0, isConnected: true },
+        ],
+      };
+
+      act(() => {
+        socketHandlers['ROOM_STATE'](pureSpectatorState);
+      });
+
+      const banner = screen.getByTestId('spectator-banner');
+      expect(banner.textContent).toMatch(/Spectating \(Watch Only\)|Menonton \(Khusus Tonton\)/i);
+      expect(banner.textContent).not.toMatch(/Queue:|Antrean/i);
+
+      // Emit ROOM_NOTICE events and verify room-notices-stack renders them
+      act(() => {
+        socketHandlers['ROOM_NOTICE']({
+          id: 'notice-1',
+          type: 'player_joined',
+          nickname: 'Alice',
+          timestamp: Date.now(),
+        });
+        socketHandlers['ROOM_NOTICE']({
+          id: 'notice-2',
+          type: 'spectator_joined',
+          nickname: 'Bob',
+          timestamp: Date.now(),
+        });
+      });
+
+      const stack = screen.getByTestId('room-notices-stack');
+      expect(stack).toBeDefined();
+      expect(stack.textContent).toMatch(/Alice joined the room|Alice bergabung ke room/i);
+      expect(stack.textContent).toMatch(/Bob is watching|Bob mulai menonton/i);
+    });
+  });
 });

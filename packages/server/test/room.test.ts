@@ -1016,4 +1016,77 @@ describe('Authoritative GameRoom Lifecycle', () => {
       ).toBe(true);
     });
   });
+
+  describe('Pure Spectator Mode (Watch Only)', () => {
+    it('adds pure spectator with queue position 0 without entering spectatorQueue and returns isPureSpectator + openHands', () => {
+      room.addPlayer('p0', 'Host');
+      room.fillWithBots();
+      room.startGame();
+
+      const purePos = room.addSpectator('pure-1', 'PureWatcher', {
+        pureSpectator: true,
+        clientId: 'client-pure-1',
+      });
+      expect(purePos).toBe(0);
+      expect(room.spectators.get('pure-1')?.pureSpectator).toBe(true);
+      expect(room.spectators.get('pure-1')?.clientId).toBe('client-pure-1');
+      expect(room.spectatorQueue).toEqual([]);
+
+      // Duplicate add still returns 0 and never pushes to queue
+      expect(room.addSpectator('pure-1', 'PureWatcher', { pureSpectator: true })).toBe(0);
+      expect(room.spectatorQueue).toEqual([]);
+
+      // Also add a normal queued spectator
+      const queuedPos = room.addSpectator('queued-1', 'QueuedWatcher');
+      expect(queuedPos).toBe(1);
+      expect(room.spectatorQueue).toEqual(['queued-1']);
+
+      // Pure spectator sanitized state
+      const pureState = room.getSanitizedState('pure-1');
+      expect(pureState.isSpectator).toBe(true);
+      expect(pureState.isPureSpectator).toBe(true);
+      expect(pureState.spectatorQueuePosition).toBeUndefined();
+      expect(pureState.mySeat).toBeUndefined();
+      expect(pureState.myHand).toEqual([]);
+      expect(pureState.openHands).toBeDefined();
+      expect(Object.keys(pureState.openHands!)).toHaveLength(4);
+
+      // Queued spectator sanitized state
+      const queuedState = room.getSanitizedState('queued-1');
+      expect(queuedState.isSpectator).toBe(true);
+      expect(queuedState.isPureSpectator).toBeFalsy();
+      expect(queuedState.spectatorQueuePosition).toBe(1);
+    });
+
+    it('never promotes pure spectator on handlePlayerLeave or nextRound and returns departedNickname', () => {
+      room.addPlayer('host-1', 'HostPlayer');
+      room.fillWithBots();
+      room.startGame();
+
+      room.addSpectator('pure-1', 'PureWatcher', { pureSpectator: true });
+      room.addSpectator('queued-1', 'QueuedAlice');
+
+      // Seated player leaves -> returns departedNickname; pure spectator is NOT promoted
+      const leaveRes = room.handlePlayerLeave('host-1');
+      expect(leaveRes.roomDestroyed).toBe(false);
+      expect(leaveRes.departedNickname).toBe('HostPlayer');
+      expect(room.hostId).toBe('queued-1');
+      expect(room.spectators.has('pure-1')).toBe(true);
+
+      // Next round promotes queued spectator into bot seat, but pure spectator stays pure spectator
+      room.status = 'ROUND_OVER';
+      room.roundResult = { isDraw: true };
+      const promoted = room.nextRound();
+      expect(promoted).toEqual(['QueuedAlice']);
+      expect(room.players[0]!.id).toBe('queued-1');
+      expect(room.players.some((p) => p?.id === 'pure-1')).toBe(false);
+      expect(room.spectators.has('pure-1')).toBe(true);
+      expect(room.spectators.get('pure-1')?.pureSpectator).toBe(true);
+
+      // Pure spectator leaves -> returns departedNickname
+      const pureLeave = room.handlePlayerLeave('pure-1');
+      expect(pureLeave.departedNickname).toBe('PureWatcher');
+      expect(room.spectators.has('pure-1')).toBe(false);
+    });
+  });
 });
