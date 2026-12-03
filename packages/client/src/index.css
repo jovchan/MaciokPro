@@ -952,3 +952,49 @@ button:active:not(:disabled) {
 .animate-fade-in {
   animation: fadeIn 0.15s ease-out forwards;
 }
+
+/* Mobile & Desktop Cheat Peek Badge + 13-Tile Popover */
+.opponent-view.opponent-cheat-peekable:hover {
+  border-color: rgba(245, 158, 11, 0.55) !important;
+}
+
+.cheat-peek-badge:hover {
+  background-color: rgba(217, 119, 6, 0.32) !important;
+  border-color: rgba(245, 158, 11, 0.7) !important;
+}
+
+.cheat-hand-popover-tiles {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, auto));
+  gap: 5px;
+  justify-content: center;
+  align-items: center;
+}
+
+.cheat-popover-tile {
+  width: clamp(32px, 9.8vw, 44px) !important;
+  height: clamp(44px, 13.2vw, 58px) !important;
+  cursor: default !important;
+}
+
+.cheat-popover-tile:hover {
+  transform: none !important;
+}
+
+.cheat-popover-tile .tile-graphic {
+  font-size: clamp(13px, 3.8vw, 18px) !important;
+}
+
+.cheat-popover-meld-tile {
+  width: clamp(24px, 7vw, 32px) !important;
+  height: clamp(32px, 9.4vw, 42px) !important;
+  cursor: default !important;
+}
+
+.cheat-popover-meld-tile:hover {
+  transform: none !important;
+}
+
+.cheat-popover-meld-tile .tile-graphic {
+  font-size: clamp(10px, 2.8vw, 13px) !important;
+}

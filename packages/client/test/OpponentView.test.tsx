@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { describe, it, expect } from 'vitest';
-import { render, screen, fireEvent, within } from '@testing-library/react';
+import { describe, it, expect, vi } from 'vitest';
+import { render, screen, fireEvent, within, act } from '@testing-library/react';
 import React from 'react';
 import { OpponentView, getMeldRepresentativeTile } from '../src/components/OpponentView';
 import { PublicPlayerState, createTile, Meld } from '@mahcok/shared';
@@ -152,6 +152,158 @@ describe('OpponentView Component', () => {
 
       const firstTile = screen.getByLabelText(/dots 1/i);
       expect(firstTile.className).toContain('opponent-open-tile-right');
+    });
+  });
+
+  describe('Mobile Cheat Peek Popover Mode', () => {
+    const unsorted13Tiles = [
+      t('dragon', 'green', 0),
+      t('wind', 'south', 0),
+      t('tiao', 9, 0),
+      t('wan', 6, 0),
+      t('tong', 3, 0),
+      t('dragon', 'red', 0),
+      t('wind', 'east', 0),
+      t('tiao', 8, 0),
+      t('wan', 5, 0),
+      t('tong', 2, 0),
+      t('tiao', 7, 0),
+      t('wan', 4, 0),
+      t('tong', 1, 0),
+    ];
+
+    it('hides inline open-hand tiles, shows cheat-peek-badge, opens sorted 13-tile popover on tap, and dismisses on Close', () => {
+      const opponentNoMelds: PublicPlayerState = {
+        ...mockOpponent,
+        melds: [],
+      };
+
+      render(
+        <OpponentView
+          opponent={opponentNoMelds}
+          position="left"
+          openHand={unsorted13Tiles}
+          cheatPeekMode={true}
+          allowPeekPopup={true}
+          language="en"
+        />
+      );
+
+      // Does NOT render inline open-hand tiles
+      expect(screen.queryByTestId('open-hand-1')).toBeNull();
+      // Keeps compact face-down strip
+      expect(document.querySelector('.opponent-facedown-strip')).not.toBeNull();
+
+      // Shows amber peek badge
+      const peekBadge = screen.getByTestId('cheat-peek-badge-1');
+      expect(peekBadge).toBeDefined();
+      expect(screen.queryByTestId('cheat-hand-popover')).toBeNull();
+
+      // Tapping opens 13-tile popover
+      fireEvent.click(peekBadge);
+
+      const popover = screen.getByTestId('cheat-hand-popover');
+      expect(popover).toBeDefined();
+      expect(popover.getAttribute('role')).toBe('dialog');
+      expect(popover.getAttribute('aria-modal')).toBe('true');
+      expect(popover.getAttribute('aria-label')).toBe("BudiBot's Hand");
+      expect(within(popover).getByText(/BudiBot/)).toBeDefined();
+      expect(within(popover).getByText(/13 tiles/i)).toBeDefined();
+
+      // All 13 tiles rendered in sorted order (tong 1 first, dragon green last)
+      const tilesInPopover = within(popover).getAllByRole('img');
+      expect(tilesInPopover).toHaveLength(13);
+      expect(tilesInPopover[0].getAttribute('aria-label')).toMatch(/dots 1/i);
+      expect(tilesInPopover[12].getAttribute('aria-label')).toMatch(/dragon green/i);
+
+      // Tapping Close dismisses popover
+      const closeBtn = within(popover).getByRole('button', { name: /close/i });
+      fireEvent.click(closeBtn);
+      expect(screen.queryByTestId('cheat-hand-popover')).toBeNull();
+    });
+
+    it('auto-closes cheat-hand-popover after 5000ms and clears when openHand becomes undefined', () => {
+      vi.useFakeTimers();
+      try {
+        const opponentNoMelds: PublicPlayerState = {
+          ...mockOpponent,
+          melds: [],
+        };
+
+        const { rerender } = render(
+          <OpponentView
+            opponent={opponentNoMelds}
+            position="top"
+            openHand={unsorted13Tiles}
+            cheatPeekMode={true}
+            language="en"
+          />
+        );
+
+        fireEvent.click(screen.getByTestId('cheat-peek-badge-1'));
+        expect(screen.getByTestId('cheat-hand-popover')).toBeDefined();
+
+        act(() => {
+          vi.advanceTimersByTime(5000);
+        });
+        expect(screen.queryByTestId('cheat-hand-popover')).toBeNull();
+
+        // Re-open and verify clearing openHand closes popover immediately
+        fireEvent.click(screen.getByTestId('cheat-peek-badge-1'));
+        expect(screen.getByTestId('cheat-hand-popover')).toBeDefined();
+
+        rerender(
+          <OpponentView
+            opponent={opponentNoMelds}
+            position="top"
+            openHand={undefined}
+            cheatPeekMode={true}
+            language="en"
+          />
+        );
+        expect(screen.queryByTestId('cheat-hand-popover')).toBeNull();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('opens meld preview without opening cheat-hand-popover when clicking a compact meld badge in cheatPeekMode', () => {
+      render(
+        <OpponentView
+          opponent={mockOpponent}
+          position="top"
+          openHand={unsorted13Tiles}
+          cheatPeekMode={true}
+          allowPeekPopup={true}
+          language="en"
+        />
+      );
+
+      const meldBadge = screen.getByRole('button', { name: /preview pong meld/i });
+      fireEvent.click(meldBadge);
+
+      expect(screen.getByRole('dialog', { name: /meld preview/i })).toBeDefined();
+      expect(screen.queryByTestId('cheat-hand-popover')).toBeNull();
+    });
+
+    it('preserves inline open-hand on desktop while allowing tap-to-popover when allowPeekPopup is true', () => {
+      render(
+        <OpponentView
+          opponent={mockOpponent}
+          position="top"
+          openHand={unsorted13Tiles}
+          cheatPeekMode={false}
+          allowPeekPopup={true}
+          language="en"
+        />
+      );
+
+      expect(screen.getByTestId('open-hand-1')).toBeDefined();
+      fireEvent.click(screen.getByTestId('cheat-peek-badge-1'));
+      const popover = screen.getByTestId('cheat-hand-popover');
+      expect(popover).toBeDefined();
+      // Exposed melds row also shown when opponent has melds
+      expect(within(popover).getByTestId('cheat-hand-popover-melds')).toBeDefined();
     });
   });
 });

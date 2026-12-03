@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, act, within } from '@testing-library/react';
 import React from 'react';
 import { createTile, PublicTableState } from '@mahcok/shared';
 import App from '../src/App';
@@ -505,6 +505,145 @@ describe('App Integration', () => {
         { roomId: 'CHEAT99', enabled: true },
         expect.any(Function)
       );
+    });
+
+    it('renders cheat-peek-badge on mobile viewport (390px) without inline open hands and opens 13-tile popover on opponent tap', () => {
+      const originalInnerWidth = window.innerWidth;
+      Object.defineProperty(window, 'innerWidth', {
+        writable: true,
+        configurable: true,
+        value: 390,
+      });
+
+      try {
+        localStorage.setItem('mahcok_nickname', 'MobileCheatTester');
+        render(<App />);
+
+        // Start Singleplayer 4P
+        fireEvent.click(screen.getByText(/Singleplayer|Main Sendiri/i));
+        fireEvent.click(screen.getByRole('button', { name: /4 players|4 pemain/i }));
+
+        // Activate cheat via 15 taps on header brand logo
+        const headerLogo = screen.getByTestId('header-brand-logo');
+        for (let i = 0; i < 15; i++) {
+          fireEvent.click(headerLogo);
+        }
+        fireEvent.click(screen.getByRole('button', { name: /^Yes$/i }));
+
+        // Mobile vertical uses tap-to-popup instead of cramped inline open hands
+        expect(screen.queryByTestId('open-hand-1')).toBeNull();
+        expect(screen.queryByTestId('open-hand-2')).toBeNull();
+        expect(screen.queryByTestId('open-hand-3')).toBeNull();
+        expect(document.querySelector('.table-cheat-open-hands')).toBeNull();
+
+        expect(screen.getByTestId('cheat-peek-badge-1')).toBeDefined();
+        expect(screen.getByTestId('cheat-peek-badge-2')).toBeDefined();
+        expect(screen.getByTestId('cheat-peek-badge-3')).toBeDefined();
+
+        // Tap opponent 1 (Bot Alpha) to open 13-tile popover
+        fireEvent.click(screen.getByText('Bot Alpha'));
+
+        const popover = screen.getByTestId('cheat-hand-popover');
+        expect(popover).toBeDefined();
+        expect(within(popover).getAllByRole('img')).toHaveLength(13);
+
+        // Close popover
+        fireEvent.click(within(popover).getByRole('button', { name: /close/i }));
+        expect(screen.queryByTestId('cheat-hand-popover')).toBeNull();
+      } finally {
+        Object.defineProperty(window, 'innerWidth', {
+          writable: true,
+          configurable: true,
+          value: originalInnerWidth,
+        });
+      }
+    });
+
+    it('re-syncs TOGGLE_CHEAT_VIEW after socket disconnect/reconnect and retries if initial ack fails', async () => {
+      localStorage.setItem('mahcok_nickname', 'MPReconnectCheat');
+      let cheatAckOk = false;
+      mockSocket.emit.mockImplementation((event: string, _data: any, cb?: Function) => {
+        if (event === 'TOGGLE_CHEAT_VIEW' && typeof cb === 'function') {
+          cb({ ok: cheatAckOk, enabled: true });
+        }
+      });
+
+      render(<App />);
+
+      act(() => {
+        socketHandlers['connect']?.();
+      });
+
+      const t = (suit: any, val: any, idx = 0) => createTile(suit, val, idx);
+      const mpState: PublicTableState = {
+        roomId: 'SYNC77',
+        mode: '4P',
+        status: 'PLAYING',
+        dealerSeat: 0,
+        currentTurnSeat: 0,
+        tableWind: 'east',
+        wallCount: 68,
+        lastDiscard: null,
+        lastDiscardSeat: null,
+        isSpectator: false,
+        mySeat: 0,
+        myHand: [t('wan', 1, 0), t('wan', 2, 0)],
+        opponents: [
+          { seat: 1, nickname: 'Opp1', isBot: false, tileCount: 13, melds: [], discards: [], winCount: 0, isConnected: true },
+        ],
+      };
+
+      act(() => {
+        socketHandlers['ROOM_STATE'](mpState);
+      });
+
+      // Enable cheat while in room; first ack returns ok: false
+      const headerLogo = screen.getByTestId('header-brand-logo');
+      for (let i = 0; i < 15; i++) {
+        fireEvent.click(headerLogo);
+      }
+      fireEvent.click(screen.getByRole('button', { name: /^Yes$/i }));
+
+      await waitFor(() => {
+        expect(mockSocket.emit).toHaveBeenCalledWith(
+          'TOGGLE_CHEAT_VIEW',
+          { roomId: 'SYNC77', enabled: true },
+          expect.any(Function)
+        );
+      });
+
+      const callsAfterFirst = mockSocket.emit.mock.calls.filter(
+        ([ev]: any[]) => ev === 'TOGGLE_CHEAT_VIEW'
+      ).length;
+      expect(callsAfterFirst).toBe(1);
+
+      // Now ack succeeds; subsequent ROOM_STATE without openHands must retry because first ack failed
+      cheatAckOk = true;
+      act(() => {
+        socketHandlers['ROOM_STATE']({ ...mpState, wallCount: 67 });
+      });
+
+      await waitFor(() => {
+        const cheatCalls = mockSocket.emit.mock.calls.filter(
+          ([ev]: any[]) => ev === 'TOGGLE_CHEAT_VIEW'
+        );
+        expect(cheatCalls.length).toBe(2);
+      });
+
+      // Disconnect and reconnect -> cheat vision must automatically re-sync
+      act(() => {
+        socketHandlers['disconnect']?.();
+      });
+      act(() => {
+        socketHandlers['connect']?.();
+      });
+
+      await waitFor(() => {
+        const cheatCalls = mockSocket.emit.mock.calls.filter(
+          ([ev]: any[]) => ev === 'TOGGLE_CHEAT_VIEW'
+        );
+        expect(cheatCalls.length).toBe(3);
+      });
     });
   });
 

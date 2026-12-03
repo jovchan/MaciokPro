@@ -109,9 +109,27 @@ export const App: React.FC = () => {
   const [spectateError, setSpectateError] = useState<string | null>(null);
   const [cheatEnabled, setCheatEnabled] = useState<boolean>(false);
   const [cheatModalOpen, setCheatModalOpen] = useState<boolean>(false);
+  const [isMobileViewport, setIsMobileViewport] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerWidth <= 640 : false
+  );
   const logoTapCountRef = useRef<number>(0);
   const logoTapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const cheatSyncedRoomRef = useRef<string | null>(null);
+  const cheatSyncInFlightRef = useRef<boolean>(false);
+  const cheatSyncRequestIdRef = useRef<number>(0);
+  const cheatEnabledRef = useRef<boolean>(cheatEnabled);
+  cheatEnabledRef.current = cheatEnabled;
+  const hasEverConnectedRef = useRef<boolean>(false);
+
+  // Track mobile portrait breakpoint (<= 640px) for tap-to-popup cheat viewer
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const handleResize = () => {
+      setIsMobileViewport(window.innerWidth <= 640);
+    };
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
 
   // Game hooks
   const localGame = useLocalGame({ nickname: profile.nickname });
@@ -185,6 +203,7 @@ export const App: React.FC = () => {
   // Confirm toggling cheat vision across Singleplayer & Multiplayer
   const handleConfirmCheatToggle = useCallback(() => {
     const next = !cheatEnabled;
+    cheatEnabledRef.current = next;
     setCheatEnabled(next);
     setCheatModalOpen(false);
     localGame.setCheatEnabled(next);
@@ -192,9 +211,35 @@ export const App: React.FC = () => {
       ? (currentGameState?.roomId ?? socketGame.gameState?.roomId)
       : undefined;
     if (mpRoomId) {
-      cheatSyncedRoomRef.current = next ? mpRoomId : null;
-      void socketGame.toggleCheatView(next, mpRoomId);
+      if (next) {
+        if (cheatSyncInFlightRef.current) return;
+        const reqId = ++cheatSyncRequestIdRef.current;
+        cheatSyncInFlightRef.current = true;
+        void socketGame.toggleCheatView(true, mpRoomId).then(
+          (res) => {
+            if (cheatSyncRequestIdRef.current !== reqId) return;
+            cheatSyncInFlightRef.current = false;
+            if (res?.ok && cheatEnabledRef.current) {
+              cheatSyncedRoomRef.current = mpRoomId;
+            } else {
+              cheatSyncedRoomRef.current = null;
+            }
+          },
+          () => {
+            if (cheatSyncRequestIdRef.current !== reqId) return;
+            cheatSyncInFlightRef.current = false;
+            cheatSyncedRoomRef.current = null;
+          }
+        );
+      } else {
+        cheatSyncRequestIdRef.current += 1;
+        cheatSyncInFlightRef.current = false;
+        cheatSyncedRoomRef.current = null;
+        void socketGame.toggleCheatView(false, mpRoomId);
+      }
     } else if (!next) {
+      cheatSyncRequestIdRef.current += 1;
+      cheatSyncInFlightRef.current = false;
       cheatSyncedRoomRef.current = null;
     }
   }, [
@@ -205,29 +250,65 @@ export const App: React.FC = () => {
     socketGame,
   ]);
 
-  // Automatically sync cheat vision to server when multiplayer room starts while cheats are enabled
+  // Automatically sync cheat vision to server when multiplayer room starts or reconnects while cheats are enabled
   useEffect(() => {
+    if (socketGame.connected) {
+      hasEverConnectedRef.current = true;
+    } else {
+      cheatSyncedRoomRef.current = null;
+      if (hasEverConnectedRef.current) {
+        cheatSyncRequestIdRef.current += 1;
+        cheatSyncInFlightRef.current = false;
+      }
+    }
+
     if (!cheatEnabled || isSingleplayer) {
       cheatSyncedRoomRef.current = null;
       return;
     }
+
+    if (!socketGame.connected && (hasEverConnectedRef.current || !socketGame.socket?.connected)) {
+      return;
+    }
+
     const mpState = currentGameState ?? socketGame.gameState;
     if (!mpState?.roomId) {
       cheatSyncedRoomRef.current = null;
       return;
     }
+
     if (
       (mpState.status === 'PLAYING' || mpState.status === 'CLAIM_PHASE') &&
       !mpState.openHands &&
       !mpState.isSpectator &&
-      cheatSyncedRoomRef.current !== mpState.roomId
+      cheatSyncedRoomRef.current !== mpState.roomId &&
+      !cheatSyncInFlightRef.current
     ) {
-      cheatSyncedRoomRef.current = mpState.roomId;
-      void socketGame.toggleCheatView(true, mpState.roomId);
+      const targetRoomId = mpState.roomId;
+      const reqId = ++cheatSyncRequestIdRef.current;
+      cheatSyncInFlightRef.current = true;
+      void socketGame.toggleCheatView(true, targetRoomId).then(
+        (res) => {
+          if (cheatSyncRequestIdRef.current !== reqId) return;
+          cheatSyncInFlightRef.current = false;
+          if (res?.ok && cheatEnabledRef.current) {
+            cheatSyncedRoomRef.current = targetRoomId;
+          } else {
+            cheatSyncedRoomRef.current = null;
+          }
+        },
+        () => {
+          if (cheatSyncRequestIdRef.current !== reqId) return;
+          cheatSyncInFlightRef.current = false;
+          cheatSyncedRoomRef.current = null;
+        }
+      );
     }
   }, [
     cheatEnabled,
     isSingleplayer,
+    socketGame.connected,
+    socketGame.socket,
     currentGameState,
     socketGame.gameState,
     socketGame.toggleCheatView,
@@ -413,6 +494,9 @@ export const App: React.FC = () => {
   const handleLeaveGame = useCallback(() => {
     setCustomHandOrder(null);
     setTileGuideOpen(false);
+    cheatSyncRequestIdRef.current += 1;
+    cheatSyncedRoomRef.current = null;
+    cheatSyncInFlightRef.current = false;
     if (isSingleplayer) {
       localGame.resetGame();
     } else if (isMultiplayer) {
@@ -1305,7 +1389,7 @@ export const App: React.FC = () => {
           <div
             role="region"
             aria-label={t(language, 'game.tableLabel')}
-            className={`mahjong-table ${isSpectator ? 'spectator-mode' : ''} ${cheatEnabled && !isSpectator ? 'table-cheat-open-hands' : ''}`.trim()}
+            className={`mahjong-table ${isSpectator ? 'spectator-mode' : ''} ${cheatEnabled && !isSpectator && !isMobileViewport ? 'table-cheat-open-hands' : ''}`.trim()}
             style={{
               flex: 1,
               height: '100%',
@@ -1379,6 +1463,9 @@ export const App: React.FC = () => {
                         ? currentGameState.openHands?.[o.opponent.seat]
                         : undefined
                     }
+                    cheatPeekMode={cheatEnabled && !isSpectator && isMobileViewport}
+                    allowPeekPopup={cheatEnabled && !isSpectator}
+                    language={language}
                   />
                 ))}
             </div>
@@ -1415,6 +1502,9 @@ export const App: React.FC = () => {
                           ? currentGameState.openHands?.[o.opponent.seat]
                           : undefined
                       }
+                      cheatPeekMode={cheatEnabled && !isSpectator && isMobileViewport}
+                      allowPeekPopup={cheatEnabled && !isSpectator}
+                      language={language}
                     />
                   ))}
               </div>
@@ -1474,6 +1564,9 @@ export const App: React.FC = () => {
                           ? currentGameState.openHands?.[o.opponent.seat]
                           : undefined
                       }
+                      cheatPeekMode={cheatEnabled && !isSpectator && isMobileViewport}
+                      allowPeekPopup={cheatEnabled && !isSpectator}
+                      language={language}
                     />
                   ))}
               </div>
@@ -1504,6 +1597,7 @@ export const App: React.FC = () => {
                       isCurrentTurn={o.isCurrentTurn}
                       isDealer={o.isDealer}
                       openHand={currentGameState.openHands?.[o.opponent.seat]}
+                      language={language}
                     />
                   ))}
 
