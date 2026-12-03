@@ -480,9 +480,14 @@ describe('Authoritative GameRoom Lifecycle', () => {
       t('wan', 1, 0),
     ];
     room.hands[1] = room.players[1]!.hand;
+    room.players[2]!.hand = [t('wind', 'north', 0)];
+    room.hands[2] = room.players[2]!.hand;
+    room.players[3]!.hand = [t('wind', 'west', 0)];
+    room.hands[3] = room.players[3]!.hand;
     room.players[0]!.hand = [t('dragon', 'red', 2)];
     room.hands[0] = room.players[0]!.hand;
     room.currentTurnSeat = 0;
+    room.status = 'PLAYING';
 
     room.onTurnDiscard(0, t('dragon', 'red', 2).id);
     expect(room.status).toBe('CLAIM_PHASE');
@@ -505,9 +510,14 @@ describe('Authoritative GameRoom Lifecycle', () => {
       t('wan', 1, 0),
     ];
     fastRoom.hands[1] = fastRoom.players[1]!.hand;
+    fastRoom.players[2]!.hand = [t('wind', 'north', 0)];
+    fastRoom.hands[2] = fastRoom.players[2]!.hand;
+    fastRoom.players[3]!.hand = [t('wind', 'west', 0)];
+    fastRoom.hands[3] = fastRoom.players[3]!.hand;
     fastRoom.players[0]!.hand = [t('dragon', 'red', 2)];
     fastRoom.hands[0] = fastRoom.players[0]!.hand;
     fastRoom.currentTurnSeat = 0;
+    fastRoom.status = 'PLAYING';
 
     fastRoom.onTurnDiscard(0, t('dragon', 'red', 2).id);
     expect(fastRoom.status).toBe('CLAIM_PHASE');
