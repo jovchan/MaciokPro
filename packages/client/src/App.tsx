@@ -27,6 +27,7 @@ import { VictoryModal } from './components/VictoryModal.js';
 import { TileGuideModal } from './components/TileGuideModal.js';
 import { HowToPlayModal } from './components/HowToPlayModal.js';
 import { AdminDashboard } from './components/AdminDashboard.js';
+import { GinkgoLeavesBackground } from './components/GinkgoLeavesBackground.js';
 import {
   UserIcon,
   VolumeIcon,
@@ -1479,7 +1480,19 @@ export const App: React.FC = () => {
       </header>
 
       {/* Main Content Area */}
-      <main style={{ flex: 1, minHeight: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
+      <main
+        style={{
+          position: 'relative',
+          flex: 1,
+          minHeight: 0,
+          overflow: 'hidden',
+          display: 'flex',
+          flexDirection: 'column',
+        }}
+      >
+        {(activeView === 'lobby' || activeView === 'admin') && (
+          <GinkgoLeavesBackground variant="lobby" />
+        )}
         {/* Onboarding / Change Nickname Modal */}
         <NicknameModal
           isOpen={
@@ -1878,6 +1891,8 @@ export const App: React.FC = () => {
               boxSizing: 'border-box',
             }}
           >
+            <GinkgoLeavesBackground variant="table" />
+
             {/* Floating Turn Nudge Callout Toast */}
             {currentNudge && (
               <div
@@ -1965,7 +1980,7 @@ export const App: React.FC = () => {
             )}
 
             {/* Top Area: Top Opponent */}
-            <div style={{ display: 'flex', justifyContent: 'center', width: '100%', flexShrink: 0 }}>
+            <div style={{ position: 'relative', display: 'flex', justifyContent: 'center', width: '100%', flexShrink: 0 }}>
               {positionedOpponents
                 .filter((o) => o.position === 'top')
                 .map((o) => (
@@ -1992,6 +2007,7 @@ export const App: React.FC = () => {
             <div
               className="table-middle-row"
               style={{
+                position: 'relative',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'space-between',
@@ -2139,6 +2155,7 @@ export const App: React.FC = () => {
             ) : (
               <div
                 style={{
+                  position: 'relative',
                   display: 'flex',
                   flexDirection: 'column',
                   alignItems: 'center',

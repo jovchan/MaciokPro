@@ -223,13 +223,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       <section
         aria-label={t(language, 'admin.loginTitle')}
         style={{
+          position: 'relative',
           flex: 1,
           minHeight: 0,
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
           padding: '20px 16px',
-          backgroundColor: '#0b1d14',
+          backgroundColor: 'transparent',
         }}
       >
         <form
@@ -386,13 +387,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     <section
       aria-label={t(language, 'admin.title')}
       style={{
+        position: 'relative',
         flex: 1,
         minHeight: 0,
         display: 'flex',
         flexDirection: 'column',
         padding: '12px 16px',
         gap: '10px',
-        backgroundColor: '#0b1d14',
+        backgroundColor: 'transparent',
         overflow: 'hidden',
       }}
     >

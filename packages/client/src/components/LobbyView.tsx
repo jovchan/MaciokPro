@@ -105,6 +105,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
       aria-label={t(language, 'lobby.regionLabel')}
       className={`lobby-container flex flex-col items-center justify-center ${className}`}
       style={{
+        position: 'relative',
         display: 'flex',
         flexDirection: 'column',
         alignItems: 'center',
