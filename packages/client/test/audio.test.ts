@@ -6,13 +6,28 @@ import {
   playDiceRoll,
   playHuVictory,
   playClaimChime,
+  playYourTurn,
   isMuted,
   setMuted,
   toggleMute,
+  DEFAULT_MUSIC_VOLUME,
+  MUSIC_VOLUME_STORAGE_KEY,
+  MUSIC_MUTED_STORAGE_KEY,
+  BGM_SRC,
+  getMusicVolume,
+  setMusicVolume,
+  isMusicMuted,
+  setMusicMuted,
+  toggleMusicMuted,
+  startBackgroundMusicIfAllowed,
+  stopBackgroundMusic,
+  __resetAudioForTests,
 } from '../src/utils/audio';
 
 describe('Web Audio Synthesis', () => {
   beforeEach(() => {
+    localStorage.clear();
+    __resetAudioForTests();
     setMuted(false);
   });
 
@@ -30,6 +45,7 @@ describe('Web Audio Synthesis', () => {
     expect(() => playDiceRoll()).not.toThrow();
     expect(() => playHuVictory()).not.toThrow();
     expect(() => playClaimChime()).not.toThrow();
+    expect(() => playYourTurn()).not.toThrow();
   });
 
   it('synthesizes sounds when AudioContext is present', () => {
@@ -80,9 +96,95 @@ describe('Web Audio Synthesis', () => {
     expect(() => playDiceRoll()).not.toThrow();
     expect(() => playHuVictory()).not.toThrow();
     expect(() => playClaimChime()).not.toThrow();
+    expect(() => playYourTurn()).not.toThrow();
+
+    // Verify playYourTurn synthesizes oscillators when unmuted and skips when muted
+    mockAudioContext.createOscillator.mockClear();
+    playYourTurn();
+    expect(mockAudioContext.createOscillator).toHaveBeenCalledTimes(2);
 
     // Now test when muted
     setMuted(true);
+    mockAudioContext.createOscillator.mockClear();
     playTileClick();
+    playYourTurn();
+    expect(mockAudioContext.createOscillator).not.toHaveBeenCalled();
+  });
+});
+
+describe('Background Music Controller', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    __resetAudioForTests();
+  });
+
+  it('defaults music volume to 0.3, persists updates, and clamps out-of-range values', () => {
+    expect(DEFAULT_MUSIC_VOLUME).toBe(0.3);
+    expect(BGM_SRC).toBe('/chinese-song.mp3');
+    expect(getMusicVolume()).toBe(0.3);
+
+    setMusicVolume(0.65);
+    expect(getMusicVolume()).toBe(0.65);
+    expect(localStorage.getItem(MUSIC_VOLUME_STORAGE_KEY)).toBe('0.65');
+
+    setMusicVolume(-0.5);
+    expect(getMusicVolume()).toBe(0);
+    expect(localStorage.getItem(MUSIC_VOLUME_STORAGE_KEY)).toBe('0');
+
+    setMusicVolume(1.8);
+    expect(getMusicVolume()).toBe(1);
+    expect(localStorage.getItem(MUSIC_VOLUME_STORAGE_KEY)).toBe('1');
+  });
+
+  it('flips music mute state via toggleMusicMuted and persists to maciok_music_muted', () => {
+    expect(isMusicMuted()).toBe(false);
+
+    expect(toggleMusicMuted()).toBe(true);
+    expect(isMusicMuted()).toBe(true);
+    expect(localStorage.getItem(MUSIC_MUTED_STORAGE_KEY)).toBe('true');
+
+    expect(toggleMusicMuted()).toBe(false);
+    expect(isMusicMuted()).toBe(false);
+    expect(localStorage.getItem(MUSIC_MUTED_STORAGE_KEY)).toBe('false');
+  });
+
+  it('starts looping BGM at configured volume and handles playback/pause safely', () => {
+    const mockPlay = vi.fn().mockRejectedValue(new Error('Autoplay blocked'));
+    const mockPause = vi.fn();
+    const mockInstance = {
+      src: '',
+      loop: false,
+      preload: '',
+      volume: 1,
+      muted: false,
+      paused: true,
+      currentTime: 5,
+      play: mockPlay,
+      pause: mockPause,
+    };
+
+    const originalAudio = window.Audio;
+    // @ts-expect-error Mocking Audio constructor
+    window.Audio = vi.fn((src: string) => {
+      mockInstance.src = src;
+      return mockInstance;
+    });
+
+    try {
+      startBackgroundMusicIfAllowed();
+      expect(window.Audio).toHaveBeenCalledWith('/chinese-song.mp3');
+      expect(mockInstance.loop).toBe(true);
+      expect(mockInstance.volume).toBe(0.3);
+      expect(mockPlay).toHaveBeenCalledTimes(1);
+
+      setMusicMuted(true);
+      expect(mockInstance.muted).toBe(true);
+      expect(mockPause).toHaveBeenCalled();
+
+      stopBackgroundMusic();
+      expect(mockInstance.currentTime).toBe(0);
+    } finally {
+      window.Audio = originalAudio;
+    }
   });
 });

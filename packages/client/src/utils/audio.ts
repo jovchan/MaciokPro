@@ -1,17 +1,95 @@
 /**
- * Web Audio API Sound Synthesizer for MaciokPro
- * Zero external audio assets or network downloads required.
+ * Web Audio API Sound Synthesizer & Background Music Controller for MaciokPro
  */
 
-let audioCtx: AudioContext | null = null;
-let muted = false;
+export const DEFAULT_MUSIC_VOLUME = 0.3;
+export const MUSIC_VOLUME_STORAGE_KEY = 'maciok_music_volume';
+export const MUSIC_MUTED_STORAGE_KEY = 'maciok_music_muted';
+export const BGM_SRC = '/chinese-song.mp3';
 
-// Initialize mute state from localStorage if available
-if (typeof window !== 'undefined' && window.localStorage) {
+let audioCtx: AudioContext | null = null;
+let bgmAudio: HTMLAudioElement | null = null;
+let muted = false;
+let musicVolume = DEFAULT_MUSIC_VOLUME;
+let musicMuted = false;
+
+function clampVolume(volume: number): number {
+  const safe = Number.isFinite(volume) ? volume : DEFAULT_MUSIC_VOLUME;
+  return Math.max(0, Math.min(1, safe));
+}
+
+function readStoredStates(): void {
+  muted = false;
+  musicVolume = DEFAULT_MUSIC_VOLUME;
+  musicMuted = false;
+
+  if (typeof window !== 'undefined' && window.localStorage) {
+    try {
+      muted = localStorage.getItem('mahcok_audio_muted') === 'true';
+    } catch {
+      muted = false;
+    }
+
+    try {
+      const rawVol = localStorage.getItem(MUSIC_VOLUME_STORAGE_KEY);
+      if (rawVol !== null) {
+        const parsed = parseFloat(rawVol);
+        musicVolume = Number.isFinite(parsed) ? clampVolume(parsed) : DEFAULT_MUSIC_VOLUME;
+      }
+    } catch {
+      musicVolume = DEFAULT_MUSIC_VOLUME;
+    }
+
+    try {
+      musicMuted = localStorage.getItem(MUSIC_MUTED_STORAGE_KEY) === 'true';
+    } catch {
+      musicMuted = false;
+    }
+  }
+}
+
+// Initialize states from localStorage if available
+readStoredStates();
+
+function isUnmockedJsdomMediaMethod(fn: unknown, protoFn: unknown): boolean {
+  if (typeof fn !== 'function') return true;
+  if (
+    typeof navigator !== 'undefined' &&
+    /jsdom/i.test(navigator.userAgent || '') &&
+    fn === protoFn &&
+    !(fn as { mock?: unknown }).mock
+  ) {
+    return true;
+  }
+  return false;
+}
+
+function safePlayMedia(audio: HTMLAudioElement): void {
   try {
-    muted = localStorage.getItem('mahcok_audio_muted') === 'true';
+    const protoPlay =
+      typeof HTMLMediaElement !== 'undefined' ? HTMLMediaElement.prototype.play : undefined;
+    if (isUnmockedJsdomMediaMethod(audio.play, protoPlay)) {
+      return;
+    }
+    const p = audio.play();
+    if (p && typeof p.catch === 'function') {
+      p.catch(() => {});
+    }
   } catch {
-    muted = false;
+    // Graceful fallback when autoplay or media playback is blocked
+  }
+}
+
+function safePauseMedia(audio: HTMLAudioElement): void {
+  try {
+    const protoPause =
+      typeof HTMLMediaElement !== 'undefined' ? HTMLMediaElement.prototype.pause : undefined;
+    if (isUnmockedJsdomMediaMethod(audio.pause, protoPause)) {
+      return;
+    }
+    audio.pause();
+  } catch {
+    // Graceful fallback
   }
 }
 
@@ -245,4 +323,145 @@ export function playClaimChime(): void {
   } catch {
     // Graceful fallback
   }
+}
+
+/**
+ * Warm two-note bell/wood chime (D5 -> A5, ~0.18s) when it becomes the player's turn
+ */
+export function playYourTurn(): void {
+  if (muted) return;
+  const ctx = getAudioContext();
+  if (!ctx) return;
+
+  try {
+    const now = ctx.currentTime;
+    const notes = [
+      { delay: 0, freq: 587.33, type: 'triangle' as OscillatorType, duration: 0.11 },
+      { delay: 0.07, freq: 880, type: 'sine' as OscillatorType, duration: 0.11 },
+    ];
+
+    notes.forEach(({ delay, freq, type, duration }) => {
+      const noteTime = now + delay;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, noteTime);
+
+      gain.gain.setValueAtTime(0, noteTime);
+      gain.gain.linearRampToValueAtTime(0.16, noteTime + 0.012);
+      gain.gain.exponentialRampToValueAtTime(0.001, noteTime + duration);
+
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+
+      osc.start(noteTime);
+      osc.stop(noteTime + duration);
+    });
+  } catch {
+    // Graceful fallback
+  }
+}
+
+export function getMusicVolume(): number {
+  return musicVolume;
+}
+
+export function setMusicVolume(volume: number): void {
+  const clamped = clampVolume(volume);
+  musicVolume = clamped;
+  if (typeof window !== 'undefined' && window.localStorage) {
+    try {
+      localStorage.setItem(MUSIC_VOLUME_STORAGE_KEY, String(clamped));
+    } catch {
+      // Ignore storage errors
+    }
+  }
+
+  if (bgmAudio) {
+    bgmAudio.volume = musicVolume;
+  }
+
+  if (clamped > 0 && musicMuted) {
+    setMusicMuted(false);
+  } else if (clamped === 0 && bgmAudio) {
+    safePauseMedia(bgmAudio);
+  } else if (clamped > 0 && bgmAudio && bgmAudio.paused && !musicMuted) {
+    safePlayMedia(bgmAudio);
+  }
+}
+
+export function isMusicMuted(): boolean {
+  return musicMuted;
+}
+
+export function setMusicMuted(val: boolean): void {
+  musicMuted = val;
+  if (typeof window !== 'undefined' && window.localStorage) {
+    try {
+      localStorage.setItem(MUSIC_MUTED_STORAGE_KEY, val ? 'true' : 'false');
+    } catch {
+      // Ignore storage errors
+    }
+  }
+
+  if (bgmAudio) {
+    bgmAudio.muted = val;
+    if (val) {
+      safePauseMedia(bgmAudio);
+    } else if (musicVolume > 0) {
+      bgmAudio.volume = musicVolume;
+      safePlayMedia(bgmAudio);
+    }
+  }
+}
+
+export function toggleMusicMuted(): boolean {
+  const newVal = !musicMuted;
+  if (!newVal && musicVolume <= 0) {
+    setMusicVolume(DEFAULT_MUSIC_VOLUME);
+    return false;
+  }
+  setMusicMuted(newVal);
+  return newVal;
+}
+
+export function startBackgroundMusicIfAllowed(): void {
+  if (typeof window === 'undefined' || typeof Audio === 'undefined') return;
+  if (musicMuted || musicVolume <= 0) return;
+
+  try {
+    if (!bgmAudio) {
+      bgmAudio = new Audio(BGM_SRC);
+      bgmAudio.loop = true;
+      bgmAudio.preload = 'auto';
+    }
+    bgmAudio.volume = musicVolume;
+    bgmAudio.muted = musicMuted;
+
+    if (bgmAudio.paused) {
+      safePlayMedia(bgmAudio);
+    }
+  } catch {
+    // Graceful fallback
+  }
+}
+
+export function stopBackgroundMusic(): void {
+  if (!bgmAudio) return;
+  safePauseMedia(bgmAudio);
+  try {
+    bgmAudio.currentTime = 0;
+  } catch {
+    // Ignore currentTime errors in restricted environments
+  }
+}
+
+export function __resetAudioForTests(): void {
+  if (bgmAudio) {
+    stopBackgroundMusic();
+    bgmAudio = null;
+  }
+  audioCtx = null;
+  readStoredStates();
 }

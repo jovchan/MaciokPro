@@ -4,6 +4,7 @@ import { render, screen, fireEvent, waitFor, act, within } from '@testing-librar
 import React from 'react';
 import { createTile, PublicTableState } from '@mahcok/shared';
 import App from '../src/App';
+import * as audioUtils from '../src/utils/audio';
 
 const socketHandlers: Record<string, Function> = {};
 const mockSocket = {
@@ -29,6 +30,7 @@ vi.mock('socket.io-client', () => {
 describe('App Integration', () => {
   beforeEach(() => {
     localStorage.clear();
+    audioUtils.__resetAudioForTests?.();
     vi.clearAllMocks();
   });
 
@@ -840,6 +842,78 @@ describe('App Integration', () => {
 
       const carolRegion = screen.getByRole('region', { name: 'Opponent Carol' });
       expect(carolRegion.getAttribute('data-nudged')).toBeNull();
+    });
+  });
+
+  describe('Header Audio Popover, BGM Volume & Your-Turn Chime', () => {
+    it('opens audio-control-popover from header-audio-btn in Lobby and In-Game with 30% default music slider and SFX toggle', () => {
+      localStorage.setItem('mahcok_nickname', 'AudioTester');
+      render(<App />);
+
+      // 1. In Lobby
+      const audioBtn = screen.getByTestId('header-audio-btn');
+      expect(audioBtn.getAttribute('aria-expanded')).toBe('false');
+      expect(screen.queryByTestId('audio-control-popover')).toBeNull();
+
+      fireEvent.click(audioBtn);
+      expect(audioBtn.getAttribute('aria-expanded')).toBe('true');
+
+      const popover = screen.getByTestId('audio-control-popover');
+      expect(popover).toBeDefined();
+
+      const slider = screen.getByTestId('music-volume-slider') as HTMLInputElement;
+      expect(slider.value).toBe('30');
+      expect(audioUtils.getMusicVolume()).toBe(0.3);
+
+      // Change music slider to 60%
+      fireEvent.change(slider, { target: { value: '60' } });
+      expect(slider.value).toBe('60');
+      expect(audioUtils.getMusicVolume()).toBe(0.6);
+
+      // Toggle SFX mute
+      const sfxToggle = screen.getByTestId('sfx-mute-toggle');
+      expect(sfxToggle.getAttribute('aria-pressed')).toBe('true');
+      fireEvent.click(sfxToggle);
+      expect(sfxToggle.getAttribute('aria-pressed')).toBe('false');
+      expect(audioUtils.isMuted()).toBe(true);
+
+      // Close via Escape
+      fireEvent.keyDown(document, { key: 'Escape' });
+      expect(screen.queryByTestId('audio-control-popover')).toBeNull();
+
+      // 2. Start Singleplayer 4P game and verify popover works identically in-game
+      fireEvent.click(screen.getByText(/Singleplayer|Main Sendiri/i));
+      fireEvent.click(screen.getByRole('button', { name: /4 players|4 pemain/i }));
+
+      const inGameAudioBtn = screen.getByTestId('header-audio-btn');
+      fireEvent.click(inGameAudioBtn);
+      expect(screen.getByTestId('audio-control-popover')).toBeDefined();
+      const inGameSlider = screen.getByTestId('music-volume-slider') as HTMLInputElement;
+      expect(inGameSlider.value).toBe('60');
+
+      // Toggle music mute button
+      const musicMuteToggle = screen.getByTestId('music-mute-toggle');
+      fireEvent.click(musicMuteToggle);
+      expect(audioUtils.isMusicMuted()).toBe(true);
+      expect(inGameSlider.value).toBe('0');
+    });
+
+    it('invokes playYourTurn when entering player turn and when receiving a nudge targeting mySeat', () => {
+      const turnSpy = vi.spyOn(audioUtils, 'playYourTurn');
+      localStorage.setItem('mahcok_nickname', 'TurnChimePlayer');
+      render(<App />);
+
+      // Start Singleplayer 4P -> player is dealer seat 0 so isPlayerTurn becomes true
+      fireEvent.click(screen.getByText(/Singleplayer|Main Sendiri/i));
+      fireEvent.click(screen.getByRole('button', { name: /4 players|4 pemain/i }));
+
+      expect(turnSpy).toHaveBeenCalledTimes(1);
+
+      // Nudge targeting player's own seat also calls playYourTurn
+      fireEvent.click(screen.getByTestId('turn-nudge-btn'));
+      expect(turnSpy).toHaveBeenCalledTimes(2);
+
+      turnSpy.mockRestore();
     });
   });
 });

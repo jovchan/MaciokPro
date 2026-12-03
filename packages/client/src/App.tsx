@@ -39,6 +39,7 @@ import {
   LightbulbIcon,
   EyeIcon,
   BellIcon,
+  MusicIcon,
 } from './components/icons.js';
 import {
   playTileClick,
@@ -46,8 +47,14 @@ import {
   playDiceRoll,
   playHuVictory,
   playClaimChime,
+  playYourTurn,
   isMuted,
   toggleMute,
+  getMusicVolume,
+  setMusicVolume,
+  isMusicMuted,
+  toggleMusicMuted,
+  startBackgroundMusicIfAllowed,
 } from './utils/audio.js';
 import { triggerHaptic } from './utils/haptics.js';
 
@@ -104,6 +111,9 @@ export const App: React.FC = () => {
   const [selectedTileId, setSelectedTileId] = useState<string | null>(null);
   const [customHandOrder, setCustomHandOrder] = useState<Tile[] | null>(null);
   const [audioMuted, setAudioMuted] = useState<boolean>(() => isMuted());
+  const [musicVolume, setMusicVolumeState] = useState<number>(() => getMusicVolume());
+  const [musicMuted, setMusicMutedState] = useState<boolean>(() => isMusicMuted());
+  const [audioMenuOpen, setAudioMenuOpen] = useState<boolean>(false);
   const [howToPlayOpen, setHowToPlayOpen] = useState<boolean>(false);
   const [tileGuideOpen, setTileGuideOpen] = useState<boolean>(false);
   const [spectateModalOpen, setSpectateModalOpen] = useState<boolean>(false);
@@ -118,6 +128,7 @@ export const App: React.FC = () => {
   );
   const logoTapCountRef = useRef<number>(0);
   const logoTapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const audioControlRef = useRef<HTMLDivElement | null>(null);
   const localNudgeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const nudgeCooldownTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastSoundedNudgeIdRef = useRef<string | null>(null);
@@ -137,6 +148,43 @@ export const App: React.FC = () => {
     window.addEventListener('resize', handleResize);
     return () => window.removeEventListener('resize', handleResize);
   }, []);
+
+  // Unlock background music autoplay on first user interaction
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const handleFirstInteraction = () => {
+      startBackgroundMusicIfAllowed();
+      window.removeEventListener('pointerdown', handleFirstInteraction);
+      window.removeEventListener('keydown', handleFirstInteraction);
+    };
+    window.addEventListener('pointerdown', handleFirstInteraction, { passive: true });
+    window.addEventListener('keydown', handleFirstInteraction, { passive: true });
+    return () => {
+      window.removeEventListener('pointerdown', handleFirstInteraction);
+      window.removeEventListener('keydown', handleFirstInteraction);
+    };
+  }, []);
+
+  // Close header audio control popover on outside click or Escape
+  useEffect(() => {
+    if (!audioMenuOpen) return;
+    const handlePointerDown = (e: MouseEvent) => {
+      if (audioControlRef.current && !audioControlRef.current.contains(e.target as Node)) {
+        setAudioMenuOpen(false);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setAudioMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [audioMenuOpen]);
 
   // Game hooks
   const localGame = useLocalGame({ nickname: profile.nickname });
@@ -202,9 +250,11 @@ export const App: React.FC = () => {
   useEffect(() => {
     if (!currentNudge || currentNudge.id === lastSoundedNudgeIdRef.current) return;
     lastSoundedNudgeIdRef.current = currentNudge.id;
-    playTileClick();
     if (!isSpectator && currentNudge.targetSeat === currentGameState?.mySeat) {
+      playYourTurn();
       triggerHaptic('turn');
+    } else {
+      playTileClick();
     }
   }, [currentNudge?.id, currentNudge?.targetSeat, isSpectator, currentGameState?.mySeat]);
 
@@ -340,11 +390,12 @@ export const App: React.FC = () => {
     socketGame.toggleCheatView,
   ]);
 
-  // Trigger turn haptic alert on transition to player turn
+  // Trigger turn haptic & your-turn chime on transition to player turn
   const prevIsPlayerTurn = useRef(false);
   useEffect(() => {
     if (isPlayerTurn && !prevIsPlayerTurn.current) {
       triggerHaptic('turn');
+      playYourTurn();
     }
     prevIsPlayerTurn.current = isPlayerTurn;
   }, [isPlayerTurn]);
@@ -410,11 +461,34 @@ export const App: React.FC = () => {
     guide.resetRoundHints,
   ]);
 
-  // Audio Toggle
+  // Audio Controls (SFX & Background Music)
   const handleToggleAudio = () => {
     const nextMuted = toggleMute();
     setAudioMuted(nextMuted);
   };
+
+  const handleMusicVolumeChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const pct = Number(e.target.value);
+    const nextVol = Math.max(0, Math.min(1, pct / 100));
+    setMusicVolume(nextVol);
+    setMusicVolumeState(getMusicVolume());
+    setMusicMutedState(isMusicMuted());
+    if (nextVol > 0) {
+      startBackgroundMusicIfAllowed();
+    }
+  };
+
+  const handleToggleMusicMute = () => {
+    const nextMuted = toggleMusicMuted();
+    setMusicMutedState(nextMuted);
+    setMusicVolumeState(getMusicVolume());
+    if (!nextMuted) {
+      startBackgroundMusicIfAllowed();
+    }
+  };
+
+  const allAudioMuted = audioMuted && (musicMuted || musicVolume <= 0);
+  const displayedMusicPercent = musicMuted ? 0 : Math.round(musicVolume * 100);
 
   // Tile Selection & Discard
   const handleSelectTile = useCallback((tile: Tile) => {
@@ -895,7 +969,8 @@ export const App: React.FC = () => {
           backgroundColor: '#0a1610',
           borderBottom: '1px solid rgba(255, 255, 255, 0.08)',
           boxShadow: '0 1px 4px rgba(0,0,0,0.3)',
-          zIndex: 40,
+          position: 'relative',
+          zIndex: audioMenuOpen ? 85 : 40,
         }}
       >
         <div
@@ -1065,30 +1140,210 @@ export const App: React.FC = () => {
             </button>
           )}
 
-          {/* Audio Mute/Unmute Toggle */}
-          <button
-            type="button"
-            onClick={handleToggleAudio}
-            aria-label={t(language, audioMuted ? 'header.audioOffAria' : 'header.audioOnAria')}
-            style={{
-              padding: '5px 9px',
-              borderRadius: '6px',
-              backgroundColor: 'rgba(255, 255, 255, 0.05)',
-              border: '1px solid rgba(255, 255, 255, 0.1)',
-              color: audioMuted ? '#94a3b8' : '#e2e8f0',
-              fontSize: '11px',
-              fontWeight: 500,
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '5px',
-            }}
-          >
-            {audioMuted ? <VolumeXIcon size={13} /> : <VolumeIcon size={13} />}
-            <span className="header-audio-text">
-              {t(language, audioMuted ? 'header.audioOff' : 'header.audioOn')}
-            </span>
-          </button>
+          {/* Audio & Volume Control Popover Trigger */}
+          <div ref={audioControlRef} style={{ position: 'relative' }}>
+            <button
+              type="button"
+              data-testid="header-audio-btn"
+              onClick={() => setAudioMenuOpen((prev) => !prev)}
+              aria-expanded={audioMenuOpen}
+              aria-haspopup="dialog"
+              aria-label={t(language, allAudioMuted ? 'header.audioOffAria' : 'header.audioOnAria')}
+              title={t(language, 'audio.title')}
+              style={{
+                padding: '5px 9px',
+                borderRadius: '6px',
+                backgroundColor: audioMenuOpen
+                  ? 'rgba(245, 158, 11, 0.14)'
+                  : 'rgba(255, 255, 255, 0.05)',
+                border: audioMenuOpen
+                  ? '1px solid rgba(245, 158, 11, 0.4)'
+                  : '1px solid rgba(255, 255, 255, 0.1)',
+                color: allAudioMuted ? '#94a3b8' : audioMenuOpen ? '#f59e0b' : '#e2e8f0',
+                fontSize: '11px',
+                fontWeight: 500,
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '5px',
+              }}
+            >
+              {allAudioMuted ? <VolumeXIcon size={13} /> : <VolumeIcon size={13} />}
+              <span className="header-audio-text">
+                {t(language, allAudioMuted ? 'header.audioOff' : 'header.audioOn')}
+              </span>
+            </button>
+
+            {audioMenuOpen && (
+              <div
+                data-testid="audio-control-popover"
+                role="dialog"
+                aria-label={t(language, 'audio.title')}
+                style={{
+                  position: 'absolute',
+                  top: 'calc(100% + 6px)',
+                  right: 0,
+                  width: '220px',
+                  zIndex: 85,
+                  backgroundColor: '#112018',
+                  border: '1px solid rgba(255, 255, 255, 0.14)',
+                  borderRadius: '10px',
+                  boxShadow: '0 12px 28px rgba(0, 0, 0, 0.5)',
+                  padding: '12px',
+                  color: '#f8fafc',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '10px',
+                }}
+              >
+                <div
+                  style={{
+                    fontSize: '11px',
+                    fontWeight: 600,
+                    letterSpacing: '0.02em',
+                    color: '#cbd5e1',
+                    paddingBottom: '6px',
+                    borderBottom: '1px solid rgba(255, 255, 255, 0.08)',
+                  }}
+                >
+                  {t(language, 'audio.title')}
+                </div>
+
+                {/* Music Volume Row */}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '7px' }}>
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: '6px',
+                    }}
+                  >
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '6px',
+                        fontSize: '12px',
+                        fontWeight: 500,
+                        color: '#e2e8f0',
+                      }}
+                    >
+                      <MusicIcon size={14} color={musicMuted || musicVolume <= 0 ? '#64748b' : '#f59e0b'} />
+                      <span>{t(language, 'audio.musicLabel')}</span>
+                    </div>
+                    <span
+                      style={{
+                        fontSize: '11px',
+                        fontWeight: 500,
+                        color: '#94a3b8',
+                        fontVariantNumeric: 'tabular-nums',
+                      }}
+                    >
+                      {displayedMusicPercent}%
+                    </span>
+                  </div>
+
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <input
+                      type="range"
+                      min={0}
+                      max={100}
+                      value={displayedMusicPercent}
+                      data-testid="music-volume-slider"
+                      aria-label={t(language, 'audio.musicLabel')}
+                      onChange={handleMusicVolumeChange}
+                      style={{
+                        flex: 1,
+                        accentColor: '#f59e0b',
+                        cursor: 'pointer',
+                        margin: 0,
+                      }}
+                    />
+                    <button
+                      type="button"
+                      data-testid="music-mute-toggle"
+                      aria-pressed={!musicMuted && musicVolume > 0}
+                      aria-label={`${t(language, 'audio.musicLabel')}: ${t(language, musicMuted || musicVolume <= 0 ? 'audio.off' : 'audio.on')}`}
+                      onClick={handleToggleMusicMute}
+                      style={{
+                        padding: '3px 8px',
+                        borderRadius: '6px',
+                        backgroundColor:
+                          !musicMuted && musicVolume > 0
+                            ? 'rgba(245, 158, 11, 0.16)'
+                            : 'rgba(255, 255, 255, 0.06)',
+                        border:
+                          !musicMuted && musicVolume > 0
+                            ? '1px solid rgba(245, 158, 11, 0.4)'
+                            : '1px solid rgba(255, 255, 255, 0.12)',
+                        color: !musicMuted && musicVolume > 0 ? '#fbbf24' : '#94a3b8',
+                        fontSize: '11px',
+                        fontWeight: 500,
+                        cursor: 'pointer',
+                        minWidth: '38px',
+                      }}
+                    >
+                      {t(language, musicMuted || musicVolume <= 0 ? 'audio.off' : 'audio.on')}
+                    </button>
+                  </div>
+                </div>
+
+                {/* SFX Row */}
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '8px',
+                    paddingTop: '8px',
+                    borderTop: '1px solid rgba(255, 255, 255, 0.08)',
+                  }}
+                >
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '6px',
+                      fontSize: '12px',
+                      fontWeight: 500,
+                      color: '#e2e8f0',
+                    }}
+                  >
+                    {audioMuted ? (
+                      <VolumeXIcon size={14} color="#64748b" />
+                    ) : (
+                      <VolumeIcon size={14} color="#f59e0b" />
+                    )}
+                    <span>{t(language, 'audio.sfxLabel')}</span>
+                  </div>
+                  <button
+                    type="button"
+                    data-testid="sfx-mute-toggle"
+                    aria-pressed={!audioMuted}
+                    onClick={handleToggleAudio}
+                    style={{
+                      padding: '3px 8px',
+                      borderRadius: '6px',
+                      backgroundColor: !audioMuted
+                        ? 'rgba(245, 158, 11, 0.16)'
+                        : 'rgba(255, 255, 255, 0.06)',
+                      border: !audioMuted
+                        ? '1px solid rgba(245, 158, 11, 0.4)'
+                        : '1px solid rgba(255, 255, 255, 0.12)',
+                      color: !audioMuted ? '#fbbf24' : '#94a3b8',
+                      fontSize: '11px',
+                      fontWeight: 500,
+                      cursor: 'pointer',
+                      minWidth: '38px',
+                    }}
+                  >
+                    {t(language, audioMuted ? 'audio.off' : 'audio.on')}
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
 
           {/* Nickname / Change Name Button */}
           {profile.hasProfile && (
