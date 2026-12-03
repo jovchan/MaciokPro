@@ -1056,3 +1056,63 @@ button:active:not(:disabled) {
   background-color: rgba(245, 158, 11, 0.24) !important;
   border-color: rgba(245, 158, 11, 0.65) !important;
 }
+
+/* Falling Ginkgo Biloba Leaves Ambient Backdrop (GPU-composited, strictly behind all UI objects) */
+.ginkgo-backdrop {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 0;
+  contain: layout style paint;
+}
+
+.ginkgo-leaf-track {
+  position: absolute;
+  top: 0;
+  pointer-events: none;
+  will-change: transform;
+  animation: ginkgo-fall var(--ginkgo-fall-duration, 20s) linear var(--ginkgo-fall-delay, -5s) infinite;
+}
+
+.ginkgo-leaf-sway {
+  pointer-events: none;
+  will-change: transform;
+  animation: ginkgo-sway var(--ginkgo-sway-duration, 6s) ease-in-out infinite alternate;
+}
+
+@keyframes ginkgo-fall {
+  0% {
+    transform: translate3d(0, -12vh, 0);
+  }
+  100% {
+    transform: translate3d(0, 112vh, 0);
+  }
+}
+
+@keyframes ginkgo-sway {
+  0% {
+    transform: translate3d(calc(var(--ginkgo-sway-distance, 24px) * -0.5), 0, 0)
+      rotate(calc(var(--ginkgo-rotate-start, 0deg) - 18deg));
+  }
+  50% {
+    transform: translate3d(0, 0, 0)
+      rotate(var(--ginkgo-rotate-start, 0deg));
+  }
+  100% {
+    transform: translate3d(calc(var(--ginkgo-sway-distance, 24px) * 0.5), 0, 0)
+      rotate(calc(var(--ginkgo-rotate-start, 0deg) + 22deg));
+  }
+}
+
+@media (max-width: 640px) {
+  .ginkgo-leaf-desktop-only {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ginkgo-backdrop {
+    display: none;
+  }
+}
