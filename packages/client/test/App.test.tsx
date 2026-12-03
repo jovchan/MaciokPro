@@ -30,6 +30,8 @@ vi.mock('socket.io-client', () => {
 describe('App Integration', () => {
   beforeEach(() => {
     localStorage.clear();
+    sessionStorage.clear();
+    window.history.pushState({}, '', '/');
     audioUtils.__resetAudioForTests?.();
     vi.clearAllMocks();
   });
@@ -966,6 +968,118 @@ describe('App Integration', () => {
       } finally {
         bgmSpy.mockRestore();
       }
+    });
+  });
+
+  describe('/admin Route, Login UI & Eye Watch (Opsi A)', () => {
+    it('renders AdminDashboard login at /admin without NicknameModal, watches a room as pure spectator, and returns directly to authenticated /admin on Leave', async () => {
+      window.history.pushState({}, '', '/admin');
+
+      const adminRooms = [
+        {
+          roomId: 'ROOM1',
+          mode: '4P' as const,
+          status: 'PLAYING' as const,
+          createdAt: Date.now() - 65_000,
+          capacity: 4,
+          onlineHumanCount: 2,
+          seatedCount: 4,
+          players: [
+            { seat: 0, nickname: 'Alice', isBot: false, isConnected: true, isHost: true },
+            { seat: 1, nickname: 'Bob', isBot: false, isConnected: true, isHost: false },
+            { seat: 2, nickname: 'Bot Alpha', isBot: true, isConnected: true, isHost: false },
+            { seat: 3, nickname: 'Bot Beta', isBot: true, isConnected: true, isHost: false },
+          ],
+          spectatorCount: 1,
+          spectators: [{ nickname: 'Watcher', isPureSpectator: true, isConnected: true }],
+        },
+      ];
+
+      const t = (suit: any, val: any, idx = 0) => createTile(suit, val, idx);
+      const spectatedState: PublicTableState = {
+        roomId: 'ROOM1',
+        mode: '4P',
+        status: 'PLAYING',
+        dealerSeat: 0,
+        currentTurnSeat: 0,
+        tableWind: 'east',
+        wallCount: 64,
+        lastDiscard: null,
+        lastDiscardSeat: null,
+        isSpectator: true,
+        isPureSpectator: true,
+        openHands: {
+          0: [t('wan', 1, 0)],
+          1: [t('tong', 2, 0)],
+          2: [t('tiao', 3, 0)],
+          3: [t('wind', 'east', 0)],
+        },
+        opponents: [
+          { seat: 0, nickname: 'Alice', isBot: false, tileCount: 1, melds: [], discards: [], winCount: 0, isConnected: true },
+          { seat: 1, nickname: 'Bob', isBot: false, tileCount: 1, melds: [], discards: [], winCount: 0, isConnected: true },
+          { seat: 2, nickname: 'Bot Alpha', isBot: true, tileCount: 1, melds: [], discards: [], winCount: 0, isConnected: true },
+          { seat: 3, nickname: 'Bot Beta', isBot: true, tileCount: 1, melds: [], discards: [], winCount: 0, isConnected: true },
+        ],
+      };
+
+      mockSocket.emit.mockImplementation((event: string, data: any, cb?: Function) => {
+        if (event === 'ADMIN_LOGIN' && typeof cb === 'function') {
+          if (data?.username === 'admin' && data?.password === 'admin') {
+            cb({ ok: true, rooms: adminRooms });
+          } else {
+            cb({ ok: false, error: 'Invalid username or password' });
+          }
+        } else if (event === 'ADMIN_GET_ROOMS' && typeof cb === 'function') {
+          cb({ ok: true, rooms: adminRooms });
+        } else if (event === 'JOIN_ROOM' && typeof cb === 'function') {
+          cb({ ok: true, roomId: data.roomId, isSpectator: true, isPureSpectator: true, queuePosition: 0 });
+          socketHandlers['ROOM_STATE']?.(spectatedState);
+        } else if (event === 'LEAVE_ROOM' && typeof cb === 'function') {
+          cb({ ok: true });
+        }
+      });
+
+      render(<App />);
+
+      // NicknameModal must NOT block /admin
+      expect(screen.queryByRole('heading', { name: /enter nickname|masukkan nama panggilan/i })).toBeNull();
+      expect(screen.getByTestId('admin-username-input')).toBeDefined();
+      expect(screen.getByTestId('admin-password-input')).toBeDefined();
+
+      // Login as admin/admin
+      fireEvent.change(screen.getByTestId('admin-username-input'), { target: { value: 'admin' } });
+      fireEvent.change(screen.getByTestId('admin-password-input'), { target: { value: 'admin' } });
+      fireEvent.click(screen.getByTestId('admin-login-btn'));
+
+      // Live dashboard table renders ROOM1
+      const watchBtn = await screen.findByTestId('admin-watch-ROOM1');
+      expect(screen.getByText('ROOM1')).toBeDefined();
+      expect(screen.getByText('2/4')).toBeDefined();
+
+      // Click Eye Watch -> calls spectateRoom('ROOM1', ...) and enters Pure Spectator view
+      fireEvent.click(watchBtn);
+
+      await waitFor(() => {
+        expect(mockSocket.emit).toHaveBeenCalledWith(
+          'JOIN_ROOM',
+          { roomId: 'ROOM1', nickname: 'Admin', asSpectator: true, clientId: expect.any(String) },
+          expect.any(Function)
+        );
+      });
+
+      const banner = await screen.findByTestId('spectator-banner');
+      expect(banner.textContent).toMatch(/Spectating \(Watch Only\)|Menonton \(Khusus Tonton\)/i);
+      // NicknameModal still must NOT block spectated view when coming from /admin
+      expect(screen.queryByRole('heading', { name: /enter nickname|masukkan nama panggilan/i })).toBeNull();
+
+      // Click Leave / Back to Admin -> returns directly to authenticated /admin dashboard (Opsi A)
+      const leaveBtn = screen.getByRole('button', { name: /Back to Admin|Kembali ke Admin|Leave Table|Keluar Meja/i });
+      fireEvent.click(leaveBtn);
+
+      expect(mockSocket.emit).toHaveBeenCalledWith('LEAVE_ROOM', { roomId: 'ROOM1' }, expect.any(Function));
+      expect(await screen.findByTestId('admin-table-viewport')).toBeDefined();
+      expect(screen.getByTestId('admin-watch-ROOM1')).toBeDefined();
+      expect(window.location.pathname).toBe('/admin');
     });
   });
 });

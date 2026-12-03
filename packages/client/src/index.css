@@ -998,3 +998,61 @@ button:active:not(:disabled) {
 .cheat-popover-meld-tile .tile-graphic {
   font-size: clamp(10px, 2.8vw, 13px) !important;
 }
+
+/* Admin Lobby Monitor - Interactive Drag/Slide & Pinch-Zoom Table Viewport */
+.admin-table-viewport {
+  overflow: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: pan-x pan-y;
+}
+
+.admin-table-viewport.is-dragging {
+  cursor: grabbing;
+}
+
+.admin-table-zoom-wrapper {
+  transform-origin: top left;
+  transition: transform 0.08s ease-out;
+  will-change: transform;
+}
+
+.admin-lobby-table {
+  width: 100%;
+  border-collapse: collapse;
+  color: #f8fafc;
+  font-size: 12px;
+}
+
+.admin-lobby-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background-color: #0d1a13;
+  color: #94a3b8;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-align: left;
+  padding: 10px 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  white-space: nowrap;
+}
+
+.admin-lobby-table tbody td {
+  padding: 10px 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  vertical-align: middle;
+}
+
+.admin-lobby-table tbody tr:hover {
+  background-color: rgba(255, 255, 255, 0.03);
+}
+
+.admin-watch-btn:hover {
+  background-color: rgba(245, 158, 11, 0.24) !important;
+  border-color: rgba(245, 158, 11, 0.65) !important;
+}

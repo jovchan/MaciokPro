@@ -11,6 +11,7 @@ import {
   RoundResult,
   RoomNotice,
   TurnNudgePayload,
+  AdminRoomSummary,
   findConcealedKongs,
   findPromotedKongs,
   checkAutoHu,
@@ -42,6 +43,8 @@ export interface UseSocketGameReturn {
   openHands: Record<number, Tile[]> | null;
   notices: RoomNotice[];
   activeNudge: TurnNudgePayload | null;
+  adminAuthenticated: boolean;
+  adminRooms: AdminRoomSummary[];
   createRoom: (
     mode?: GameMode,
     nickname?: string,
@@ -73,11 +76,49 @@ export interface UseSocketGameReturn {
     roomId?: string
   ) => Promise<{ ok: boolean; enabled?: boolean; error?: string }>;
   nudgeTurn: (roomId?: string) => Promise<{ ok: boolean; error?: string; cooldownMs?: number }>;
+  adminLogin: (username: string, password: string) => Promise<{ ok: boolean; error?: string }>;
+  adminLogout: () => Promise<void>;
+  adminRefreshRooms: () => Promise<{ ok: boolean; error?: string }>;
   leaveRoom: () => void;
   clearError: () => void;
 }
 
 export const CLIENT_ID_STORAGE_KEY = 'maciok_client_id';
+export const ADMIN_SESSION_STORAGE_KEY = 'maciok_admin_session';
+
+function readStoredAdminCreds(): { username: string; password: string } | null {
+  try {
+    if (typeof window !== 'undefined' && window.sessionStorage) {
+      const raw = window.sessionStorage.getItem(ADMIN_SESSION_STORAGE_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (
+        parsed &&
+        typeof parsed.username === 'string' &&
+        typeof parsed.password === 'string'
+      ) {
+        return { username: parsed.username, password: parsed.password };
+      }
+    }
+  } catch {
+    // Ignore storage parse/access errors
+  }
+  return null;
+}
+
+function writeStoredAdminCreds(creds: { username: string; password: string } | null): void {
+  try {
+    if (typeof window !== 'undefined' && window.sessionStorage) {
+      if (creds) {
+        window.sessionStorage.setItem(ADMIN_SESSION_STORAGE_KEY, JSON.stringify(creds));
+      } else {
+        window.sessionStorage.removeItem(ADMIN_SESSION_STORAGE_KEY);
+      }
+    }
+  } catch {
+    // Ignore storage access errors
+  }
+}
 
 export function getOrCreateClientId(): string {
   try {
@@ -117,6 +158,8 @@ export function useSocketGame(options: SocketGameOptions = {}): UseSocketGameRet
   const [hostLeft, setHostLeft] = useState<boolean>(false);
   const [notices, setNotices] = useState<RoomNotice[]>([]);
   const [activeNudge, setActiveNudge] = useState<TurnNudgePayload | null>(null);
+  const [adminAuthenticated, setAdminAuthenticated] = useState<boolean>(false);
+  const [adminRooms, setAdminRooms] = useState<AdminRoomSummary[]>([]);
 
   const hasLeftRef = useRef<boolean>(false);
   const clientIdRef = useRef<string | null>(null);
@@ -124,6 +167,14 @@ export function useSocketGame(options: SocketGameOptions = {}): UseSocketGameRet
     clientIdRef.current = getOrCreateClientId();
   }
   const activeSessionRef = useRef<{ roomId: string; nickname: string } | null>(null);
+  const adminCredsRef = useRef<{ username: string; password: string } | null>(null);
+  const adminCredsInitializedRef = useRef<boolean>(false);
+  if (!adminCredsInitializedRef.current) {
+    adminCredsInitializedRef.current = true;
+    adminCredsRef.current = readStoredAdminCreds();
+  }
+  const adminAuthenticatedRef = useRef<boolean>(false);
+  adminAuthenticatedRef.current = adminAuthenticated;
   const noticeTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
   const nudgeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -161,6 +212,28 @@ export function useSocketGame(options: SocketGameOptions = {}): UseSocketGameRet
     const socket = targetUrl ? io(targetUrl, { autoConnect }) : io({ autoConnect });
     socketRef.current = socket;
 
+    const reauthenticateAdminIfNeeded = () => {
+      const creds = adminCredsRef.current;
+      if (!creds) return;
+      socket.emit(
+        'ADMIN_LOGIN',
+        { username: creds.username, password: creds.password },
+        (res?: { ok: boolean; rooms?: AdminRoomSummary[]; error?: string }) => {
+          if (res?.ok) {
+            adminAuthenticatedRef.current = true;
+            setAdminAuthenticated(true);
+            setAdminRooms(Array.isArray(res.rooms) ? res.rooms : []);
+          } else if (res && !res.ok) {
+            adminCredsRef.current = null;
+            adminAuthenticatedRef.current = false;
+            writeStoredAdminCreds(null);
+            setAdminAuthenticated(false);
+            setAdminRooms([]);
+          }
+        }
+      );
+    };
+
     socket.on('connect', () => {
       setConnected(true);
       setError(null);
@@ -180,6 +253,7 @@ export function useSocketGame(options: SocketGameOptions = {}): UseSocketGameRet
           }
         );
       }
+      reauthenticateAdminIfNeeded();
     });
 
     socket.on('disconnect', () => {
@@ -270,6 +344,13 @@ export function useSocketGame(options: SocketGameOptions = {}): UseSocketGameRet
       }, 3000);
     });
 
+    socket.on('ADMIN_ROOMS_UPDATE', (rooms: AdminRoomSummary[]) => {
+      if (!adminAuthenticatedRef.current && !adminCredsRef.current) return;
+      if (Array.isArray(rooms)) {
+        setAdminRooms(rooms);
+      }
+    });
+
     socket.on('ERROR', (data: { message?: string }) => {
       setError(data?.message || 'Unknown server error');
     });
@@ -278,8 +359,7 @@ export function useSocketGame(options: SocketGameOptions = {}): UseSocketGameRet
       if (
         typeof document !== 'undefined' &&
         document.visibilityState === 'visible' &&
-        activeSessionRef.current &&
-        !hasLeftRef.current &&
+        ((activeSessionRef.current && !hasLeftRef.current) || adminCredsRef.current) &&
         socketRef.current &&
         !socketRef.current.connected
       ) {
@@ -293,6 +373,8 @@ export function useSocketGame(options: SocketGameOptions = {}): UseSocketGameRet
 
     if (autoConnect && !socket.connected) {
       socket.connect();
+    } else if (socket.connected) {
+      reauthenticateAdminIfNeeded();
     }
 
     return () => {
@@ -308,6 +390,7 @@ export function useSocketGame(options: SocketGameOptions = {}): UseSocketGameRet
       socket.off('HOST_LEFT');
       socket.off('ROOM_NOTICE');
       socket.off('TURN_NUDGE');
+      socket.off('ADMIN_ROOMS_UPDATE');
       socket.off('ERROR');
       for (const timer of noticeTimersRef.current.values()) {
         clearTimeout(timer);
@@ -609,6 +692,80 @@ export function useSocketGame(options: SocketGameOptions = {}): UseSocketGameRet
     []
   );
 
+  const adminLogin = useCallback(
+    (username: string, password: string): Promise<{ ok: boolean; error?: string }> => {
+      return new Promise((resolve) => {
+        const socket = socketRef.current;
+        if (!socket) {
+          resolve({ ok: false, error: 'Socket not connected' });
+          return;
+        }
+
+        socket.emit(
+          'ADMIN_LOGIN',
+          { username, password },
+          (res?: { ok: boolean; rooms?: AdminRoomSummary[]; error?: string }) => {
+            if (res?.ok) {
+              const creds = { username, password };
+              adminCredsRef.current = creds;
+              adminAuthenticatedRef.current = true;
+              writeStoredAdminCreds(creds);
+              setAdminAuthenticated(true);
+              setAdminRooms(Array.isArray(res.rooms) ? res.rooms : []);
+              resolve({ ok: true });
+            } else {
+              resolve({ ok: false, error: res?.error || 'Invalid username or password' });
+            }
+          }
+        );
+      });
+    },
+    []
+  );
+
+  const adminLogout = useCallback((): Promise<void> => {
+    return new Promise((resolve) => {
+      adminCredsRef.current = null;
+      adminAuthenticatedRef.current = false;
+      writeStoredAdminCreds(null);
+      setAdminAuthenticated(false);
+      setAdminRooms([]);
+
+      const socket = socketRef.current;
+      if (!socket) {
+        resolve();
+        return;
+      }
+
+      socket.emit('ADMIN_LOGOUT', {}, () => {
+        resolve();
+      });
+    });
+  }, []);
+
+  const adminRefreshRooms = useCallback((): Promise<{ ok: boolean; error?: string }> => {
+    return new Promise((resolve) => {
+      const socket = socketRef.current;
+      if (!socket) {
+        resolve({ ok: false, error: 'Socket not connected' });
+        return;
+      }
+
+      socket.emit(
+        'ADMIN_GET_ROOMS',
+        {},
+        (res?: { ok: boolean; rooms?: AdminRoomSummary[]; error?: string }) => {
+          if (res?.ok) {
+            setAdminRooms(Array.isArray(res.rooms) ? res.rooms : []);
+            resolve({ ok: true });
+          } else {
+            resolve({ ok: false, error: res?.error || 'Unauthorized' });
+          }
+        }
+      );
+    });
+  }, []);
+
   const leaveRoom = useCallback(() => {
     const socket = socketRef.current;
     const roomId = gameStateRef.current?.roomId;
@@ -666,6 +823,8 @@ export function useSocketGame(options: SocketGameOptions = {}): UseSocketGameRet
     openHands,
     notices,
     activeNudge,
+    adminAuthenticated,
+    adminRooms,
     createRoom,
     joinRoom,
     spectateRoom,
@@ -677,6 +836,9 @@ export function useSocketGame(options: SocketGameOptions = {}): UseSocketGameRet
     nextRound,
     toggleCheatView,
     nudgeTurn,
+    adminLogin,
+    adminLogout,
+    adminRefreshRooms,
     leaveRoom,
     clearError,
   };

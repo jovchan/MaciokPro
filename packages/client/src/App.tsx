@@ -26,6 +26,7 @@ import { ClaimOverlay } from './components/ClaimOverlay.js';
 import { VictoryModal } from './components/VictoryModal.js';
 import { TileGuideModal } from './components/TileGuideModal.js';
 import { HowToPlayModal } from './components/HowToPlayModal.js';
+import { AdminDashboard } from './components/AdminDashboard.js';
 import {
   UserIcon,
   VolumeIcon,
@@ -58,7 +59,12 @@ import {
 } from './utils/audio.js';
 import { triggerHaptic } from './utils/haptics.js';
 
-export type AppView = 'lobby' | 'singleplayer' | 'multiplayer';
+export type AppView = 'lobby' | 'singleplayer' | 'multiplayer' | 'admin';
+
+function isAdminPathname(): boolean {
+  if (typeof window === 'undefined') return false;
+  return window.location.pathname.replace(/\/+$/, '') === '/admin';
+}
 
 function formatTileHintLabel(tile: Tile, language: Language): string {
   if (tile.suit === 'wind') {
@@ -107,7 +113,10 @@ export const App: React.FC = () => {
   const profile = usePlayerProfile();
   const { language, setLanguage } = useLanguage();
   const guide = useBeginnerGuide();
-  const [activeView, setActiveView] = useState<AppView>('lobby');
+  const [activeView, setActiveView] = useState<AppView>(() =>
+    isAdminPathname() ? 'admin' : 'lobby'
+  );
+  const returnToAdminRef = useRef<boolean>(false);
   const [selectedTileId, setSelectedTileId] = useState<string | null>(null);
   const [customHandOrder, setCustomHandOrder] = useState<Tile[] | null>(null);
   const [audioMuted, setAudioMuted] = useState<boolean>(() => isMuted());
@@ -147,6 +156,20 @@ export const App: React.FC = () => {
     };
     window.addEventListener('resize', handleResize);
     return () => window.removeEventListener('resize', handleResize);
+  }, []);
+
+  // Sync /admin route on browser Back/Forward navigation
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const handlePopState = () => {
+      if (isAdminPathname()) {
+        setActiveView('admin');
+      } else {
+        setActiveView((prev) => (prev === 'admin' ? 'lobby' : prev));
+      }
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
   }, []);
 
   // Attempt immediate background music autoplay on mount; fall back to first interaction if blocked
@@ -228,6 +251,7 @@ export const App: React.FC = () => {
   }, [socketGame.gameState, activeView]);
 
   // Determine current active game state and controls
+  const isAdminView = activeView === 'admin';
   const isSingleplayer = activeView === 'singleplayer';
   const isMultiplayer = activeView === 'multiplayer';
   const isInGame = isSingleplayer || isMultiplayer;
@@ -629,9 +653,36 @@ export const App: React.FC = () => {
     } else if (isMultiplayer) {
       socketGame.leaveRoom();
     }
-    setActiveView('lobby');
     setSelectedTileId(null);
+    if (returnToAdminRef.current) {
+      returnToAdminRef.current = false;
+      setActiveView('admin');
+      void socketGame.adminRefreshRooms();
+      return;
+    }
+    setActiveView('lobby');
   }, [isSingleplayer, isMultiplayer, localGame, socketGame]);
+
+  const handleAdminWatchRoom = useCallback(
+    async (roomId: string) => {
+      returnToAdminRef.current = true;
+      const res = await socketGame.spectateRoom(roomId, profile.nickname || 'Admin');
+      if (res.ok) {
+        setActiveView('multiplayer');
+      } else {
+        returnToAdminRef.current = false;
+      }
+    },
+    [socketGame, profile.nickname]
+  );
+
+  const handleBackToLobbyFromAdmin = useCallback(() => {
+    returnToAdminRef.current = false;
+    setActiveView('lobby');
+    if (typeof window !== 'undefined' && window.history?.pushState) {
+      window.history.pushState({}, '', '/');
+    }
+  }, []);
 
   // Singleplayer Start
   const handleStartSingleplayer = useCallback(
@@ -1032,7 +1083,9 @@ export const App: React.FC = () => {
                 textOverflow: 'ellipsis',
               }}
             >
-              {isInGame
+              {isAdminView
+                ? t(language, 'admin.title')
+                : isInGame
                 ? isSingleplayer
                   ? t(language, 'lobby.singleplayer')
                   : t(language, 'header.room', { roomId: currentGameState?.roomId ?? '' })
@@ -1043,7 +1096,7 @@ export const App: React.FC = () => {
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
           {/* Lobby Pure Spectator Eye Button */}
-          {!isInGame && (
+          {!isInGame && !isAdminView && (
             <button
               type="button"
               data-testid="header-spectate-btn"
@@ -1363,7 +1416,7 @@ export const App: React.FC = () => {
           </div>
 
           {/* Nickname / Change Name Button */}
-          {profile.hasProfile && (
+          {profile.hasProfile && !isAdminView && (
             <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
               <button
                 type="button"
@@ -1415,7 +1468,11 @@ export const App: React.FC = () => {
               }}
             >
               <LogOutIcon size={12} />
-              <span>{t(language, 'header.leaveTable')}</span>
+              <span>
+                {returnToAdminRef.current
+                  ? t(language, 'admin.returnToAdmin')
+                  : t(language, 'header.leaveTable')}
+              </span>
             </button>
           )}
         </div>
@@ -1425,7 +1482,11 @@ export const App: React.FC = () => {
       <main style={{ flex: 1, minHeight: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
         {/* Onboarding / Change Nickname Modal */}
         <NicknameModal
-          isOpen={profile.isEditing || !profile.hasProfile}
+          isOpen={
+            (profile.isEditing || !profile.hasProfile) &&
+            activeView !== 'admin' &&
+            !returnToAdminRef.current
+          }
           initialNickname={profile.nickname}
           isInitial={!profile.hasProfile}
           language={language}
@@ -1484,7 +1545,13 @@ export const App: React.FC = () => {
                 type="button"
                 onClick={() => {
                   socketGame.leaveRoom();
-                  setActiveView('lobby');
+                  if (returnToAdminRef.current) {
+                    returnToAdminRef.current = false;
+                    setActiveView('admin');
+                    void socketGame.adminRefreshRooms();
+                  } else {
+                    setActiveView('lobby');
+                  }
                   setSelectedTileId(null);
                   setCustomHandOrder(null);
                 }}
@@ -1756,7 +1823,7 @@ export const App: React.FC = () => {
         )}
 
         {/* View 1: Lobby */}
-        {!isInGame && (
+        {activeView === 'lobby' && (
           <LobbyView
             nickname={profile.nickname || t(language, 'common.player')}
             onChangeNickname={() => profile.setIsEditing(true)}
@@ -1773,6 +1840,21 @@ export const App: React.FC = () => {
             onToggleHints={guide.toggleHints}
             errorMessage={socketGame.error}
             language={language}
+          />
+        )}
+
+        {/* View 4: Admin Lobby Monitor */}
+        {activeView === 'admin' && (
+          <AdminDashboard
+            isAuthenticated={socketGame.adminAuthenticated}
+            rooms={socketGame.adminRooms}
+            connected={socketGame.connected}
+            language={language}
+            onLogin={socketGame.adminLogin}
+            onLogout={socketGame.adminLogout}
+            onRefresh={socketGame.adminRefreshRooms}
+            onWatchRoom={handleAdminWatchRoom}
+            onBackToLobby={handleBackToLobbyFromAdmin}
           />
         )}
 

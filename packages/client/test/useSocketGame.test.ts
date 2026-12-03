@@ -23,6 +23,7 @@ vi.mock('socket.io-client', () => {
 describe('useSocketGame Hook', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    sessionStorage.clear();
     mockSocket.connected = false;
   });
 
@@ -623,5 +624,90 @@ describe('useSocketGame Hook', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('handles adminLogin, live ADMIN_ROOMS_UPDATE, adminRefreshRooms, and adminLogout cleanly', async () => {
+    const initialRooms = [
+      {
+        roomId: 'ROOM1',
+        mode: '4P' as const,
+        status: 'WAITING_LOBBY' as const,
+        createdAt: 1000,
+        capacity: 4,
+        onlineHumanCount: 1,
+        seatedCount: 1,
+        players: [{ seat: 0, nickname: 'Host', isBot: false, isConnected: true, isHost: true }],
+        spectatorCount: 0,
+        spectators: [],
+      },
+    ];
+    const updatedRooms = [
+      {
+        ...initialRooms[0],
+        status: 'PLAYING' as const,
+        onlineHumanCount: 2,
+        spectatorCount: 1,
+        spectators: [{ nickname: 'SpecA', isPureSpectator: true, isConnected: true }],
+      },
+    ];
+
+    const { result } = renderHook(() => useSocketGame({ autoConnect: true }));
+    expect(result.current.adminAuthenticated).toBe(false);
+    expect(result.current.adminRooms).toEqual([]);
+
+    mockSocket.emit.mockImplementation((event, _data, callback) => {
+      if (event === 'ADMIN_LOGIN' && typeof callback === 'function') {
+        callback({ ok: true, rooms: initialRooms });
+      } else if (event === 'ADMIN_GET_ROOMS' && typeof callback === 'function') {
+        callback({ ok: true, rooms: updatedRooms });
+      } else if (event === 'ADMIN_LOGOUT' && typeof callback === 'function') {
+        callback({ ok: true });
+      }
+    });
+
+    let loginRes: any;
+    await act(async () => {
+      loginRes = await result.current.adminLogin('admin', 'admin');
+    });
+
+    expect(mockSocket.emit).toHaveBeenCalledWith(
+      'ADMIN_LOGIN',
+      { username: 'admin', password: 'admin' },
+      expect.any(Function)
+    );
+    expect(loginRes).toEqual({ ok: true });
+    expect(result.current.adminAuthenticated).toBe(true);
+    expect(result.current.adminRooms).toEqual(initialRooms);
+    expect(sessionStorage.getItem('maciok_admin_session')).toBe(
+      JSON.stringify({ username: 'admin', password: 'admin' })
+    );
+
+    // Live ADMIN_ROOMS_UPDATE pushes updates while authenticated
+    const adminUpdateHandler = mockSocket.on.mock.calls.find(
+      (c) => c[0] === 'ADMIN_ROOMS_UPDATE'
+    )?.[1];
+    expect(adminUpdateHandler).toBeDefined();
+
+    act(() => {
+      adminUpdateHandler(updatedRooms);
+    });
+    expect(result.current.adminRooms).toEqual(updatedRooms);
+
+    // adminRefreshRooms emits ADMIN_GET_ROOMS
+    let refreshRes: any;
+    await act(async () => {
+      refreshRes = await result.current.adminRefreshRooms();
+    });
+    expect(mockSocket.emit).toHaveBeenCalledWith('ADMIN_GET_ROOMS', {}, expect.any(Function));
+    expect(refreshRes).toEqual({ ok: true });
+
+    // adminLogout emits ADMIN_LOGOUT and clears state + sessionStorage
+    await act(async () => {
+      await result.current.adminLogout();
+    });
+    expect(mockSocket.emit).toHaveBeenCalledWith('ADMIN_LOGOUT', {}, expect.any(Function));
+    expect(result.current.adminAuthenticated).toBe(false);
+    expect(result.current.adminRooms).toEqual([]);
+    expect(sessionStorage.getItem('maciok_admin_session')).toBeNull();
   });
 });
