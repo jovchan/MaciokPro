@@ -538,7 +538,7 @@ describe('App Integration', () => {
       await waitFor(() => {
         expect(mockSocket.emit).toHaveBeenCalledWith(
           'JOIN_ROOM',
-          { roomId: 'ROOM9', nickname: 'WatchTester', asSpectator: true },
+          { roomId: 'ROOM9', nickname: 'WatchTester', asSpectator: true, clientId: expect.any(String) },
           expect.any(Function)
         );
       });

@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { EventEmitter } from 'events';
 import { setupSocketHandlers } from '../src/socketHandler';
 import { GameRoom } from '../src/room';
@@ -303,30 +303,40 @@ describe('Socket Handler Suite', () => {
     expect(pongMeld.tiles.length).toBe(4);
   });
 
-  it('handles disconnect and room garbage collection when no connected humans remain', () => {
-    const io = new MockServer();
-    const rooms = new Map<string, GameRoom>();
-    setupSocketHandlers(io as any, rooms);
+  it('handles disconnect grace period and room garbage collection when no connected humans remain after 60s', () => {
+    vi.useFakeTimers();
+    try {
+      const io = new MockServer();
+      const rooms = new Map<string, GameRoom>();
+      setupSocketHandlers(io as any, rooms);
 
-    const client1 = new MockSocket('client-1');
-    io.emit('connection', client1);
+      const client1 = new MockSocket('client-1');
+      io.emit('connection', client1);
 
-    let createdRoomId = '';
-    client1.emit('CREATE_ROOM', { mode: '4P', nickname: 'Host' }, (res: any) => {
-      createdRoomId = res.roomId;
-    });
+      let createdRoomId = '';
+      client1.emit('CREATE_ROOM', { mode: '4P', nickname: 'Host', clientId: 'cid-host' }, (res: any) => {
+        createdRoomId = res.roomId;
+      });
 
-    // Fill with bots and start game
-    client1.emit('FILL_BOTS', { roomId: createdRoomId });
-    client1.emit('START_GAME', { roomId: createdRoomId });
+      // Fill with bots and start game
+      client1.emit('FILL_BOTS', { roomId: createdRoomId });
+      client1.emit('START_GAME', { roomId: createdRoomId });
 
-    expect(rooms.has(createdRoomId)).toBe(true);
+      expect(rooms.has(createdRoomId)).toBe(true);
+      const room = rooms.get(createdRoomId)!;
 
-    // Disconnect sole human player
-    client1.emit('disconnect');
+      // Disconnect sole human player -> preserved during 60s grace window
+      client1.emit('disconnect');
+      expect(rooms.has(createdRoomId)).toBe(true);
+      expect(room.players[0]!.isBot).toBe(false);
+      expect(room.players[0]!.isConnected).toBe(false);
 
-    // Room should be cleaned up even though bots are in the room
-    expect(rooms.has(createdRoomId)).toBe(false);
+      // After 60s grace expires, room is cleaned up even though bots are in the room
+      vi.advanceTimersByTime(60_000);
+      expect(rooms.has(createdRoomId)).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('handles host LEAVE_ROOM in WAITING_LOBBY by migrating host to guest without emitting HOST_LEFT', () => {
@@ -479,42 +489,53 @@ describe('Socket Handler Suite', () => {
     expect(host.emittedEvents.some((e) => e.event === 'HOST_LEFT')).toBe(false);
   });
 
-  it('handles host disconnect by migrating host without destroying room while other players are present', () => {
-    const io = new MockServer();
-    const rooms = new Map<string, GameRoom>();
-    setupSocketHandlers(io as any, rooms);
+  it('handles host disconnect by preserving seat during grace window, then migrating host after 60s expiry without destroying room while other players are present', () => {
+    vi.useFakeTimers();
+    try {
+      const io = new MockServer();
+      const rooms = new Map<string, GameRoom>();
+      setupSocketHandlers(io as any, rooms);
 
-    const host = new MockSocket('host-1');
-    const guest = new MockSocket('guest-1');
-    io.connectSocket(host);
-    io.connectSocket(guest);
+      const host = new MockSocket('host-1');
+      const guest = new MockSocket('guest-1');
+      io.connectSocket(host);
+      io.connectSocket(guest);
 
-    let roomId = '';
-    host.emit('CREATE_ROOM', { mode: '4P', nickname: 'TheHost' }, (res: any) => {
-      roomId = res.roomId;
-    });
+      let roomId = '';
+      host.emit('CREATE_ROOM', { mode: '4P', nickname: 'TheHost', clientId: 'cid-host' }, (res: any) => {
+        roomId = res.roomId;
+      });
 
-    guest.emit('JOIN_ROOM', { roomId, nickname: 'TheGuest' }, (res: any) => {
-      expect(res.ok).toBe(true);
-    });
+      guest.emit('JOIN_ROOM', { roomId, nickname: 'TheGuest', clientId: 'cid-guest' }, (res: any) => {
+        expect(res.ok).toBe(true);
+      });
 
-    expect(rooms.has(roomId)).toBe(true);
-    const room = rooms.get(roomId)!;
+      expect(rooms.has(roomId)).toBe(true);
+      const room = rooms.get(roomId)!;
 
-    // Host disconnects
-    host.emit('disconnect');
+      // Host disconnects -> preserved during grace window
+      host.emit('disconnect');
+      expect(rooms.has(roomId)).toBe(true);
+      expect(room.players[0]!.isConnected).toBe(false);
+      expect(room.hostId).toBe('host-1');
 
-    // Room should NOT be destroyed; guest is promoted to host
-    expect(rooms.has(roomId)).toBe(true);
-    expect(room.hostId).toBe('guest-1');
-    expect(room.hostSeat).toBe(1);
+      // After 60s expiry, room is NOT destroyed and guest is promoted to host
+      vi.advanceTimersByTime(60_000);
+      expect(rooms.has(roomId)).toBe(true);
+      expect(room.hostId).toBe('guest-1');
+      expect(room.hostSeat).toBe(1);
 
-    // Guest should NOT receive HOST_LEFT
-    expect(guest.emittedEvents.some((e) => e.event === 'HOST_LEFT')).toBe(false);
+      // Guest should NOT receive HOST_LEFT
+      expect(guest.emittedEvents.some((e) => e.event === 'HOST_LEFT')).toBe(false);
 
-    // When the sole remaining human (guest) disconnects, room is destroyed
-    guest.emit('disconnect');
-    expect(rooms.has(roomId)).toBe(false);
+      // When the sole remaining human (guest) disconnects and grace expires, room is destroyed
+      guest.emit('disconnect');
+      expect(rooms.has(roomId)).toBe(true);
+      vi.advanceTimersByTime(60_000);
+      expect(rooms.has(roomId)).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('allows host to leave room and create a completely fresh, isolated room', () => {
@@ -902,5 +923,147 @@ describe('Socket Handler Suite', () => {
     expect(promotedNotices).toHaveLength(1);
     expect(promotedNotices[0].args[0].nickname).toBe('QueuedWatch');
     expect(room.spectators.has('pure-spec-1')).toBe(true);
+  });
+
+  it('keeps seat during 60s disconnect grace window, emits player_disconnected, and allows REJOIN_ROOM with same clientId to reclaim exact seat and hand', () => {
+    vi.useFakeTimers();
+    try {
+      const io = new MockServer();
+      const rooms = new Map<string, GameRoom>();
+      setupSocketHandlers(io as any, rooms);
+
+      const host = new MockSocket('host-old');
+      const guest = new MockSocket('guest-1');
+      io.connectSocket(host);
+      io.connectSocket(guest);
+
+      let roomId = '';
+      host.emit('CREATE_ROOM', { mode: '4P', nickname: 'Alice', clientId: 'cid-alice' }, (res: any) => {
+        expect(res.ok).toBe(true);
+        roomId = res.roomId;
+      });
+      guest.emit('JOIN_ROOM', { roomId, nickname: 'Bob', clientId: 'cid-bob' }, (res: any) => {
+        expect(res.ok).toBe(true);
+      });
+
+      host.emit('FILL_BOTS', { roomId });
+      host.emit('START_GAME', { roomId });
+
+      const room = rooms.get(roomId)!;
+      room.setCheatVision('host-old', true);
+      const originalHandIds = room.players[0]!.hand.map((t) => t.id);
+
+      guest.emittedEvents = [];
+
+      // Host socket disconnects (e.g. iOS Safari backgrounded)
+      host.emit('disconnect');
+
+      // Seat preserved, isConnected: false, player_disconnected notice sent to room
+      expect(room.players[0]!.isBot).toBe(false);
+      expect(room.players[0]!.isConnected).toBe(false);
+      const discNotices = guest.emittedEvents.filter(
+        (e) => e.event === 'ROOM_NOTICE' && e.args[0]?.type === 'player_disconnected'
+      );
+      expect(discNotices).toHaveLength(1);
+      expect(discNotices[0].args[0].nickname).toBe('Alice');
+
+      // New socket reconnects 20s later and emits REJOIN_ROOM with same clientId
+      vi.advanceTimersByTime(20_000);
+      guest.emittedEvents = [];
+
+      const hostRejoined = new MockSocket('host-new');
+      io.connectSocket(hostRejoined);
+
+      let rejoinRes: any;
+      hostRejoined.emit(
+        'REJOIN_ROOM',
+        { roomId: roomId.toLowerCase(), clientId: 'cid-alice', nickname: 'Alice' },
+        (res: any) => {
+          rejoinRes = res;
+        }
+      );
+
+      expect(rejoinRes).toEqual({ ok: true, roomId, isSpectator: false });
+      expect(hostRejoined.rooms.has(roomId)).toBe(true);
+      expect(room.players[0]!.id).toBe('host-new');
+      expect(room.players[0]!.isConnected).toBe(true);
+      expect(room.hostId).toBe('host-new');
+      expect(room.cheatSockets.has('host-new')).toBe(true);
+
+      // Rejoined socket received ROOM_STATE with exact seat & hand intact
+      const stateEvents = hostRejoined.emittedEvents.filter((e) => e.event === 'ROOM_STATE');
+      expect(stateEvents.length).toBeGreaterThanOrEqual(1);
+      const latestState = stateEvents[stateEvents.length - 1].args[0];
+      expect(latestState.mySeat).toBe(0);
+      expect(latestState.myHand.map((t: any) => t.id)).toEqual(originalHandIds);
+
+      // Room received player_reconnected notice
+      const reconnNotices = guest.emittedEvents.filter(
+        (e) => e.event === 'ROOM_NOTICE' && e.args[0]?.type === 'player_reconnected'
+      );
+      expect(reconnNotices).toHaveLength(1);
+      expect(reconnNotices[0].args[0].nickname).toBe('Alice');
+
+      // Advancing past original 60s timer does NOT botify host
+      vi.advanceTimersByTime(60_000);
+      expect(room.players[0]!.isBot).toBe(false);
+      expect(room.players[0]!.id).toBe('host-new');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('seamlessly reclaims seated player slot when re-joining via JOIN_ROOM with same clientId', () => {
+    vi.useFakeTimers();
+    try {
+      const io = new MockServer();
+      const rooms = new Map<string, GameRoom>();
+      setupSocketHandlers(io as any, rooms);
+
+      const host = new MockSocket('host-1');
+      const guestOld = new MockSocket('guest-old');
+      io.connectSocket(host);
+      io.connectSocket(guestOld);
+
+      let roomId = '';
+      host.emit('CREATE_ROOM', { mode: '4P', nickname: 'Host', clientId: 'cid-host' }, (res: any) => {
+        roomId = res.roomId;
+      });
+      guestOld.emit('JOIN_ROOM', { roomId, nickname: 'Guest', clientId: 'cid-guest' }, (res: any) => {
+        expect(res.ok).toBe(true);
+      });
+      host.emit('FILL_BOTS', { roomId });
+      host.emit('START_GAME', { roomId });
+
+      const room = rooms.get(roomId)!;
+      const guestHandIds = room.players[1]!.hand.map((t) => t.id);
+
+      // Guest disconnects and refreshes Safari -> calls JOIN_ROOM with same clientId
+      guestOld.emit('disconnect');
+      const guestNew = new MockSocket('guest-new');
+      io.connectSocket(guestNew);
+
+      let joinRes: any;
+      guestNew.emit(
+        'JOIN_ROOM',
+        { roomId, nickname: 'Guest', clientId: 'cid-guest' },
+        (res: any) => {
+          joinRes = res;
+        }
+      );
+
+      expect(joinRes.ok).toBe(true);
+      expect(joinRes.isSpectator).toBeFalsy();
+      expect(room.spectators.size).toBe(0);
+      expect(room.players[1]!.id).toBe('guest-new');
+      expect(room.players[1]!.isConnected).toBe(true);
+      expect(room.players[1]!.hand.map((t) => t.id)).toEqual(guestHandIds);
+
+      // Grace timer cancelled -> stays human after 60s
+      vi.advanceTimersByTime(60_000);
+      expect(room.players[1]!.isBot).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

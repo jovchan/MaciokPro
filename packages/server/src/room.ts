@@ -33,6 +33,10 @@ export interface GameRoomOptions {
   tempo?: RoomTempo;
 }
 
+export interface ServerPlayer extends PlayerState {
+  clientId?: string;
+}
+
 export class GameRoom {
   public readonly id: string;
   public readonly mode: GameMode;
@@ -43,7 +47,7 @@ export class GameRoom {
   public dealerSeat: PlayerSeat = 0;
   public currentTurnSeat: PlayerSeat = 0;
   public tableWind: Wind = 'east';
-  public players: (PlayerState | null)[] = [];
+  public players: (ServerPlayer | null)[] = [];
   public wall: Tile[] = [];
   public hands: Record<number, Tile[]> = {};
   public lastDiscard: Tile | null = null;
@@ -52,6 +56,7 @@ export class GameRoom {
   public tempo: RoomTempo = 'casual';
   public claimSecondsLeft: number = 20;
   public turnSecondsLeft: number = 60;
+  public disconnectGraceMs: number = 60_000;
 
   public eligibleClaimants = new Map<number, ClaimOptions>();
   public pendingClaims = new Map<number, { action: ClaimActionType; tiles?: Tile[] }>();
@@ -68,6 +73,7 @@ export class GameRoom {
   private claimInterval: NodeJS.Timeout | null = null;
   private botTimer: NodeJS.Timeout | null = null;
   private roundOverTimer: NodeJS.Timeout | null = null;
+  private disconnectTimers: Map<string, ReturnType<typeof setTimeout>> = new Map();
 
   constructor(
     id: string,
@@ -87,17 +93,22 @@ export class GameRoom {
   }
 
   public get playerCount(): number {
-    return this.players.filter((p): p is PlayerState => p !== null).length;
+    return this.players.filter((p): p is ServerPlayer => p !== null).length;
   }
 
   public get isFull(): boolean {
     return this.playerCount === this.capacity;
   }
 
-  public addPlayer(socketId: string, nickname: string): boolean {
+  public addPlayer(socketId: string, nickname: string, clientId?: string): boolean {
     if (this.isFull) return false;
     const existingIndex = this.players.findIndex((p) => p !== null && p.id === socketId);
-    if (existingIndex !== -1) return true;
+    if (existingIndex !== -1) {
+      if (clientId && !this.players[existingIndex]!.clientId) {
+        this.players[existingIndex]!.clientId = clientId;
+      }
+      return true;
+    }
 
     const seat = this.players.findIndex((p) => p === null);
     if (seat === -1) return false;
@@ -111,6 +122,7 @@ export class GameRoom {
       id: socketId,
       seat,
       nickname,
+      clientId,
       isBot: false,
       hand: [],
       melds: [],
@@ -160,6 +172,7 @@ export class GameRoom {
   }
 
   public removeSpectator(socketId: string): void {
+    this.clearDisconnectTimer(socketId);
     const existed = this.spectators.delete(socketId);
     this.spectatorQueue = this.spectatorQueue.filter((id) => id !== socketId);
     this.cheatSockets.delete(socketId);
@@ -169,6 +182,7 @@ export class GameRoom {
   }
 
   public removePlayer(socketId: string): void {
+    this.clearDisconnectTimer(socketId);
     this.cheatSockets.delete(socketId);
     const seat = this.players.findIndex((p) => p !== null && p.id === socketId);
     if (seat === -1) return;
@@ -182,11 +196,157 @@ export class GameRoom {
     this.notifyStateChange();
   }
 
+  public clearDisconnectTimer(socketId: string): void {
+    const timer = this.disconnectTimers.get(socketId);
+    if (timer) {
+      clearTimeout(timer);
+      this.disconnectTimers.delete(socketId);
+    }
+  }
+
+  private hasActiveHumans(): boolean {
+    return this.players.some((p) =>
+      Boolean(p && !p.isBot && (p.isConnected || this.disconnectTimers.has(p.id)))
+    );
+  }
+
+  public handleSocketDisconnect(
+    socketId: string,
+    onExpired?: (result: {
+      roomDestroyed: boolean;
+      migratedHostId?: string;
+      departedNickname?: string;
+      promotedNickname?: string;
+    }) => void
+  ): { pending: boolean; nickname?: string; isSpectator?: boolean } {
+    const player = this.players.find(
+      (p): p is ServerPlayer => p !== null && !p.isBot && p.id === socketId
+    );
+    const spectator = this.spectators.get(socketId);
+
+    if (!player && !spectator) {
+      return { pending: false };
+    }
+
+    let nickname: string;
+    let isSpectator: boolean;
+
+    if (player) {
+      player.isConnected = false;
+      nickname = player.nickname;
+      isSpectator = false;
+    } else {
+      spectator!.isConnected = false;
+      nickname = spectator!.nickname;
+      isSpectator = true;
+    }
+
+    this.clearDisconnectTimer(socketId);
+    const timer = setTimeout(() => {
+      this.disconnectTimers.delete(socketId);
+      const res = this.handlePlayerLeave(socketId);
+      onExpired?.(res);
+    }, this.disconnectGraceMs);
+    this.disconnectTimers.set(socketId, timer);
+
+    this.notifyStateChange();
+    return { pending: true, nickname, isSpectator };
+  }
+
+  public rejoinByClientId(
+    newSocketId: string,
+    clientId: string,
+    nickname?: string
+  ): { ok: boolean; isSpectator?: boolean; seat?: number; nickname?: string; oldSocketId?: string } {
+    const trimmedClientId = typeof clientId === 'string' ? clientId.trim() : '';
+    if (!trimmedClientId) {
+      return { ok: false };
+    }
+
+    const trimmedNickname = typeof nickname === 'string' ? nickname.trim() : '';
+
+    // 1. Search active human seated players
+    const seatedPlayer = this.players.find(
+      (p): p is ServerPlayer => p !== null && !p.isBot && p.clientId === trimmedClientId
+    );
+    if (seatedPlayer) {
+      const oldSocketId = seatedPlayer.id;
+      this.clearDisconnectTimer(oldSocketId);
+      seatedPlayer.id = newSocketId;
+      seatedPlayer.isConnected = true;
+      if (trimmedNickname) {
+        seatedPlayer.nickname = trimmedNickname;
+      }
+      if (this.hostId === oldSocketId) {
+        this.hostId = newSocketId;
+      }
+      if (this.cheatSockets.has(oldSocketId)) {
+        this.cheatSockets.delete(oldSocketId);
+        this.cheatSockets.add(newSocketId);
+      }
+      this.notifyStateChange();
+      return {
+        ok: true,
+        isSpectator: false,
+        seat: seatedPlayer.seat,
+        nickname: seatedPlayer.nickname,
+        oldSocketId,
+      };
+    }
+
+    // 2. Search spectators
+    let matchedSpectator: SpectatorInfo | undefined;
+    for (const spec of this.spectators.values()) {
+      if (spec.clientId === trimmedClientId) {
+        matchedSpectator = spec;
+        break;
+      }
+    }
+    if (matchedSpectator) {
+      const oldSocketId = matchedSpectator.id;
+      this.clearDisconnectTimer(oldSocketId);
+      if (oldSocketId !== newSocketId) {
+        this.spectators.delete(oldSocketId);
+        matchedSpectator.id = newSocketId;
+        this.spectators.set(newSocketId, matchedSpectator);
+      }
+      matchedSpectator.isConnected = true;
+      if (trimmedNickname) {
+        matchedSpectator.nickname = trimmedNickname;
+      }
+      const queueIdx = this.spectatorQueue.indexOf(oldSocketId);
+      if (queueIdx !== -1) {
+        this.spectatorQueue[queueIdx] = newSocketId;
+      }
+      if (this.hostId === oldSocketId) {
+        this.hostId = newSocketId;
+      }
+      if (this.cheatSockets.has(oldSocketId)) {
+        this.cheatSockets.delete(oldSocketId);
+        this.cheatSockets.add(newSocketId);
+      }
+      this.notifyStateChange();
+      return {
+        ok: true,
+        isSpectator: true,
+        nickname: matchedSpectator.nickname,
+        oldSocketId,
+      };
+    }
+
+    return { ok: false };
+  }
+
   public migrateHost(previousHostId?: string): string | null {
     const prevId = previousHostId ?? this.hostId;
-    const nextHuman = this.players.find(
-      (p): p is PlayerState => Boolean(p && !p.isBot && p.isConnected && p.id !== prevId)
-    );
+    const nextHuman =
+      this.players.find(
+        (p): p is ServerPlayer => Boolean(p && !p.isBot && p.isConnected && p.id !== prevId)
+      ) ??
+      this.players.find(
+        (p): p is ServerPlayer =>
+          Boolean(p && !p.isBot && this.disconnectTimers.has(p.id) && p.id !== prevId)
+      );
     if (nextHuman) {
       this.hostId = nextHuman.id;
       this.hostSeat = nextHuman.seat;
@@ -211,7 +371,9 @@ export class GameRoom {
     roomDestroyed: boolean;
     migratedHostId?: string;
     departedNickname?: string;
+    promotedNickname?: string;
   } {
+    this.clearDisconnectTimer(socketId);
     this.cheatSockets.delete(socketId);
     const seat = this.players.findIndex((p) => p !== null && p.id === socketId);
     const wasHost = this.hostId === socketId;
@@ -224,7 +386,7 @@ export class GameRoom {
         if (wasHost) {
           migratedHostId = this.migrateHost(socketId) ?? undefined;
         }
-        const hasHumans = this.players.some((p) => Boolean(p && !p.isBot && p.isConnected));
+        const hasHumans = this.hasActiveHumans();
         const hasSpectators = this.spectators.size > 0;
         if (!hasHumans && !hasSpectators) {
           this.destroy();
@@ -240,28 +402,50 @@ export class GameRoom {
 
     if (this.status === 'WAITING_LOBBY') {
       this.players[seat] = null;
+      let promotedNickname: string | undefined;
+      if (this.spectatorQueue.length > 0) {
+        const nextSpectatorId = this.spectatorQueue.shift()!;
+        const spectatorInfo = this.spectators.get(nextSpectatorId);
+        if (spectatorInfo) {
+          this.players[seat] = {
+            id: nextSpectatorId,
+            seat,
+            nickname: spectatorInfo.nickname,
+            clientId: spectatorInfo.clientId,
+            isBot: false,
+            hand: [],
+            melds: [],
+            discards: [],
+            winCount: 0,
+            isConnected: spectatorInfo.isConnected ?? true,
+          };
+          this.spectators.delete(nextSpectatorId);
+          promotedNickname = spectatorInfo.nickname;
+        }
+      }
       if (wasHost) {
         migratedHostId = this.migrateHost(socketId) ?? undefined;
       }
-      const hasHumans = this.players.some((p) => Boolean(p && !p.isBot && p.isConnected));
+      const hasHumans = this.hasActiveHumans();
       const hasSpectators = this.spectators.size > 0;
       if (!hasHumans && !hasSpectators) {
         this.destroy();
         return { roomDestroyed: true, departedNickname };
       }
       this.notifyStateChange();
-      return { roomDestroyed: false, migratedHostId, departedNickname };
+      return { roomDestroyed: false, migratedHostId, departedNickname, promotedNickname };
     } else {
       // Active game (status !== 'WAITING_LOBBY')
       player.isBot = true;
       player.isConnected = true;
+      player.clientId = undefined;
       player.nickname = player.nickname.startsWith('Bot (') ? player.nickname : `Bot (${player.nickname})`;
 
       if (wasHost) {
         migratedHostId = this.migrateHost(socketId) ?? undefined;
       }
 
-      const hasHumans = this.players.some((p) => Boolean(p && !p.isBot && p.isConnected));
+      const hasHumans = this.hasActiveHumans();
       const hasSpectators = this.spectators.size > 0;
       if (!hasHumans && !hasSpectators) {
         this.destroy();
@@ -998,8 +1182,9 @@ export class GameRoom {
         if (spectatorInfo) {
           player.id = nextSpectatorId;
           player.nickname = spectatorInfo.nickname;
+          player.clientId = spectatorInfo.clientId;
           player.isBot = false;
-          player.isConnected = true;
+          player.isConnected = spectatorInfo.isConnected ?? true;
           player.winCount = 0;
           this.spectators.delete(nextSpectatorId);
           promotedNicknames.push(spectatorInfo.nickname);
@@ -1265,6 +1450,10 @@ export class GameRoom {
       clearTimeout(this.botTimer);
       this.botTimer = null;
     }
+    for (const timer of this.disconnectTimers.values()) {
+      clearTimeout(timer);
+    }
+    this.disconnectTimers.clear();
     this.cheatSockets.clear();
     this.onStateChange = undefined;
     this.onSpectatorPromoted = undefined;

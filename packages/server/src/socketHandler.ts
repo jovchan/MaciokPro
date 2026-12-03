@@ -59,7 +59,7 @@ export function setupSocketHandlers(
 ): { rooms: Map<string, GameRoom> } {
   io.on('connection', (socket: Socket) => {
     const handleCreateRoom = (
-      data: { mode?: GameMode; nickname?: string; tempo?: RoomTempo } = {},
+      data: { mode?: GameMode; nickname?: string; tempo?: RoomTempo; clientId?: string } = {},
       callback?: (res: { ok: boolean; roomId?: string; error?: string }) => void
     ) => {
       const mode = data.mode ?? '4P';
@@ -80,7 +80,7 @@ export function setupSocketHandlers(
         emitRoomNotice(io, room.id, 'spectator_promoted', promotedName);
       };
 
-      room.addPlayer(socket.id, nickname);
+      room.addPlayer(socket.id, nickname, data.clientId);
       rooms.set(roomId, room);
 
       socket.join(roomId);
@@ -117,6 +117,29 @@ export function setupSocketHandlers(
           return;
         }
 
+        if (typeof clientId === 'string' && clientId.trim()) {
+          const rejoinRes = room.rejoinByClientId(socket.id, clientId, nickname?.trim());
+          if (rejoinRes.ok) {
+            socket.join(room.id);
+            broadcastRoomState(io, room);
+            emitRoomNotice(io, room.id, 'player_reconnected', rejoinRes.nickname || 'Player');
+            const specInfo = rejoinRes.isSpectator ? room.spectators.get(socket.id) : undefined;
+            const queuePosition = specInfo
+              ? specInfo.pureSpectator
+                ? 0
+                : room.spectatorQueue.indexOf(socket.id) + 1
+              : undefined;
+            callback?.({
+              ok: true,
+              roomId: room.id,
+              isSpectator: rejoinRes.isSpectator ? true : undefined,
+              isPureSpectator: specInfo?.pureSpectator ? true : undefined,
+              queuePosition,
+            });
+            return;
+          }
+        }
+
         if (asSpectator === true) {
           const cleanNickname = nickname?.trim() || 'Spectator';
           const queuePosition = room.addSpectator(socket.id, cleanNickname, {
@@ -150,7 +173,7 @@ export function setupSocketHandlers(
         }
 
         const cleanNickname = nickname?.trim() || 'Player';
-        const success = room.addPlayer(socket.id, cleanNickname);
+        const success = room.addPlayer(socket.id, cleanNickname, clientId);
         if (!success) {
           const err = 'Failed to join room';
           socket.emit('ERROR', { message: err });
@@ -162,6 +185,44 @@ export function setupSocketHandlers(
         broadcastRoomState(io, room);
         emitRoomNotice(io, room.id, 'player_joined', cleanNickname);
         callback?.({ ok: true, roomId: room.id });
+      }
+    );
+
+    socket.on(
+      'REJOIN_ROOM',
+      (
+        data: { roomId?: string; clientId?: string; nickname?: string } = {},
+        callback?: (res: {
+          ok: boolean;
+          roomId?: string;
+          isSpectator?: boolean;
+          error?: string;
+        }) => void
+      ) => {
+        const rawRoomId = typeof data?.roomId === 'string' ? data.roomId.trim().toUpperCase() : '';
+        const rawClientId = typeof data?.clientId === 'string' ? data.clientId.trim() : '';
+
+        if (!rawRoomId || !rawClientId) {
+          callback?.({ ok: false, error: 'Invalid roomId or clientId' });
+          return;
+        }
+
+        const room = rooms.get(rawRoomId);
+        if (!room) {
+          callback?.({ ok: false, error: 'Room not found' });
+          return;
+        }
+
+        const res = room.rejoinByClientId(socket.id, rawClientId, data.nickname);
+        if (!res.ok) {
+          callback?.({ ok: false, error: 'Session not found' });
+          return;
+        }
+
+        socket.join(room.id);
+        broadcastRoomState(io, room);
+        emitRoomNotice(io, room.id, 'player_reconnected', res.nickname || 'Player');
+        callback?.({ ok: true, roomId: room.id, isSpectator: res.isSpectator });
       }
     );
 
@@ -452,7 +513,7 @@ export function setupSocketHandlers(
 
         socket.leave(room.id);
 
-        const { roomDestroyed, departedNickname } = room.handlePlayerLeave(socket.id);
+        const { roomDestroyed, departedNickname, promotedNickname } = room.handlePlayerLeave(socket.id);
 
         if (roomDestroyed) {
           if (typeof (io as any).socketsLeave === 'function') {
@@ -464,6 +525,9 @@ export function setupSocketHandlers(
           if (departedNickname) {
             emitRoomNotice(io, room.id, 'player_left', departedNickname);
           }
+          if (promotedNickname) {
+            emitRoomNotice(io, room.id, 'spectator_promoted', promotedNickname);
+          }
         }
 
         callback?.({ ok: true });
@@ -472,20 +536,30 @@ export function setupSocketHandlers(
 
     socket.on('disconnect', () => {
       for (const [roomId, room] of rooms.entries()) {
-        const isPlayer = room.players.some((p) => p !== null && p.id === socket.id);
+        const isPlayer = room.players.some((p) => p !== null && !p.isBot && p.id === socket.id);
         const isSpectator = room.spectators.has(socket.id);
         if (isPlayer || isSpectator) {
           socket.leave(room.id);
-          const { roomDestroyed, departedNickname } = room.handlePlayerLeave(socket.id);
-          if (roomDestroyed) {
-            if (typeof (io as any).socketsLeave === 'function') {
-              (io as any).socketsLeave(room.id);
+          const pendingRes = room.handleSocketDisconnect(socket.id, (res) => {
+            if (res.roomDestroyed) {
+              if (typeof (io as any).socketsLeave === 'function') {
+                (io as any).socketsLeave(room.id);
+              }
+              rooms.delete(roomId);
+            } else {
+              broadcastRoomState(io, room);
+              if (res.departedNickname) {
+                emitRoomNotice(io, room.id, 'player_left', res.departedNickname);
+              }
+              if (res.promotedNickname) {
+                emitRoomNotice(io, room.id, 'spectator_promoted', res.promotedNickname);
+              }
             }
-            rooms.delete(roomId);
-          } else {
+          });
+          if (pendingRes.pending) {
             broadcastRoomState(io, room);
-            if (departedNickname) {
-              emitRoomNotice(io, room.id, 'player_left', departedNickname);
+            if (pendingRes.nickname) {
+              emitRoomNotice(io, room.id, 'player_disconnected', pendingRes.nickname);
             }
           }
         }

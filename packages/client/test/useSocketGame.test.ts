@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
-import { useSocketGame } from '../src/hooks/useSocketGame';
+import { useSocketGame, getOrCreateClientId } from '../src/hooks/useSocketGame';
 
 // Mock socket.io-client
 const mockSocket = {
@@ -158,7 +158,7 @@ describe('useSocketGame Hook', () => {
 
     expect(mockSocket.emit).toHaveBeenCalledWith(
       'CREATE_ROOM',
-      { mode: '4P', nickname: 'Tester', tempo: 'casual' },
+      { mode: '4P', nickname: 'Tester', tempo: 'casual', clientId: expect.any(String) },
       expect.any(Function)
     );
     expect(resCreate).toEqual({ ok: true, roomId: 'ROOM1' });
@@ -170,7 +170,7 @@ describe('useSocketGame Hook', () => {
 
     expect(mockSocket.emit).toHaveBeenCalledWith(
       'CREATE_ROOM',
-      { mode: '3P', nickname: 'FastHost', tempo: 'fast' },
+      { mode: '3P', nickname: 'FastHost', tempo: 'fast', clientId: expect.any(String) },
       expect.any(Function)
     );
     expect(resCreateFast).toEqual({ ok: true, roomId: 'ROOM1' });
@@ -182,7 +182,7 @@ describe('useSocketGame Hook', () => {
 
     expect(mockSocket.emit).toHaveBeenCalledWith(
       'JOIN_ROOM',
-      { roomId: 'ROOM2', nickname: 'Tester2' },
+      { roomId: 'ROOM2', nickname: 'Tester2', clientId: expect.any(String) },
       expect.any(Function)
     );
     expect(resJoin).toEqual({ ok: true, roomId: 'ROOM2' });
@@ -336,7 +336,7 @@ describe('useSocketGame Hook', () => {
     expect(createRes).toEqual({ ok: true, roomId: 'ROOM999' });
     expect(mockSocket.emit).toHaveBeenCalledWith(
       'CREATE_ROOM',
-      { mode: '4P', nickname: 'HostPlayer', tempo: 'casual' },
+      { mode: '4P', nickname: 'HostPlayer', tempo: 'casual', clientId: expect.any(String) },
       expect.any(Function)
     );
 
@@ -428,10 +428,91 @@ describe('useSocketGame Hook', () => {
 
     expect(mockSocket.emit).toHaveBeenCalledWith(
       'JOIN_ROOM',
-      { roomId: 'ROOM1', nickname: 'Watcher', asSpectator: true },
+      { roomId: 'ROOM1', nickname: 'Watcher', asSpectator: true, clientId: expect.any(String) },
       expect.any(Function)
     );
     expect(res.ok).toBe(true);
+  });
+
+  it('persists clientId in localStorage, auto-emits REJOIN_ROOM on reconnect while active, skips after leaveRoom(), and nudges reconnect on visibilitychange', async () => {
+    localStorage.clear();
+    const id1 = getOrCreateClientId();
+    expect(id1).toBeTruthy();
+    expect(localStorage.getItem('maciok_client_id')).toBe(id1);
+    expect(getOrCreateClientId()).toBe(id1);
+
+    const { result, unmount } = renderHook(() => useSocketGame({ autoConnect: true }));
+
+    mockSocket.emit.mockImplementation((event, _data, callback) => {
+      if (event === 'JOIN_ROOM' && typeof callback === 'function') {
+        callback({ ok: true, roomId: 'SAFARI' });
+      } else if (event === 'REJOIN_ROOM' && typeof callback === 'function') {
+        callback({ ok: true, roomId: 'SAFARI', isSpectator: false });
+      }
+    });
+
+    await act(async () => {
+      await result.current.joinRoom('safari', 'iOSPlayer');
+    });
+
+    expect(mockSocket.emit).toHaveBeenCalledWith(
+      'JOIN_ROOM',
+      { roomId: 'SAFARI', nickname: 'iOSPlayer', clientId: id1 },
+      expect.any(Function)
+    );
+
+    mockSocket.emit.mockClear();
+    mockSocket.connect.mockClear();
+    mockSocket.connected = false;
+
+    // Returning to Safari triggers visibilitychange -> visible -> calls socket.connect()
+    Object.defineProperty(document, 'visibilityState', {
+      configurable: true,
+      value: 'visible',
+    });
+    act(() => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    expect(mockSocket.connect).toHaveBeenCalledTimes(1);
+
+    // Subsequent 'connect' event auto-emits REJOIN_ROOM with active session & clientId
+    const connectHandler = mockSocket.on.mock.calls.find((c) => c[0] === 'connect')?.[1];
+    expect(connectHandler).toBeDefined();
+
+    act(() => {
+      mockSocket.connected = true;
+      connectHandler();
+    });
+
+    expect(mockSocket.emit).toHaveBeenCalledWith(
+      'REJOIN_ROOM',
+      { roomId: 'SAFARI', clientId: id1, nickname: 'iOSPlayer' },
+      expect.any(Function)
+    );
+
+    // After explicit leaveRoom(), subsequent 'connect' MUST NOT emit REJOIN_ROOM
+    act(() => {
+      result.current.leaveRoom();
+    });
+    mockSocket.emit.mockClear();
+    mockSocket.connect.mockClear();
+    mockSocket.connected = false;
+
+    act(() => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    expect(mockSocket.connect).not.toHaveBeenCalled();
+
+    act(() => {
+      connectHandler();
+    });
+    expect(mockSocket.emit).not.toHaveBeenCalledWith('REJOIN_ROOM', expect.anything(), expect.anything());
+
+    // Unmount cleans up visibilitychange listener cleanly
+    unmount();
+    mockSocket.connect.mockClear();
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(mockSocket.connect).not.toHaveBeenCalled();
   });
 
   it('tracks ROOM_NOTICE events up to max 3 and auto-expires each after 3500ms', () => {

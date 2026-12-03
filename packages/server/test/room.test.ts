@@ -1089,4 +1089,196 @@ describe('Authoritative GameRoom Lifecycle', () => {
       expect(room.spectators.has('pure-1')).toBe(false);
     });
   });
+
+  describe('iOS Safari 60-Second Disconnect Grace Period & clientId Rejoin (Task 3)', () => {
+    it('preserves seated player and queued spectator during 60s grace window on handleSocketDisconnect', () => {
+      vi.useFakeTimers();
+      try {
+        room.addPlayer('p0', 'Alice', 'client-alice');
+        room.addPlayer('p1', 'Bob', 'client-bob');
+        room.fillWithBots();
+        room.startGame();
+
+        room.addSpectator('spec-1', 'Charlie', { clientId: 'client-charlie' });
+        room.addSpectator('spec-2', 'Dana', { clientId: 'client-dana' });
+
+        expect(room.disconnectGraceMs).toBe(60_000);
+
+        const onExpiredPlayer = vi.fn();
+        const playerDisc = room.handleSocketDisconnect('p0', onExpiredPlayer);
+        expect(playerDisc).toEqual({ pending: true, nickname: 'Alice', isSpectator: false });
+        expect(room.players[0]!.isBot).toBe(false);
+        expect(room.players[0]!.isConnected).toBe(false);
+        expect(room.players[0]!.id).toBe('p0');
+        expect(room.hostId).toBe('p0');
+
+        const onExpiredSpec = vi.fn();
+        const specDisc = room.handleSocketDisconnect('spec-1', onExpiredSpec);
+        expect(specDisc).toEqual({ pending: true, nickname: 'Charlie', isSpectator: true });
+        expect(room.spectators.get('spec-1')?.isConnected).toBe(false);
+        expect(room.spectatorQueue).toEqual(['spec-1', 'spec-2']);
+
+        // Advance 59s -> still in grace window, neither expired
+        vi.advanceTimersByTime(59_000);
+        expect(onExpiredPlayer).not.toHaveBeenCalled();
+        expect(onExpiredSpec).not.toHaveBeenCalled();
+        expect(room.players[0]!.isBot).toBe(false);
+        expect(room.spectatorQueue).toEqual(['spec-1', 'spec-2']);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('rejoinByClientId cancels grace timer, rebinds socketId, restores isConnected, and migrates hostId, cheatSockets, and spectatorQueue position', () => {
+      vi.useFakeTimers();
+      try {
+        room.addPlayer('host-old', 'Alice', 'client-alice');
+        room.addPlayer('p1', 'Bob', 'client-bob');
+        room.fillWithBots();
+        room.startGame();
+
+        room.setCheatVision('host-old', true);
+        room.addSpectator('spec-old-1', 'Charlie', { clientId: 'client-charlie' });
+        room.addSpectator('spec-2', 'Dana', { clientId: 'client-dana' });
+        room.setCheatVision('spec-old-1', true);
+
+        const originalHandIds = room.players[0]!.hand.map((t) => t.id);
+
+        const onExpiredHost = vi.fn();
+        const onExpiredSpec = vi.fn();
+        room.handleSocketDisconnect('host-old', onExpiredHost);
+        room.handleSocketDisconnect('spec-old-1', onExpiredSpec);
+
+        // Advance 30s then rejoin both with new socket IDs
+        vi.advanceTimersByTime(30_000);
+
+        const hostRejoin = room.rejoinByClientId('host-new', 'client-alice');
+        expect(hostRejoin).toEqual({
+          ok: true,
+          isSpectator: false,
+          seat: 0,
+          nickname: 'Alice',
+          oldSocketId: 'host-old',
+        });
+        expect(room.players[0]!.id).toBe('host-new');
+        expect(room.players[0]!.isBot).toBe(false);
+        expect(room.players[0]!.isConnected).toBe(true);
+        expect(room.players[0]!.hand.map((t) => t.id)).toEqual(originalHandIds);
+        expect(room.hostId).toBe('host-new');
+        expect(room.cheatSockets.has('host-old')).toBe(false);
+        expect(room.cheatSockets.has('host-new')).toBe(true);
+
+        const specRejoin = room.rejoinByClientId('spec-new-1', 'client-charlie');
+        expect(specRejoin).toEqual({
+          ok: true,
+          isSpectator: true,
+          nickname: 'Charlie',
+          oldSocketId: 'spec-old-1',
+        });
+        expect(room.spectators.has('spec-old-1')).toBe(false);
+        expect(room.spectators.get('spec-new-1')?.isConnected).toBe(true);
+        expect(room.spectatorQueue).toEqual(['spec-new-1', 'spec-2']);
+        expect(room.cheatSockets.has('spec-old-1')).toBe(false);
+        expect(room.cheatSockets.has('spec-new-1')).toBe(true);
+
+        // Advance past original 60s grace period -> neither expires!
+        vi.advanceTimersByTime(60_000);
+        expect(onExpiredHost).not.toHaveBeenCalled();
+        expect(onExpiredSpec).not.toHaveBeenCalled();
+        expect(room.players[0]!.isBot).toBe(false);
+        expect(room.players[0]!.id).toBe('host-new');
+        expect(room.spectatorQueue).toEqual(['spec-new-1', 'spec-2']);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('executes handlePlayerLeave when disconnect grace timer expires (botifies player in game, promotes queued spectator in lobby, triggers onExpired)', () => {
+      vi.useFakeTimers();
+      try {
+        // 1. Active game expiry -> botifies player and migrates host
+        room.addPlayer('host-1', 'Alice', 'client-alice');
+        room.addPlayer('guest-1', 'Bob', 'client-bob');
+        room.fillWithBots();
+        room.startGame();
+        room.currentTurnSeat = 1;
+
+        const onExpiredActive = vi.fn();
+        room.handleSocketDisconnect('host-1', onExpiredActive);
+        expect(room.players[0]!.isBot).toBe(false);
+
+        vi.advanceTimersByTime(60_000);
+
+        expect(onExpiredActive).toHaveBeenCalledTimes(1);
+        expect(onExpiredActive).toHaveBeenCalledWith(
+          expect.objectContaining({
+            roomDestroyed: false,
+            migratedHostId: 'guest-1',
+            departedNickname: 'Alice',
+          })
+        );
+        expect(room.players[0]!.isBot).toBe(true);
+        expect(room.players[0]!.nickname).toBe('Bot (Alice)');
+        expect(room.hostId).toBe('guest-1');
+
+        // 2. Waiting lobby expiry with queued spectator -> promotes queued spectator
+        const lobbyRoom = new GameRoom('LOBBY1', '4P');
+        lobbyRoom.addPlayer('p0', 'P0', 'c0');
+        lobbyRoom.addPlayer('p1', 'P1', 'c1');
+        lobbyRoom.addPlayer('p2', 'P2', 'c2');
+        lobbyRoom.addPlayer('p3', 'P3', 'c3');
+        lobbyRoom.addSpectator('spec-q', 'QueuedSpec', { clientId: 'c-spec' });
+
+        const onExpiredLobby = vi.fn();
+        lobbyRoom.handleSocketDisconnect('p1', onExpiredLobby);
+        vi.advanceTimersByTime(60_000);
+
+        expect(onExpiredLobby).toHaveBeenCalledWith(
+          expect.objectContaining({
+            roomDestroyed: false,
+            departedNickname: 'P1',
+            promotedNickname: 'QueuedSpec',
+          })
+        );
+        expect(lobbyRoom.players[1]!.id).toBe('spec-q');
+        expect(lobbyRoom.players[1]!.nickname).toBe('QueuedSpec');
+        expect(lobbyRoom.spectators.has('spec-q')).toBe(false);
+        expect(lobbyRoom.spectatorQueue).toEqual([]);
+        lobbyRoom.destroy();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('explicit handlePlayerLeave converts immediately and cancels pending grace timer; destroy() clears all grace timers', () => {
+      vi.useFakeTimers();
+      try {
+        room.addPlayer('p0', 'Alice', 'c0');
+        room.addPlayer('p1', 'Bob', 'c1');
+        room.fillWithBots();
+        room.startGame();
+        room.currentTurnSeat = 1;
+
+        const onExpired = vi.fn();
+        room.handleSocketDisconnect('p0', onExpired);
+
+        // Explicit leave runs immediately and clears pending timer
+        const res = room.handlePlayerLeave('p0');
+        expect(res.roomDestroyed).toBe(false);
+        expect(room.players[0]!.isBot).toBe(true);
+
+        vi.advanceTimersByTime(60_000);
+        expect(onExpired).not.toHaveBeenCalled();
+
+        // destroy() clears pending timers
+        const onExpiredBob = vi.fn();
+        room.handleSocketDisconnect('p1', onExpiredBob);
+        room.destroy();
+        vi.advanceTimersByTime(60_000);
+        expect(onExpiredBob).not.toHaveBeenCalled();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+  });
 });

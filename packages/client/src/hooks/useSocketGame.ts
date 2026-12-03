@@ -74,6 +74,36 @@ export interface UseSocketGameReturn {
   clearError: () => void;
 }
 
+export const CLIENT_ID_STORAGE_KEY = 'maciok_client_id';
+
+export function getOrCreateClientId(): string {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      const existing = window.localStorage.getItem(CLIENT_ID_STORAGE_KEY);
+      if (existing && existing.trim()) {
+        return existing.trim();
+      }
+    }
+  } catch {
+    // Ignore storage access errors
+  }
+
+  const generated =
+    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID()
+      : `mc-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      window.localStorage.setItem(CLIENT_ID_STORAGE_KEY, generated);
+    }
+  } catch {
+    // Ignore storage write errors
+  }
+
+  return generated;
+}
+
 export function useSocketGame(options: SocketGameOptions = {}): UseSocketGameReturn {
   const { url, autoConnect = true } = options;
   const socketRef = useRef<Socket | null>(null);
@@ -85,6 +115,11 @@ export function useSocketGame(options: SocketGameOptions = {}): UseSocketGameRet
   const [notices, setNotices] = useState<RoomNotice[]>([]);
 
   const hasLeftRef = useRef<boolean>(false);
+  const clientIdRef = useRef<string | null>(null);
+  if (!clientIdRef.current) {
+    clientIdRef.current = getOrCreateClientId();
+  }
+  const activeSessionRef = useRef<{ roomId: string; nickname: string } | null>(null);
   const noticeTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
 
   const clearAllNotices = useCallback(() => {
@@ -116,6 +151,22 @@ export function useSocketGame(options: SocketGameOptions = {}): UseSocketGameRet
     socket.on('connect', () => {
       setConnected(true);
       setError(null);
+      const session = activeSessionRef.current;
+      if (session && !hasLeftRef.current) {
+        socket.emit(
+          'REJOIN_ROOM',
+          {
+            roomId: session.roomId,
+            clientId: clientIdRef.current,
+            nickname: session.nickname,
+          },
+          (res?: { ok: boolean; roomId?: string; isSpectator?: boolean; error?: string }) => {
+            if (res && !res.ok && res.error) {
+              activeSessionRef.current = null;
+            }
+          }
+        );
+      }
     });
 
     socket.on('disconnect', () => {
@@ -158,6 +209,7 @@ export function useSocketGame(options: SocketGameOptions = {}): UseSocketGameRet
     socket.on('HOST_LEFT', (_data?: { message?: string }) => {
       if (hasLeftRef.current) return;
       hasLeftRef.current = true;
+      activeSessionRef.current = null;
       clearAllNotices();
       setGameState(null);
       setHostLeft(true);
@@ -196,11 +248,31 @@ export function useSocketGame(options: SocketGameOptions = {}): UseSocketGameRet
       setError(data?.message || 'Unknown server error');
     });
 
+    const handleVisibilityChange = () => {
+      if (
+        typeof document !== 'undefined' &&
+        document.visibilityState === 'visible' &&
+        activeSessionRef.current &&
+        !hasLeftRef.current &&
+        socketRef.current &&
+        !socketRef.current.connected
+      ) {
+        socketRef.current.connect();
+      }
+    };
+
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', handleVisibilityChange);
+    }
+
     if (autoConnect && !socket.connected) {
       socket.connect();
     }
 
     return () => {
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', handleVisibilityChange);
+      }
       socket.off('connect');
       socket.off('disconnect');
       socket.off('connect_error');
@@ -236,17 +308,24 @@ export function useSocketGame(options: SocketGameOptions = {}): UseSocketGameRet
         }
 
         hasLeftRef.current = false;
+        activeSessionRef.current = null;
         gameStateRef.current = null;
         setGameState(null);
         setHostLeft(false);
         clearAllNotices();
 
-        socket.emit('CREATE_ROOM', { mode, nickname, tempo }, (res: { ok: boolean; roomId?: string; error?: string }) => {
-          if (!res?.ok && res?.error) {
-            setError(res.error);
+        socket.emit(
+          'CREATE_ROOM',
+          { mode, nickname, tempo, clientId: clientIdRef.current },
+          (res: { ok: boolean; roomId?: string; error?: string }) => {
+            if (res?.ok && res?.roomId && !hasLeftRef.current) {
+              activeSessionRef.current = { roomId: res.roomId, nickname };
+            } else if (!res?.ok && res?.error) {
+              setError(res.error);
+            }
+            resolve(res || { ok: false });
           }
-          resolve(res || { ok: false });
-        });
+        );
       });
     },
     [clearAllNotices]
@@ -262,17 +341,25 @@ export function useSocketGame(options: SocketGameOptions = {}): UseSocketGameRet
         }
 
         hasLeftRef.current = false;
+        activeSessionRef.current = null;
         gameStateRef.current = null;
         setGameState(null);
         setHostLeft(false);
         clearAllNotices();
 
-        socket.emit('JOIN_ROOM', { roomId: roomId.trim().toUpperCase(), nickname }, (res: { ok: boolean; roomId?: string; error?: string }) => {
-          if (!res?.ok && res?.error) {
-            setError(res.error);
+        const normalizedRoomId = roomId.trim().toUpperCase();
+        socket.emit(
+          'JOIN_ROOM',
+          { roomId: normalizedRoomId, nickname, clientId: clientIdRef.current },
+          (res: { ok: boolean; roomId?: string; error?: string }) => {
+            if (res?.ok && !hasLeftRef.current) {
+              activeSessionRef.current = { roomId: res.roomId || normalizedRoomId, nickname };
+            } else if (!res?.ok && res?.error) {
+              setError(res.error);
+            }
+            resolve(res || { ok: false });
           }
-          resolve(res || { ok: false });
-        });
+        );
       });
     },
     [clearAllNotices]
@@ -291,16 +378,20 @@ export function useSocketGame(options: SocketGameOptions = {}): UseSocketGameRet
         }
 
         hasLeftRef.current = false;
+        activeSessionRef.current = null;
         gameStateRef.current = null;
         setGameState(null);
         setHostLeft(false);
         clearAllNotices();
 
+        const normalizedRoomId = roomId.trim().toUpperCase();
         socket.emit(
           'JOIN_ROOM',
-          { roomId: roomId.trim().toUpperCase(), nickname, asSpectator: true },
+          { roomId: normalizedRoomId, nickname, asSpectator: true, clientId: clientIdRef.current },
           (res: { ok: boolean; roomId?: string; error?: string }) => {
-            if (!res?.ok && res?.error) {
+            if (res?.ok && !hasLeftRef.current) {
+              activeSessionRef.current = { roomId: res.roomId || normalizedRoomId, nickname };
+            } else if (!res?.ok && res?.error) {
               setError(res.error);
             }
             resolve(res || { ok: false });
@@ -465,6 +556,7 @@ export function useSocketGame(options: SocketGameOptions = {}): UseSocketGameRet
   const leaveRoom = useCallback(() => {
     const socket = socketRef.current;
     const roomId = gameStateRef.current?.roomId;
+    activeSessionRef.current = null;
     gameStateRef.current = null;
     setGameState(null);
     setError(null);
